@@ -1,3 +1,4 @@
+import { partyProfile,partyCalculator } from './party-damage.js';
 import { expectedCriticalDamage } from './damage-math.js';
 import { isSupportSnapshot } from './support-power.js';
 import { identityRule,identityPlan } from './support-identity.js';
@@ -35,7 +36,7 @@ export function optimizerProfile(data) {
   const buff = identity && spec.find(x=>x.text.includes(identity.name)&&x.text.includes('효율'));
   const gauge = identity && spec.find(x=>x.text.includes(identity.resource)&&/게이지.*획득/.test(x.text));
   const damage = spec.filter(x=>/피해(량)?[이가]?\s*[\d.]+\s*%\s*증가/.test(x.text) && !/받는 피해|아군|파티원/.test(x.text));
-  return {job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage};
+  return {party:partyProfile(data,job),job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage};
 }
 
 export function* allocations(minimum = [0,0,0,0]) {
@@ -46,7 +47,7 @@ export function* allocations(minimum = [0,0,0,0]) {
   }
 }
 
-// One unit per fully effective current buff. This is not a party DPS multiplier.
+// Keep the two rankings independent.
 function supportInputs(config) {
   if (config.ceiling === true) return [100,100,100];
   const rates = [config.attackEfficiency,config.identityEfficiency,config.brandEfficiency];
@@ -70,30 +71,30 @@ export function rankStats(model, config) {
   if (!dealer && !model.identity) return fail('서포터 특화 비교는 바드·도화가·홀리나이트·발키리에서 지원합니다.');
   const plan = dealer ? null : identityPlan(model,config);
   if (!dealer && !plan) return fail('사용 횟수와 비중을 확인하세요. 횟수는 정수이며, 피해 비중을 직접 입력하면 합계가 100%여야 합니다.');
-  const contributions = dealer ? null : [rates[0],rates[1]*plan.currentWeight,rates[2]];
-  const baseline = dealer ? 1 : sum(contributions);
-  if (baseline === 0) return fail('세 유효율이 모두 0%라 현재 대비 변화를 계산할 수 없습니다.');
+  if (!dealer && !sum(rates)) return fail('세 유효율이 모두 0%라 현재 대비 변화를 계산할 수 없습니다.');
   const selected = dealer ? damage[config.effect] : buff;
   const weight = config.share;
   const fixedSpec = dealer ? config.effect===-1 : !buff || !values[1];
   if (dealer && !fixedSpec && (!inRange(weight,0,100) || !selected || !values[1])) return fail('특화 적용 대상과 현재 기여 비중을 확인하세요.');
-  if (!ceiling && (!inRange(cdr,0,99.99) || !values[2])) return fail('신속 재사용 대기시간 툴팁을 확인할 수 없습니다.');
+  if ((!inRange(cdr,0,99.99) || !values[2])) return fail('신속 재사용 대기시간 툴팁을 확인할 수 없습니다.');
   if (dealer && (!inRange(crit,0,1000) || !values[0] || !inRange(config.extra,0,1000) || !inRange(config.critical,100,2000) ||
       !inRange(config.rotation,0,100))) return fail('치명 툴팁과 추가 치적, 치피, 쿨타임 활용률을 확인하세요.');
   const critValue = stat => expectedCriticalDamage({critRate:config.extra+crit*stat/values[0],critDamage:config.critical}).multiplier;
   const baseCrit = dealer ? critValue(values[0]) : 1;
   const base = proficiency(values[3]);
+  const party=dealer?null:partyCalculator(model,config,plan,rates);
+  if (!dealer&&!party) return fail('공격력과 버프 수치, 스킬 시간을 확인하세요. 아덴 지속·주기는 모두 0 또는 지속 ≤ 주기로 입력하세요.');
   const rows=[];
   for (const allocation of allocations(minimum)) {
     if (fixedSpec && allocation[1]!==points[1]) continue;
     const stats = allocation.map((x,i)=>values[i]+(x-points[i])*step[i]);
     if (stats.some(v=>v<0)) continue;
-    const reduction = ceiling ? 0 : stats[2]===values[2] ? cdr : cdr*stats[2]/values[2];
+    const reduction = stats[2]===values[2] ? cdr : cdr*stats[2]/values[2];
     if (reduction>=100) continue;
-    const frequency = ceiling ? 1 : (100-cdr)/(100-reduction);
+    const frequency = (100-cdr)/(100-reduction);
     const specFactor = effect => effect && stats[1]!==values[1] ? (100+effect.value*stats[1]/values[1])/(100+effect.value) : 1;
     const prof = proficiency(stats[3]);
-    let score,parts,efficiencies;
+    let score,parts,projection;
     if (dealer) {
       const hit = critValue(stats[0])/baseCrit*(100+prof.damage)/(100+base.damage);
       const skill = fixedSpec ? 1 : 1+(specFactor(selected)-1)*weight/100;
@@ -101,20 +102,11 @@ export function rankStats(model, config) {
       score = hit*skill*cycle;
       parts = [hit,skill,cycle];
     } else {
-      // Effective damage coverage is observed only for the current build.
-      // Project coverage separately from buff strength. Brand has no direct prowess bonus.
-      const gain = plan.coverageAt(stats[1]);
-      efficiencies = ceiling ? rates : [
-        Math.min(100,rates[0]*frequency),
-        Math.min(100,rates[1]*frequency*gain),
-        Math.min(100,rates[2]*frequency)
-      ];
-      const strengths = [(100+prof.allyBuff)/(100+base.allyBuff), plan.weightAt(stats[1]), 1];
-      parts = efficiencies.map((rate,i)=>rate*strengths[i]);
-      score = sum(parts)/baseline;
+      projection = party.evaluate(stats,reduction,frequency);
+      score = projection.score;
     }
     const distance = sum(allocation.map((n,i)=>Math.abs(n-points[i])))/2;
-    rows.push({allocation,stats,score,parts,distance,efficiencies});
+    rows.push({allocation,stats,score,parts,distance,...projection});
   }
   if (!rows.length) return fail('현재 특화 고정 조건과 최소 포인트를 동시에 만족하는 조합이 없습니다.');
   rows.sort((a,b)=>b.score-a.score || (dealer ? 0 : a.allocation[0]-b.allocation[0]) || a.distance-b.distance);
@@ -133,7 +125,7 @@ export function rankStats(model, config) {
   // Report position against the same distinct alternatives shown in the table.
   const supportRank = rank ? 1+distinct.filter(row=>row.score>rows[rank-1].score).length : 0;
   return {count:rows.length,rows:distinct.slice(0,5),rank:supportRank,
-    fixedSpec, rates, contributions, baseline, ceiling, mix:plan.current, target:plan.target,
+    fixedSpec, rates, ...party.details, ceiling, mix:plan.current, target:plan.target,
     changedCast:plan.current!==plan.target,
     specBonus:plan.projection.power==null ? null : [values[1],distinct[0].stats[1]].map(stat=>
       (plan.projection.powerAt(stat)-1)*100)};

@@ -98,7 +98,7 @@ const baselineSkillItem = {
 };
 const characterResponse = {
   ok: true,
-  apiVersion: '7.3.0', ruleset: 'KR_PRE_PART2',
+  apiVersion: '7.4.0', ruleset: 'KR_PRE_PART2',
   profile: {
     CharacterName: '스킬표본', CharacterClassName: '브레이커', ServerName: '아브렐슈드',
     ItemAvgLevel: '1,700.00', CombatPower: '5,000.00', CharacterImage: '',
@@ -146,7 +146,7 @@ async function verifyViewport(viewport) {
   const page = await browser.newPage({ viewport });
   await page.route('**/api/character**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(characterResponse) }));
   await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
-  assert.equal(await page.locator('.version').textContent(), 'Version 7.3.0');
+  assert.equal(await page.locator('.version').textContent(), 'Version 7.4.0');
   await fillCharacterSearch(page, '스킬표본');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await page.getByRole('heading', { name: /스킬표본/ }).waitFor();
@@ -501,7 +501,7 @@ async function verifyHighCritRecommendation(viewport = { width: 1440, height: 10
   };
   const fixture = {
     ok: true,
-    apiVersion: '7.3.0', ruleset: 'KR_PRE_PART2',
+    apiVersion: '7.4.0', ruleset: 'KR_PRE_PART2',
     profile: { ...characterResponse.profile, CharacterName: '다중치명표본', Stats: [] },
     arkPassive: { Points: evolutionPoints(140), Effects: [...fixedTier1, { Name: '입식 타격가', Level: 2 }] },
     accessoryEffects: accessory,
@@ -1357,7 +1357,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'7.3.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'7.4.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -1392,6 +1392,13 @@ async function verifyPart2(width) {
     assert.equal(await measured.locator('tbody tr').count(),5);
     const measuredText = await measured.innerText();
     assert.match(measuredText,/실측 기반 TOP 5/);
+    assert.match(measuredText,/무공백 최소 신속/);
+    assert.match(measuredText,/파티 딜 변화/);
+    await page.getByText(/파티 기본 공격력 · 버프 강도/).click();
+    await page.locator('#opt-delay').fill('6');
+    assert.notEqual(await ideal.innerText(),idealText);
+    await page.locator('#opt-delay').fill('0');
+    await page.getByText(/파티 기본 공격력 · 버프 강도/).click();
     assert.match(measuredText,/3,281개/);
     assert.equal(await ideal.innerText(),idealText);
     if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/efficiency-'+width+'.png', fullPage:true });

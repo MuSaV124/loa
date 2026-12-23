@@ -11,7 +11,7 @@ const group = text => '<div class="p2Inputs">'+text+'</div>';
 const effectNames = ['공증','아덴','낙인'];
 
 function rankingTable(result) {
-  return '<div class="p2Table"><table><thead><tr><th>순위</th>'+STAT_NAMES.map(n=>'<th>'+n+'</th>').join('')+'<th>현재 대비</th></tr></thead><tbody>'+
+  return '<div class="p2Table"><table><thead><tr><th>순위</th>'+STAT_NAMES.map(n=>'<th>'+n+'</th>').join('')+'<th>'+(result.reference?'파티 딜 변화':'현재 대비')+'</th></tr></thead><tbody>'+
     result.rows.map((r,i)=>'<tr><td>'+(i+1)+(r.distance?'':result.changedCast?' · 동일P':' · 현재')+'</td>'+r.allocation.map(p=>'<td>'+p+'</td>').join('')+'<td>'+delta(r.score)+'</td></tr>').join('')+
     '</tbody></table></div><p class="hint">1위 예상 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(result.rows[0].stats[i])).join(' / ')+'</p>';
 }
@@ -19,22 +19,61 @@ function rankingTable(result) {
 function supportPanel(result, theoretical) {
   const title = theoretical ? '이론상 최대 효율' : '실측 기반';
   const caption = theoretical
-    ? '모든 배분에서 세 효과가 100% 적용될 때의 상한입니다. 신속이 낮으면 실전에서 유지하기 어렵습니다.'
+    ? '공증·낙인은 지연 설정 내 완벽 교대, 아덴은 최대 단계 기준입니다.'
     : '입력한 유효율을 기준으로 신속과 게이지 획득량에 따른 변화를 추정합니다.';
   const heading = '<h3>'+title+' TOP '+(result.rows.length || 5)+'</h3>';
   const open = '<div class="optRanking" id="opt-'+(theoretical?'theoretical':'measured')+'">';
   if (result.reason) return open+heading+'<p class="hint">'+esc(result.reason)+'</p></div>';
   const top=result.rows[0];
   const status = fmt(result.count)+'개 비교 · '+(result.rank?(result.changedCast?'동일 포인트 ':'현재 ')+fmt(result.rank)+'위':'현재 배분은 조건 밖');
-  const contributions = top.parts.map((v,i)=>effectNames[i]+' '+delta(1+(v-result.contributions[i])/result.baseline)+'p');
+  const floors=result.floors;
+  const floor=n=>n==null?'16P 내 불가':n+'P';
+  const gap=x=>[x.attack,x.brand].map(g=>fmt(g.gap)+'초').join(' / ');
+  const combined=floors.attack==null||floors.brand==null?null:Math.max(floors.attack,floors.brand);
+  const line=(title,values)=>'<p class="hint">'+title+' · '+values.map((x,i)=>effectNames[i]+' '+fmt(x)+'%').join(' / ')+'</p>';
   return open+heading+'<p class="hint">'+caption+'</p>'+
     '<div class="optSummary"><strong>'+delta(top.score)+'</strong><small>'+status+'</small></div>'+
     rankingTable(result)+
     (result.specBonus?'<p class="hint">특화로 인한 아덴 강화 · '+fmt(result.specBonus[0])+'% → '+fmt(result.specBonus[1])+'%</p>':'')+
     (result.changedCast?'<p class="hint">포인트와 운용을 함께 변경한 결과입니다. 동일P는 기존 포인트로 운용만 바꾼 경우입니다.</p>':'')+
     (result.mix.base>1 ? '<p class="hint">아덴 기본 피증 평균 · '+fmt(result.mix.base)+'% → '+fmt(result.target.base)+'%</p>' : '')+
-    (theoretical?'':'<p class="hint">1위 예상 유효율</p><div class="p2Tags">'+top.efficiencies.map((v,i)=>'<span>'+effectNames[i]+' '+fmt(v)+'%</span>').join('')+'</div>')+
-    '<p class="hint">1위 지수 변화 기여분 · '+contributions.join(' / ')+'</p></div>';
+    '<p class="hint">버프 없는 파티 대비 · 현재 '+delta(result.baseline)+' → 1위 '+delta(top.multiplier)+'</p>'+
+    line('1위 적용 중 강도',top.powers)+line('1위 예상 유효율',top.efficiencies)+
+    '<p class="hint">무공백 최소 신속 · 공증 '+floor(floors.attack)+' / 낙인 '+floor(floors.brand)+' / 동시 '+floor(combined)+'</p>'+
+    '<p class="hint">주기당 공백 (공증 / 낙인) · 현재 '+gap(result.current)+' → 1위 '+gap(top.cycle)+'</p>'+
+    '<p class="hint">1위 스킬 쿨 (설정 순서) · '+top.cycle.cooldowns.map(x=>fmt(x)+'초').join(' / ')+'</p></div>';
+}
+
+function partyForm(m) {
+  const p=m.party;
+  if(!p) return '';
+  const inputs=(obj,prefix,fields)=>group(fields.map(([key,label,max,min])=>field(prefix+key,label,obj[key],max,min)).join(''));
+  const atk=(k,label)=>[k,label,1e9,1];
+  const missing=p.skills.filter(s=>s.assumed).map(s=>esc(s.name));
+  return '<p class="hint">파티 딜 추정 · 기본은 딜러 3명의 기본 공격력이 서포터와 같고 각자 딜 지분이 ⅓인 조건입니다.</p>'+
+    (missing.length||p.base===1?'<p class="hint">툴팁 부족 · '+[...missing,...(p.base===1?['공격력 비율']:[])].join(', ')+'에 예시값을 사용합니다. 아래에서 수정하세요.</p>':'')+
+    (!m.identity.unit?'<p class="hint">'+m.identity.name+' 기본 피증은 10% 가정입니다. 게임 내 수치와 다르면 변경하세요.</p>':'')+
+    '<details><summary>파티 기본 공격력 · 버프 강도 · 스킬 주기 설정</summary>'+
+    inputs(p,'',[atk('base','서포터'),...['d1','d2','d3'].map((k,i)=>atk(k,'딜러 '+(i+1)))])+
+    '<p class="hint">습득 패시브와 인식한 아크 그리드 상시 효과를 합산합니다. 누락된 장비 효과는 직접 더하세요.</p>'+
+    inputs(p,'',[['atk','아공강 (기량·보석 제외 %)',1000],['damage','아피강 (아덴 보석 포함 %)',1000],['brand','낙인력 (%)',1000],['brandBase','낙인 기본 피증 (%)'],
+      ...(m.identity.unit?[]:[['identityBase','아덴 기본 피증 (%)']])])+
+    inputs(p,'',[['passive','패시브 쿨감 (%)',99],['mana','마나의 흐름 최대 중첩 (%)',99],['delay','쿨마다 추가 지연 (초)']])+
+    p.skills.map((s,i)=>'<strong>'+esc(s.name)+(s.assumed?' · 예시':'')+'</strong>'+
+      inputs(s,'s'+i,[['cd','빠른 준비 적용 후 쿨 (초)',600,0.01],['haste','보석 쿨감 (%)',99],['time','유효 지속 (초)',600,0.01],
+        ...(i<2?[['power','트포 포함 공증 (%)'],['gem','지원 보석 (%)']]:[])])).join('')+
+    '<strong>아덴 수급</strong><p class="hint">이론 순위는 최대 단계 기준입니다. 현재 특성에서 최대 단계의 지속과 시전 간격을 입력하면 이론 가동률도 수급에 따라 달라집니다. 둘 다 0이면 아덴 상시 적용으로 봅니다.</p>'+
+    inputs(p,'',[['active','최대 단계 지속 (초)',3600],['interval','시전 간격 (초)',3600],['fixed','신속·특화 무관 수급 (%)']])+'</details>'+
+    '<details><summary>파티 딜 상승률 계산 기준</summary>'+
+    '<p class="hint">공증은 서포터와 딜러의 기본 공격력 비율을 반영해 지속시간으로 가중합니다. 기량은 아공강에, 특화는 아덴 강도와 수급에 반영합니다. 각 효과의 강도에 유효율을 곱해 평균을 구하고 세 배율을 곱합니다.</p>'+
+    '<p class="hint">공증끼리, 낙인끼리 각각 한 주기에 한 번씩 교대합니다. 가장 긴 쿨이 지속 합 이하면 신속을 낮춰도 유지됩니다. 실측 유효율은 현재 대비 유지율 비율로 보정합니다. 아덴 수급은 쿨 회전과 게이지 획득량에 비례한다고 가정합니다.</p>'+
+    '<p class="hint">효과 간 독립 가정입니다. 위치·딜몰이·스킬 간 시전 충돌·조건부 효과와 아덴의 추가 낙인은 별도로 모의하지 않습니다. 실제 전투 결과와 다를 수 있습니다.</p></details>';
+}
+
+function partyValues(p,num,get) {
+  if(!p) return null;
+  const read=(obj,prefix)=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,typeof v==='number'&&(k!=='identityBase'||get('identityBase'))?num(prefix+k):v]));
+  return {...read(p,''),skills:p.skills.map((s,i)=>read(s,'s'+i))};
 }
 
 function identityForm(m) {
@@ -110,11 +149,7 @@ export function mountOptimizer(root,data) {
     '<div id="opt-support"><p class="hint">전투 분석기에서 같은 전투의 유효율 세 가지를 입력하세요. 입력 전에도 이론 순위를 볼 수 있습니다.</p>'+
     group(field('attackEfficiency','공증 유효율 (%)','')+field('identityEfficiency','아덴 유효율 (%)','')+field('brandEfficiency','낙인 유효율 (%)',''))+
     identityForm(m)+
-    '<p class="hint">현재 대비는 세 효과의 종합 지수 변화입니다. 실제 파티 피해 증가율과 차이가 있습니다.</p>'+
-    '<details><summary>두 순위의 계산 기준</summary>'+
-    '<p class="hint">현재 세팅에서 공증·최대 단계 아덴·낙인의 기준을 각각 1로 둡니다. 바드는 확인된 메이저 코드까지 포함한 최대 피증을 기준으로 씁니다. 각 효과의 유효율에 강도 변화를 곱해 합산한 뒤 같은 조건의 현재 배분과 비교합니다. 실제 버프별 피해 기여 비중은 알 수 없어 동일한 기준을 씁니다.</p>'+
-    '<p class="hint">기량은 공증 강도, 특화는 아덴 강도에 반영합니다. 실측 기반 비교에서는 시전 빈도 변화에 비례해 세 유효율을 조정하고 아덴에만 게이지 획득량 변화를 추가합니다. 최대 100%이며 낙인 강도는 유지합니다.</p>'+
-    '<p class="hint">이론 순위에서는 시전 빈도와 무관하게 세 유효율을 모두 100%로 고정합니다. 특화와 기량이 같은 배분 중에서는 신속이 가장 높은 조합을 표시합니다. 회복, 보호막, 효과 중첩과 딜 타이밍은 제외합니다.</p></details></div>'+
+    partyForm(m)+'</div>'+
     '<details><summary>최소 포인트와 1P당 증가량 설정</summary>'+
     group(STAT_NAMES.map((name,i)=>field('min'+i,name+' 최소 P',0,16)).join(''))+
     group(STAT_NAMES.map((name,i)=>field('step'+i,name+' 증가량',100,1000,1)).join(''))+
@@ -134,7 +169,7 @@ export function mountOptimizer(root,data) {
     const common = {minimum:STAT_NAMES.map((_,i)=>num('min'+i)),step:STAT_NAMES.map((_,i)=>num('step'+i))};
     if (!dealer) {
       const mix = readIdentity(m,get,num);
-      const {measured,theoretical}=rankSupport(m,{...common,...mix,attackEfficiency:num('attackEfficiency'),
+      const {measured,theoretical}=rankSupport(m,{...common,...mix,party:partyValues(m.party,num,get),attackEfficiency:num('attackEfficiency'),
         identityEfficiency:num('identityEfficiency'),brandEfficiency:num('brandEfficiency')});
       const warning = !m.identity ? '' : !m.buff || !m.values[1] ? '특화의 아덴 강화 효과를 확인할 수 없어 현재 특화 포인트를 고정했습니다.' :
         !m.gauge ? '게이지 획득량 툴팁이 없어 아덴 유효율에 시전 빈도 변화만 반영합니다.' : '';

@@ -19,6 +19,10 @@ const mock = {
   arkPassive:{Title:'절실한 구원', Stats:STAT_NAMES.map((Name,i)=>({Name,Point:[0,12,16,4][i]}))}
 };
 const m=optimizerProfile(mock);
+m.party.skills[0].cd=24;
+m.party.skills[0].haste=m.party.skills[1].haste=24;
+m.party.passive=5;
+m.party.mana=10;
 assert.equal(m.role,'support');
 assert.equal(m.damage.length,1);
 assert.equal(m.gauge.value,21.88);
@@ -44,13 +48,16 @@ for (const list of [measured,theoretical]) {
   assert.equal(new Set(list.rows.map(x=>[x.allocation[1],x.allocation[3]].join(','))).size,5);
   assert.ok(list.rows.every((x,i,rows)=>!i||x.score<=rows[i-1].score));
 }
-assert.deepEqual(theoretical.rows[0].allocation,[0,16,0,16]);
+assert.ok(theoretical.rows[0].allocation[2]>0);
 assert.notDeepEqual(theoretical.rows[0].allocation,measured.rows[0].allocation);
-assert.deepEqual(theoretical.rows[0].efficiencies,[100,100,100]);
+assert.deepEqual(theoretical.rows[0].efficiencies.slice(1),[100,100]);
+assert.ok(theoretical.rows[0].efficiencies[0]<100);
+assert.ok(theoretical.rows[0].cycle.attack.gap>0);
 for (const name of ['attackEfficiency','identityEfficiency','brandEfficiency']) {
   const changed=rankSupport(m,{...both,[name]:0});
   assert.deepEqual(changed.theoretical,theoretical);
-  assert.notEqual(changed.measured.rows[0].score,measured.rows[0].score);
+  if(name!=='brandEfficiency') assert.notEqual(changed.measured.rows[0].score,measured.rows[0].score);
+  else assert.notEqual(changed.measured.baseline,measured.baseline);
   for (const v of [null,undefined,NaN,Infinity,-1,101,'']) {
     const invalid=rankSupport(m,{...both,[name]:v});
     assert.ok(invalid.measured.reason);
@@ -64,7 +71,7 @@ assert.equal(brandOnly.rows[0].score,1);
 assert.equal(brandOnly.rank,1);
 assert.equal(rankStats({...m,buff:null},both).count,201);
 assert.ok(rankStats({...m,buff:null},both).rows.every(r=>r.allocation[1]===12));
-assert.deepEqual(rankSupport({...m,cdr:null},both).theoretical,theoretical);
+assert.ok(rankSupport({...m,cdr:null},both).theoretical.reason);
 assert.ok(rankSupport({...m,cdr:null},both).measured.reason);
 const constrained=rankSupport(m,{...both,minimum:m.points});
 for (const r of Object.values(constrained)) {
@@ -73,9 +80,10 @@ for (const r of Object.values(constrained)) {
 }
 const sample=rankStats(m,{...both,minimum:[0,13,15,4]}).rows[0];
 const freq=(100-39.44)/(100-39.44*1737/1837);
-const expected=[98.5*freq,85*freq*(100+0.12*0.14305*1375)/(100+0.12*0.14305*1275),99*freq];
+const expected=[98.5,85*freq*(100+0.12*0.14305*1375)/(100+0.12*0.14305*1275),99];
 assert.ok(expected.every((x,i)=>Math.abs(x-sample.efficiencies[i])<1e-9));
-assert.ok(Math.abs(sample.score-(expected[0]+expected[1]*(100+0.13*0.14305*1375)/(100+0.13*0.14305*1275)+expected[2])/282.5)<1e-10);
+const identityFactor=(stat,rate)=>1+0.15*(1+0.13*0.14305*stat/100)*rate/100;
+assert.ok(Math.abs(sample.score-identityFactor(1375,expected[1])/identityFactor(1275,85))<1e-10);
 const slower={...m,points:[0,12,12,8],values:[76,1275,1437,879],cdr:30.85};
 const capped=rankStats(slower,{...cfg,attackEfficiency:100,identityEfficiency:100,brandEfficiency:100,minimum:[0,12,16,4]});
 assert.deepEqual(capped.rows[0].efficiencies,[100,100,100]);

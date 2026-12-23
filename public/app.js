@@ -3,8 +3,8 @@ import { BASE_CRIT_DAMAGE, CRIT_RATE_PER_STAT, NOVEMBER_2026_PATCH_URL, expected
 import { emptyCardEffects } from './card-effects.js?v=6.1.1';
 import { advancedHoningStageForLevel, optimizeAdvancedHoning, summarizeAdvancedHoningStrategy } from './advanced-honing-math.js?v=6.1.1';
 import { gemFusionPurchaseCount, isBoundGem } from './gem-math.js?v=6.1.1';
-import { emptySkillEffectState, extractCombatSkillEffects, formatSkillEffectSummary, parseSkillAttackProfile, parseSkillEffectText, parseSkillManaUsage, skillExperimentItems, withoutCritHitDamageClauses } from './skill-effects.js?v=7.3.0';
-import { ATTACK_SOURCE, DIRECTION, attackDirections, legacyAttackHitModifiers as attackHitModifiers, attackOutcomes, buildAttackUnits, classifyAttackStyle, directionRate, engravingAllowedForBuild, engravingScope, isScopedEngraving, normalizedAttackName as normalizedSkillName, scopedEngraving } from './combat-attacks.js?v=7.3.0';
+import { emptySkillEffectState, extractCombatSkillEffects, formatSkillEffectSummary, parseSkillAttackProfile, parseSkillEffectText, parseSkillManaUsage, skillExperimentItems, withoutCritHitDamageClauses } from './skill-effects.js?v=7.4.0';
+import { ATTACK_SOURCE, DIRECTION, attackDirections, legacyAttackHitModifiers as attackHitModifiers, attackOutcomes, buildAttackUnits, classifyAttackStyle, directionRate, engravingAllowedForBuild, engravingScope, isScopedEngraving, normalizedAttackName as normalizedSkillName, scopedEngraving } from './combat-attacks.js?v=7.4.0';
 import { emptyPassiveSkillEffectState, extractArkGridSkillEffects, extractArkPassiveSkillEffects, mergeSkillEffects, passiveEffectsForSkill } from './passive-skill-effects.js?v=6.1.10';
 import { calibrationScopeMatches, confidenceTier, findClassHoningSample } from './combat-power-calibration.js?v=6.1.1';
 import { combatAnalyzerGemFactors, combatAnalyzerSkillShares, findCombatAnalyzerProfile, gemUpgradeEfficiency } from './combat-analyzer.js?v=6.1.2';

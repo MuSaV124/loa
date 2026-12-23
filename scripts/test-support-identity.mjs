@@ -44,10 +44,10 @@ for(const [job,style,p,g,stat,tooltip,gauge] of [
   }
   if(job==='바드'){
     const low=rankSupport(model,{...cfg,counts:[1,0,0]});
-    approx(low.measured.contributions[1],85/3);
+    approx(low.measured.contributions[1],0.85*5*projection.powerAt(stat));
     assert.deepEqual(low.theoretical,result.theoretical);
     const full=rankSupport(model,{...cfg,counts:[0,0,1]});
-    approx(full.measured.contributions[1],85);
+    approx(full.measured.contributions[1],0.85*15*projection.powerAt(stat));
     assert.notDeepEqual(low.measured.rows,full.measured.rows);
     for(const counts of [[1,0,0],[0,1,0],[0,0,1],[2,0,1]]) {
       const plan=identityPlan(model,{counts});
