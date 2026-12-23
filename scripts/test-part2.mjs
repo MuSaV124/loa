@@ -81,7 +81,7 @@ const raw = { ArmoryProfile:{CharacterName:'표본',CharacterClassName:'호크�
   Stats:[{Type:'기량',Value:'1,000'},{Type:'제압',Value:'500'}]}, ArmoryEquipment:[{Type:'인장',Name:'표본 인장',EnhanceTier:4,EnhanceLevel:16,EnchantLevel:2}],
   ArkPassive:{Styles:[{Name:'활성',IsLearned:true},{Name:'미습득',IsLearned:false}],Stats:[{Name:'치명',Point:30}]},
   ArmoryEngraving:{Effects:[{Name:'원한',Grade:'유물',Level:0,EnhanceLevel:7}]} };
-const skill = { Name:'스나이프',Type:'드로우', DamageGem:{Name:gemName(11),Level:11}, HasteGem:{Name:gemName(10),Level:10},Rune:{Name:'집중',Tooltip:'마나 소모 40% 감소'},
+const skill = { Name:'스나이프',Type:'드로우', DamageGem:{Name:gemName(11),Level:'Lv.11'}, HasteGem:{Name:gemName(10),Level:10},Rune:{Name:'집중',Tooltip:'마나 소모 40% 감소'},
   Tooltip:JSON.stringify({Element_004:{value:'마나 400 소모'},Element_005:{value:'공격 타입 : 백 어택'}}) };
 const current = parseCharacterArmory(raw,{combatSkills:{data:[skill,{Name:'DM-42'}]}});
 assert.equal(current.ruleset,RULESET);
@@ -106,6 +106,8 @@ assert.ok(current.part2.skills[0].fast);
 assert.deepEqual(current.part2.skills[0].attackDirections,['백']);
 assert.equal(parseCharacterArmory({...raw,ArkPassive:{Points:[{Name:'진화'}]}}).part2.legacy,true);
 assert.equal(parseCharacterArmory({...raw,ArmoryEquipment:null}).part2.gear.length,0);
+assert.throws(() => parseCharacterArmory(null),{status:404});
+assert.equal(parseCharacterArmory({...raw,ArmorySkills:[{...skill,DamageGem:{Name:'불명',Level:'Lv.13'}}]}).part2.gems[0].level,null);
 const original = globalThis.fetch;
 const originalKey = process.env.LOSTARK_API_KEY;
 try {

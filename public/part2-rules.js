@@ -1,7 +1,7 @@
 import { attackHitModifiers, DIRECTION } from './combat-attacks.js';
 import { expectedCriticalDamage } from './damage-math.js';
 
-export const VERSION = '7.0.0';
+export const VERSION = '7.0.1';
 export const RULESET = 'KR_2026_12_23';
 export const WEAPON_SLOTS = ['무기', '완갑'];
 export const ARMOR_SLOTS = ['투구', '견갑', '상의', '장갑', '하의', '허리띠'];

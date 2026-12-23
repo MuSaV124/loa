@@ -44,6 +44,7 @@ export default async function handler(req, res) {
     setCharacterCache(cacheKey, data);
     return res.status(200).json({ ...data, cached: false });
   } catch (error) {
+    res.setHeader('Cache-Control', 'no-store');
     const message = error.name === 'AbortError' ? 'Open API 응답 시간이 길어서 중단했습니다.' : error.message;
     if (error.status) return res.status(error.status).json({ error: message, status: error.status, body: error.body });
     return res.status(500).json({ error: '서버 함수 오류', message });
@@ -73,7 +74,12 @@ async function loadCharacterData(name, apiKey) {
 }
 
 export function parseCharacterArmory(data, { arkGrid = {}, combatSkills = {}, archive = false } = {}) {
-  if (!data || typeof data !== 'object') {
+  if (data == null) {
+    const error = new Error('공식 API에 캐릭터 정보가 없습니다. 이름을 확인하고 게임 접속 후 다시 조회해 주세요.');
+    error.status = 404;
+    throw error;
+  }
+  if (typeof data !== 'object') {
     const error = new Error('Open API 응답에 캐릭터 데이터가 없습니다.');
     error.status = 502;
     throw error;

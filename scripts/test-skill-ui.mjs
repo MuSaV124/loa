@@ -98,7 +98,7 @@ const baselineSkillItem = {
 };
 const characterResponse = {
   ok: true,
-  apiVersion: '7.0.0', ruleset: 'KR_PRE_PART2',
+  apiVersion: '7.0.1', ruleset: 'KR_PRE_PART2',
   profile: {
     CharacterName: '스킬표본', CharacterClassName: '브레이커', ServerName: '아브렐슈드',
     ItemAvgLevel: '1,700.00', CombatPower: '5,000.00', CharacterImage: '',
@@ -146,7 +146,7 @@ async function verifyViewport(viewport) {
   const page = await browser.newPage({ viewport });
   await page.route('**/api/character**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(characterResponse) }));
   await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
-  assert.equal(await page.locator('.version').textContent(), 'Version 7.0.0');
+  assert.equal(await page.locator('.version').textContent(), 'Version 7.0.1');
   await fillCharacterSearch(page, '스킬표본');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await page.getByRole('heading', { name: /스킬표본/ }).waitFor();
@@ -501,7 +501,7 @@ async function verifyHighCritRecommendation(viewport = { width: 1440, height: 10
   };
   const fixture = {
     ok: true,
-    apiVersion: '7.0.0', ruleset: 'KR_PRE_PART2',
+    apiVersion: '7.0.1', ruleset: 'KR_PRE_PART2',
     profile: { ...characterResponse.profile, CharacterName: '다중치명표본', Stats: [] },
     arkPassive: { Points: evolutionPoints(140), Effects: [...fixedTier1, { Name: '입식 타격가', Level: 2 }] },
     accessoryEffects: accessory,
@@ -1349,13 +1349,13 @@ async function verifyPart2(width) {
     ArkPassive: { Styles:[{ Name:'절실한 구원', IsLearned:true }], Stats:[{ Name:'신속', Point:25 }] },
     ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
   }, { combatSkills:{ data:[{ Name:'아리아', Level:1, Type:'드로우', SkillType:1,
-    DamageGem:{Name:'11레벨 성휘의 보석',Level:11}, HasteGem:{Name:'10레벨 광휘의 보석',Level:10},
+    DamageGem:{Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Name:'10레벨 광휘의 보석',Level:10},
     Tooltip:JSON.stringify({ Element_004:{ value:'마나 400 소모' }, Element_005:{value:'공격 타입 : 백 어택'} }) }] } });
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'7.0.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'7.0.1', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -1372,6 +1372,7 @@ async function verifyPart2(width) {
     for (const label of ['신속 25P','슬롯 +6','11레벨 성휘의 보석','10레벨 광휘의 보석']) {
       assert.ok((await panel.textContent()).includes(label),label);
     }
+    assert.equal(await panel.locator('tr').filter({ hasText:'11레벨 성휘의 보석' }).locator('td').last().textContent(),'11');
     assert.equal(new URL(page.url()).search,'');
     await page.locator('#characterNodesLink').click();
     await page.locator('#p2-pick').selectOption('0');

@@ -8,6 +8,11 @@ const plain = value => typeof value === 'string' ? value.replace(/<[^>]*>/g,' ')
 const number = v => typeof v === 'number' && Number.isFinite(v) ? v :
   typeof v === 'string' && /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(v.trim()) ? Number(v.replaceAll(',','')) : null;
 
+function gemLevel(value) {
+  const level = number(typeof value === 'string' ? value.trim().replace(/^Lv\.\s*/i, '') : value);
+  return Number.isInteger(level) && level >= 1 && level <= 12 ? level : null;
+}
+
 export function part2Armory({ profile, arkPassive, equipment, gems, engravings, skills, grid }) {
   const job = profile?.CharacterClassName;
   const level = number(profile?.CharacterLevel);
@@ -35,8 +40,8 @@ export function part2Armory({ profile, arkPassive, equipment, gems, engravings, 
   const mana = buildCharacterManaProfile(profile, null, rows, timing);
   const base = !legacy && (mana.observedMana || mana.maxMana) ? baseMana(level, job) : null;
   const skillGems = rows.flatMap(skill => [['피해',skill.DamageGem],['가속',skill.HasteGem]]
-    .filter(([,g]) => plain(g?.Name) || number(g?.Level) > 0)
-    .map(([slot,g]) => ({ skill: skill.Name, slot, name: plain(g.Name), level: number(g.Level), grade: plain(g.Grade) })));
+    .filter(([,g]) => plain(g?.Name) || gemLevel(g?.Level) !== null)
+    .map(([slot,g]) => ({ skill: skill.Name, slot, name: plain(g.Name), level: gemLevel(g.Level), grade: plain(g.Grade) })));
   const books = list(engravings?.Effects)
     .map(x => ({ name: plain(x.Name), description: plain(x.Description), grade: plain(x.Grade),
       level: number(x.Level), enhanceLevel: number(x.EnhanceLevel) })).filter(x => x.name);
