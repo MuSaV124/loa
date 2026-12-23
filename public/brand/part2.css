@@ -8,6 +8,13 @@ body.part2Mode #siteContent .evolutionMain { display:contents; }
 #statOptimizer td, #statOptimizer th { text-align:center; }
 #statOptimizer .p2Tiles { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #opt-results { margin-top:12px; }
+.optSpec { margin:12px 0; padding:12px 14px; border:1px solid var(--line); border-radius:12px; }
+#statOptimizer .optSpec h3 { margin:0 0 10px; }
+.optSpec label { display:block; margin-top:8px; }
+.optSpec .optCheck { display:flex; align-items:center; gap:5px; }
+.optSpec .optCheck input { width:17px; height:17px; accent-color:var(--pick-purple); }
+.optSpec .p2Inputs { margin:5px 0; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
+#opt-castSummary { color:var(--pick-blue); font-weight:650; }
 #opt-support input:invalid { border-color:#ff9b85; }
 #opt-support > .p2Inputs { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .optRankings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr)); gap:14px; }

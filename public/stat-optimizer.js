@@ -1,5 +1,6 @@
 import { expectedCriticalDamage } from './damage-math.js';
 import { isSupportSnapshot } from './support-power.js';
+import { identityRule,identityPlan } from './support-identity.js';
 import { proficiency } from './part2-rules.js';
 
 export const STAT_NAMES = ['치명','특화','신속','기량'];
@@ -30,10 +31,11 @@ export function optimizerProfile(data) {
   const spec = percentages(find('특화')).filter(x=>/증가/.test(x.text));
   const crit = percentages(find('치명')).find(x=>/치명타\s*적중률/.test(x.text))?.value;
   const cdr = percentages(find('신속')).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
-  const buff = spec.find(x=>/버프.*효율|아군.*피해.*강화|(?:오라|빛의 해방|저무는 달|용맹의 세레나데).*효율/.test(x.text));
-  const gauge = spec.find(x=>/게이지.*획득/.test(x.text));
+  const identity=identityRule(job,arkPassive.Styles);
+  const buff = identity && spec.find(x=>x.text.includes(identity.name)&&x.text.includes('효율'));
+  const gauge = identity && spec.find(x=>x.text.includes(identity.resource)&&/게이지.*획득/.test(x.text));
   const damage = spec.filter(x=>/피해(량)?[이가]?\s*[\d.]+\s*%\s*증가/.test(x.text) && !/받는 피해|아군|파티원/.test(x.text));
-  return {job,style,role,points,values,spec,crit,cdr,buff,gauge,damage};
+  return {job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage};
 }
 
 export function* allocations(minimum = [0,0,0,0]) {
@@ -60,12 +62,16 @@ export function rankStats(model, config) {
   if (!Array.isArray(minimum) || minimum.length!==4 || !minimum.every(validPoints) || sum(minimum)>32)
     return fail('최소 포인트는 각각 0~16, 합계 32 이하의 정수로 입력하세요.');
   if (!Array.isArray(step) || step.length!==4 || !step.every(x=>inRange(x,1,1000))) return fail('포인트당 특성 증가량을 확인하세요.');
-  const {points,values,crit,cdr,buff,gauge,damage} = model;
+  const {points,values,crit,cdr,buff,damage} = model;
   const dealer = role==='dealer';
   const ceiling = !dealer && config.ceiling === true;
   const rates = dealer ? null : supportInputs(config);
   if (!dealer && !rates) return fail('같은 전투의 공증·아덴·낙인 유효율을 각각 0~100%로 입력하세요.');
-  const baseline = dealer ? 1 : sum(rates);
+  if (!dealer && !model.identity) return fail('서포터 특화 비교는 바드·도화가·홀리나이트·발키리에서 지원합니다.');
+  const plan = dealer ? null : identityPlan(model,config);
+  if (!dealer && !plan) return fail('사용 횟수와 비중을 확인하세요. 횟수는 정수이며, 피해 비중을 직접 입력하면 합계가 100%여야 합니다.');
+  const contributions = dealer ? null : [rates[0],rates[1]*plan.currentWeight,rates[2]];
+  const baseline = dealer ? 1 : sum(contributions);
   if (baseline === 0) return fail('세 유효율이 모두 0%라 현재 대비 변화를 계산할 수 없습니다.');
   const selected = dealer ? damage[config.effect] : buff;
   const weight = config.share;
@@ -97,13 +103,13 @@ export function rankStats(model, config) {
     } else {
       // Effective damage coverage is observed only for the current build.
       // Project coverage separately from buff strength. Brand has no direct prowess bonus.
-      const gain = fixedSpec ? 1 : specFactor(gauge);
+      const gain = plan.coverageAt(stats[1]);
       efficiencies = ceiling ? rates : [
         Math.min(100,rates[0]*frequency),
         Math.min(100,rates[1]*frequency*gain),
         Math.min(100,rates[2]*frequency)
       ];
-      const strengths = [(100+prof.allyBuff)/(100+base.allyBuff), fixedSpec ? 1 : specFactor(buff), 1];
+      const strengths = [(100+prof.allyBuff)/(100+base.allyBuff), plan.weightAt(stats[1]), 1];
       parts = efficiencies.map((rate,i)=>rate*strengths[i]);
       score = sum(parts)/baseline;
     }
@@ -127,7 +133,10 @@ export function rankStats(model, config) {
   // Report position against the same distinct alternatives shown in the table.
   const supportRank = rank ? 1+distinct.filter(row=>row.score>rows[rank-1].score).length : 0;
   return {count:rows.length,rows:distinct.slice(0,5),rank:supportRank,
-    fixedSpec, rates, ceiling};
+    fixedSpec, rates, contributions, baseline, ceiling, mix:plan.current, target:plan.target,
+    changedCast:plan.current!==plan.target,
+    specBonus:plan.projection.power==null ? null : [values[1],distinct[0].stats[1]].map(stat=>
+      (plan.projection.powerAt(stat)-1)*100)};
 }
 
 export function rankSupport(model, config) {

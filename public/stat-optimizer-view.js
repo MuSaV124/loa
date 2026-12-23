@@ -1,5 +1,7 @@
 import { STAT_NAMES,optimizerProfile,rankStats,rankSupport } from './stat-optimizer.js';
 
+import { specRate, supportProjection, castMix } from './support-identity.js';
+
 const esc = value => String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const fmt = n=>n.toLocaleString('ko-KR',{maximumFractionDigits:2});
 const delta = factor => (factor>1.00000001?'+':'')+fmt(100*(factor-1))+'%';
@@ -10,7 +12,7 @@ const effectNames = ['공증','아덴','낙인'];
 
 function rankingTable(result) {
   return '<div class="p2Table"><table><thead><tr><th>순위</th>'+STAT_NAMES.map(n=>'<th>'+n+'</th>').join('')+'<th>현재 대비</th></tr></thead><tbody>'+
-    result.rows.map((r,i)=>'<tr><td>'+(i+1)+(r.distance?'':' · 현재')+'</td>'+r.allocation.map(p=>'<td>'+p+'</td>').join('')+'<td>'+delta(r.score)+'</td></tr>').join('')+
+    result.rows.map((r,i)=>'<tr><td>'+(i+1)+(r.distance?'':result.changedCast?' · 동일P':' · 현재')+'</td>'+r.allocation.map(p=>'<td>'+p+'</td>').join('')+'<td>'+delta(r.score)+'</td></tr>').join('')+
     '</tbody></table></div><p class="hint">1위 예상 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(result.rows[0].stats[i])).join(' / ')+'</p>';
 }
 
@@ -23,19 +25,78 @@ function supportPanel(result, theoretical) {
   const open = '<div class="optRanking" id="opt-'+(theoretical?'theoretical':'measured')+'">';
   if (result.reason) return open+heading+'<p class="hint">'+esc(result.reason)+'</p></div>';
   const top=result.rows[0];
-  const status = fmt(result.count)+'개 비교 · '+(result.rank?'현재 '+fmt(result.rank)+'위':'현재 배분은 조건 밖');
-  const contributions = top.parts.map((v,i)=>effectNames[i]+' '+delta(1+(v-result.rates[i])/(result.rates[0]+result.rates[1]+result.rates[2]))+'p');
+  const status = fmt(result.count)+'개 비교 · '+(result.rank?(result.changedCast?'동일 포인트 ':'현재 ')+fmt(result.rank)+'위':'현재 배분은 조건 밖');
+  const contributions = top.parts.map((v,i)=>effectNames[i]+' '+delta(1+(v-result.contributions[i])/result.baseline)+'p');
   return open+heading+'<p class="hint">'+caption+'</p>'+
     '<div class="optSummary"><strong>'+delta(top.score)+'</strong><small>'+status+'</small></div>'+
     rankingTable(result)+
+    (result.specBonus?'<p class="hint">특화로 인한 아덴 강화 · '+fmt(result.specBonus[0])+'% → '+fmt(result.specBonus[1])+'%</p>':'')+
+    (result.changedCast?'<p class="hint">포인트와 운용을 함께 변경한 결과입니다. 동일P는 기존 포인트로 운용만 바꾼 경우입니다.</p>':'')+
+    (result.mix.base>1 ? '<p class="hint">아덴 기본 피증 평균 · '+fmt(result.mix.base)+'% → '+fmt(result.target.base)+'%</p>' : '')+
     (theoretical?'':'<p class="hint">1위 예상 유효율</p><div class="p2Tags">'+top.efficiencies.map((v,i)=>'<span>'+effectNames[i]+' '+fmt(v)+'%</span>').join('')+'</div>')+
     '<p class="hint">1위 지수 변화 기여분 · '+contributions.join(' / ')+'</p></div>';
+}
+
+function identityForm(m) {
+  const rule=m.identity;
+  if (!rule) return '';
+  const projection=supportProjection(m);
+  const pct=key=>fmt(100*specRate(rule,key))+'%p';
+  const tag=(label,key)=>'<span>'+label+' '+fmt(rule[key])+' · +'+pct(key)+'</span>';
+  let html='<div class="optSpec"><h3>'+rule.name+' · 특화 100당</h3><div class="p2Tags">'+
+    tag('효율','power')+tag('수급','gain')+(rule.heal?tag('회복','heal'):'')+'</div>'+
+    '<p class="hint">공식 계수와 툴팁 환산 추정치입니다. 회복은 순위에서 제외합니다.</p>'+
+    (m.role==='dealer'?'<p class="hint">딜러 스타일로 조회했습니다. 현재 특성 기준의 서포터 가정이며 지원 패시브는 따로 확인하세요.</p>':'')+
+    (['power','gain'].some(k=>projection[k]!=null&&projection[k]!==specRate(rule,k))?'<p class="hint">환산치와 다른 효과는 현재 캐릭터의 툴팁 비율을 사용합니다.</p>':'');
+  if (projection.power!=null && projection.gain!=null) {
+    const stat=m.values[1];
+    html+='<p class="hint">현재 특화 '+fmt(stat)+'에서 100 추가 시 아덴 강도 '+delta(projection.powerAt(stat+100)/projection.powerAt(stat))+
+      ' · 게이지 획득량 '+delta(projection.gainAt(stat+100)/projection.gainAt(stat))+' (상대 변화, 추가 효과 제외)</p>';
+  }
+  if (!rule.unit) return html+'<p class="hint">신앙 게이지 수급은 타격 기준입니다. 각성기 등 고정 수급은 별도 계산하지 않습니다.</p></div>';
+  const n=rule.seconds.length;
+  const label=i=>(i+1)+rule.unit;
+  const choices=rule.seconds.map((v,i)=>'<option value="'+(i+1)+'">'+label(i)+' · '+rule.damage[i]+'% · '+v+'초</option>').join('');
+  const inputs=(prefix,unit,max)=>rule.seconds.map((_,i)=>field(prefix+i,label(i)+' '+unit,0,max)).join('');
+  return html+'<label>현재 운용<select id="opt-cast"><option value="default">기록 없음 · '+label(n-1)+' 가정</option>'+choices+
+    '<option value="mix">혼합 사용 · 직접 입력</option></select></label>'+
+    '<div id="opt-mixBox" hidden>'+group(inputs('count','횟수',99999))+
+    (rule.job==='바드'?'<label class="optCheck"><input type="checkbox" id="opt-direct"> 버블별 피해 비중 직접 입력</label>'+
+    '<div id="opt-shareFields" hidden>'+group(inputs('damage','피해 (%)',100))+
+    '<p class="hint">용맹 중 들어간 파티 피해만 100%로 나눠 주세요. 지속시간으로 다시 가중하지 않습니다.</p></div>':'')+
+    '<p class="hint">횟수만 입력하면 피해가 고르게 발생한다고 가정하고 사용 횟수와 지속시간으로 가중합니다.</p></div>'+
+    (rule.major?field('major','메이저 코드 동반 비중 (%) · 기본 0%',0)+
+    '<p class="hint">기본 피증의 20%를 동반 비중만큼 더하는 가정입니다. 버프 시간을 추가로 합산하지 않습니다.</p>':'')+
+    '<details><summary>추천 배분에서 '+rule.unit+' 운용 변경</summary><label>비교할 운용<select id="opt-targetCast"><option value="0">현재와 동일</option>'+choices+'</select></label>'+
+    '<p class="hint">변경하면 실측 기반 순위에 운용 변경 효과도 포함됩니다. 동일 자원당 지속시간 비율로 유효율을 한 번만 보정합니다.</p></details>'+
+    '<p id="opt-castSummary" class="hint"></p>'+
+    (rule.job==='도화가'?'<p class="hint">'+(rule.refund?'습득한 패시브에서 2구슬 소모량의 5% 환급을 확인했습니다.':'2구슬 환급 툴팁이 확인되지 않아 환급을 제외했습니다.')+' 1구슬은 해당 패시브가 있는 경우의 비교입니다.</p>':'')+
+    '<p class="hint">아덴 유효율은 버프 중 파티 피해 비중으로 해석합니다. 2부 공식 집계식은 미확인입니다. 이론 순위는 최대 단계 기준입니다.</p></div>';
+}
+
+function readIdentity(m,get,num) {
+  const rule=m.identity;
+  if (!rule?.unit) return {};
+  const mixed=get('cast').value==='mix';
+  const direct=mixed && get('direct')?.checked;
+  get('mixBox').hidden=!mixed;
+  if (get('shareFields')) get('shareFields').hidden=!direct;
+  const counts=rule.seconds.map((_,i)=>mixed?num('count'+i):Number((Number(get('cast').value)||rule.seconds.length)===i+1));
+  const shares=direct?rule.seconds.map((_,i)=>num('damage'+i)):null;
+  const major=rule.major?num('major'):0;
+  const mix=castMix(rule,counts,shares,major);
+  const projection=supportProjection(m);
+  get('castSummary').textContent=mix ?
+    '현재 기본 피증 평균 '+fmt(mix.base)+'% · 자원 1개당 '+fmt(mix.secondsPerUnit)+'초'+
+    (projection.power!=null?' · 특화'+(major?'·메이저 코드':'')+' 반영 약 '+fmt(mix.base*(projection.powerAt(m.values[1])+mix.bonus))+'%':'') :
+    '입력 확인 · 사용 횟수는 1회 이상, 피해 비중 합계는 100%, 메이저 코드 비중은 0~100%입니다.';
+  return {counts,shares,major,targetLevel:Number(get('targetCast').value)};
 }
 
 export function mountOptimizer(root,data) {
   const m=optimizerProfile(data);
   if (!m) {
-    root.innerHTML='<h2>전투 특성 최적화</h2><p class="hint">네 특성 수치와 32P 배분이 모두 필요합니다. 게임 내 아크 패시브를 저장하고 캐릭터를 갱신해 주세요.</p>';
+    root.innerHTML='<h2>전투 특성 최적화</h2><p class="hint">프로필 수치와 32P 배분이 누락되었거나 서로 맞지 않습니다. 게임 내 프리셋을 확인하고 캐릭터를 갱신해 주세요.</p>';
     return;
   }
   root.innerHTML='<h2>전투 특성 최적화 <small>'+esc(m.job)+' · '+esc(m.style)+'</small></h2>'+
@@ -48,9 +109,10 @@ export function mountOptimizer(root,data) {
     '<p class="hint">추가 치적은 특성 외 효과만 입력하세요. 쿨타임 활용률 100%는 대기시간마다 즉시 시전, 0%는 단발 피해 기준입니다. 특화 효과를 고르지 않으면 현재 특화 포인트를 유지합니다. 툴팁에는 다른 스타일의 효과도 포함될 수 있으므로 현재 사용하는 효과만 선택하세요.</p></div>'+
     '<div id="opt-support"><p class="hint">전투 분석기에서 같은 전투의 유효율 세 가지를 입력하세요. 입력 전에도 이론 순위를 볼 수 있습니다.</p>'+
     group(field('attackEfficiency','공증 유효율 (%)','')+field('identityEfficiency','아덴 유효율 (%)','')+field('brandEfficiency','낙인 유효율 (%)',''))+
+    identityForm(m)+
     '<p class="hint">현재 대비는 세 효과의 종합 지수 변화입니다. 실제 파티 피해 증가율과 차이가 있습니다.</p>'+
     '<details><summary>두 순위의 계산 기준</summary>'+
-    '<p class="hint">현재 세팅에서 공증·아덴·낙인이 각각 100% 적용될 때의 기여를 1씩으로 둡니다. 각 효과의 유효율에 강도 변화를 곱해 합산한 뒤 같은 조건의 현재 배분과 비교합니다. 실제 버프별 피해 기여 비중은 알 수 없어 동일한 기준을 씁니다.</p>'+
+    '<p class="hint">현재 세팅에서 공증·최대 단계 아덴·낙인의 기준을 각각 1로 둡니다. 바드는 확인된 메이저 코드까지 포함한 최대 피증을 기준으로 씁니다. 각 효과의 유효율에 강도 변화를 곱해 합산한 뒤 같은 조건의 현재 배분과 비교합니다. 실제 버프별 피해 기여 비중은 알 수 없어 동일한 기준을 씁니다.</p>'+
     '<p class="hint">기량은 공증 강도, 특화는 아덴 강도에 반영합니다. 실측 기반 비교에서는 시전 빈도 변화에 비례해 세 유효율을 조정하고 아덴에만 게이지 획득량 변화를 추가합니다. 최대 100%이며 낙인 강도는 유지합니다.</p>'+
     '<p class="hint">이론 순위에서는 시전 빈도와 무관하게 세 유효율을 모두 100%로 고정합니다. 특화와 기량이 같은 배분 중에서는 신속이 가장 높은 조합을 표시합니다. 회복, 보호막, 효과 중첩과 딜 타이밍은 제외합니다.</p></details></div>'+
     '<details><summary>최소 포인트와 1P당 증가량 설정</summary>'+
@@ -71,9 +133,10 @@ export function mountOptimizer(root,data) {
     get('shareBox').hidden=effect<0;
     const common = {minimum:STAT_NAMES.map((_,i)=>num('min'+i)),step:STAT_NAMES.map((_,i)=>num('step'+i))};
     if (!dealer) {
-      const {measured,theoretical}=rankSupport(m,{...common,attackEfficiency:num('attackEfficiency'),
+      const mix = readIdentity(m,get,num);
+      const {measured,theoretical}=rankSupport(m,{...common,...mix,attackEfficiency:num('attackEfficiency'),
         identityEfficiency:num('identityEfficiency'),brandEfficiency:num('brandEfficiency')});
-      const warning = !m.buff || !m.values[1] ? '특화의 아덴 강화 효과를 확인할 수 없어 현재 특화 포인트를 고정했습니다.' :
+      const warning = !m.identity ? '' : !m.buff || !m.values[1] ? '특화의 아덴 강화 효과를 확인할 수 없어 현재 특화 포인트를 고정했습니다.' :
         !m.gauge ? '게이지 획득량 툴팁이 없어 아덴 유효율에 시전 빈도 변화만 반영합니다.' : '';
       out.innerHTML=(warning?'<p class="hint">'+warning+'</p>':'')+
         '<div class="optRankings">'+supportPanel(measured,false)+supportPanel(theoretical,true)+'</div>';

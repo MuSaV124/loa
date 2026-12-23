@@ -98,7 +98,7 @@ const baselineSkillItem = {
 };
 const characterResponse = {
   ok: true,
-  apiVersion: '7.2.0', ruleset: 'KR_PRE_PART2',
+  apiVersion: '7.3.0', ruleset: 'KR_PRE_PART2',
   profile: {
     CharacterName: '스킬표본', CharacterClassName: '브레이커', ServerName: '아브렐슈드',
     ItemAvgLevel: '1,700.00', CombatPower: '5,000.00', CharacterImage: '',
@@ -146,7 +146,7 @@ async function verifyViewport(viewport) {
   const page = await browser.newPage({ viewport });
   await page.route('**/api/character**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(characterResponse) }));
   await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
-  assert.equal(await page.locator('.version').textContent(), 'Version 7.2.0');
+  assert.equal(await page.locator('.version').textContent(), 'Version 7.3.0');
   await fillCharacterSearch(page, '스킬표본');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await page.getByRole('heading', { name: /스킬표본/ }).waitFor();
@@ -501,7 +501,7 @@ async function verifyHighCritRecommendation(viewport = { width: 1440, height: 10
   };
   const fixture = {
     ok: true,
-    apiVersion: '7.2.0', ruleset: 'KR_PRE_PART2',
+    apiVersion: '7.3.0', ruleset: 'KR_PRE_PART2',
     profile: { ...characterResponse.profile, CharacterName: '다중치명표본', Stats: [] },
     arkPassive: { Points: evolutionPoints(140), Effects: [...fixedTier1, { Name: '입식 타격가', Level: 2 }] },
     accessoryEffects: accessory,
@@ -1348,7 +1348,7 @@ async function verifyPart2(width) {
         {Type:'치명',Value:'75',Tooltip:['치명타 적중률이 2.7% 증가합니다.']},
         {Type:'특화',Value:'1550',Tooltip:['파티원에게 적용되는 용맹의 세레나데 스킬의 버프 효율이 28% 증가합니다.','세레나데 게이지 획득량이 25% 증가합니다.']}] },
     ArmoryEquipment: [{ Type:'성물', Name:'운명의 성물', EnhanceLevel:12, EnhanceTier:4, EnchantLevel:3 }],
-    ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
+    ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true, Tooltip:'메이저 코드 : 용맹의 세레나데 기본 효과의 20.0%' }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
     ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
   }, { combatSkills:{ data:[{ Name:'아리아', Level:1, Type:'드로우', SkillType:1,
     DamageGem:{Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Name:'10레벨 광휘의 보석',Level:10},
@@ -1357,7 +1357,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'7.2.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'7.3.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -1380,7 +1380,7 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('#opt-role').inputValue(),'support');
     const result = page.locator('#opt-results');
     const measured = page.locator('#opt-measured'), ideal = page.locator('#opt-theoretical');
-    assert.equal(await page.locator('#opt-support input').count(),3);
+    assert.equal(await page.locator('#opt-support > .p2Inputs input').count(),3);
     assert.equal(await ideal.locator('tbody tr').count(),5);
     const idealText = await ideal.innerText();
     assert.match(idealText,/이론상 최대 효율 TOP 5/);
@@ -1395,6 +1395,23 @@ async function verifyPart2(width) {
     assert.match(measuredText,/3,281개/);
     assert.equal(await ideal.innerText(),idealText);
     if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/efficiency-'+width+'.png', fullPage:true });
+    await page.locator('#opt-cast').selectOption('1');
+    assert.match(await measured.innerText(),/5% → 5%/);
+    assert.notEqual(await measured.innerText(),measuredText);
+    await page.locator('#opt-cast').selectOption('mix');
+    assert.equal(await measured.locator('tbody tr').count(),0);
+    await page.locator('#opt-count0').fill('2');
+    await page.locator('#opt-count2').fill('1');
+    assert.match(await measured.innerText(),/10% → 10%/);
+    await page.locator('#opt-direct').check();
+    await page.locator('#opt-damage0').fill('25');
+    await page.locator('#opt-damage2').fill('75');
+    assert.match(await measured.innerText(),/12.5% → 12.5%/);
+    await page.locator('#opt-major').fill('50');
+    assert.equal(await ideal.innerText(),idealText);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await page.locator('#opt-cast').selectOption('default');
+    await page.locator('#opt-major').fill('0');
     await page.locator('#opt-brandEfficiency').fill('0');
     assert.notEqual(await measured.innerText(),measuredText);
     assert.equal(await ideal.innerText(),idealText);

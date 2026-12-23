@@ -12,7 +12,7 @@ assert.deepEqual([...allocations([16,16,0,0])],[[16,16,0,0]]);
 const mock = {
   profile:{CharacterClassName:'바드',Stats:[
     {Type:'치명',Value:'76',Tooltip:['치명타 적중률이 <font>2.72%</font> 증가합니다.']},
-    {Type:'특화',Value:'1275',Tooltip:['세레나데 게이지 획득량이 21.88% 증가합니다.','버프 효율이 23.71% 증가합니다.',
+    {Type:'특화',Value:'1275',Tooltip:['세레나데 게이지 획득량이 21.88% 증가합니다.','용맹의 세레나데 버프 효율이 23.71% 증가합니다.',
       '각성 스킬의 피해량이 27.87% 증가합니다.','받는 피해량이 8% 증가합니다.']},
     {Type:'신속',Value:'1837',Tooltip:['공격 속도가 31.55% 증가합니다.','스킬 재사용 대기시간이 39.44% 감소합니다.']},
     {Type:'기량',Value:'479'}]},
@@ -73,9 +73,9 @@ for (const r of Object.values(constrained)) {
 }
 const sample=rankStats(m,{...both,minimum:[0,13,15,4]}).rows[0];
 const freq=(100-39.44)/(100-39.44*1737/1837);
-const expected=[98.5*freq,85*freq*(100+21.88*1375/1275)/121.88,99*freq];
+const expected=[98.5*freq,85*freq*(100+0.12*0.14305*1375)/(100+0.12*0.14305*1275),99*freq];
 assert.ok(expected.every((x,i)=>Math.abs(x-sample.efficiencies[i])<1e-9));
-assert.ok(Math.abs(sample.score-(expected[0]+expected[1]*(100+23.71*1375/1275)/123.71+expected[2])/282.5)<1e-10);
+assert.ok(Math.abs(sample.score-(expected[0]+expected[1]*(100+0.13*0.14305*1375)/(100+0.13*0.14305*1275)+expected[2])/282.5)<1e-10);
 const slower={...m,points:[0,12,12,8],values:[76,1275,1437,879],cdr:30.85};
 const capped=rankStats(slower,{...cfg,attackEfficiency:100,identityEfficiency:100,brandEfficiency:100,minimum:[0,12,16,4]});
 assert.deepEqual(capped.rows[0].efficiencies,[100,100,100]);
