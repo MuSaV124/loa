@@ -439,7 +439,7 @@ function mergeCooldownRules(rules) {
   };
 }
 
-function baseCooldownSeconds(skill) {
+export function baseCooldownSeconds(skill) {
   for (const text of collectSkillTooltipTexts(skill?.Tooltip)) {
     const charge = text.match(/(?:스택\s*)?충전\s*시간\s*(?:(\d+(?:\.\d+)?)\s*분(?:\s*(\d+(?:\.\d+)?)\s*초)?|(\d+(?:\.\d+)?)\s*초)/i);
     if (charge) return round3(Number(charge[1] || 0) * 60 + Number(charge[2] || charge[3] || 0));

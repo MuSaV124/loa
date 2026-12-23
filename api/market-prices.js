@@ -1,6 +1,7 @@
 import { MARKET_REFRESH_COOLDOWN_MS, SHARED_PRICE_CACHE_TTL_MS } from '../public/cache-policy.js';
 import { materialQuote } from '../public/material-quotes.js';
 
+import { MATERIALS, gemName, VERSION as PART2_VERSION } from '../public/part2-rules.js';
 const API_VERSION = '6.1.1';
 const MARKET_ENDPOINT = 'https://developer-lostark.game.onstove.com/markets/items';
 const AUCTION_ENDPOINT = 'https://developer-lostark.game.onstove.com/auctions/items';
@@ -98,6 +99,18 @@ export const T4_MATERIAL_GROUPS = [
     items: ['질서의 젬 : 안정', '질서의 젬 : 견고', '질서의 젬 : 불변', '혼돈의 젬 : 침식', '혼돈의 젬 : 왜곡', '혼돈의 젬 : 붕괴']
   }
 ];
+
+export async function part2Market(apiKey, query) {
+  const gem = query.kind === 'gem';
+  const name = gem ? gemName(Number(query.level)) : query.kind === 'material' && MATERIALS.includes(query.name) ? query.name : null;
+  if (!name) throw Object.assign(new Error('2부 품목을 확인하세요.'), { statusCode: 400 });
+  const categories = await getMaterialMarketCategories(apiKey);
+  const response = await searchMarketMaterial(apiKey, name, gem ? '2부 보석' : '2부 성장 재료',
+    gem ? { materials: categories.skillGems } : categories);
+  const item = response.item.missing ? null : response.item;
+  return { ok:true, apiVersion:PART2_VERSION, mode:'part2', name, item, updatedAt:new Date().toISOString() };
+}
+
 export default async function handler(req, res) {
   try {
     const mode = String(req.query.mode || '').trim();
@@ -119,14 +132,14 @@ export async function loadMarketPriceSection(mode, query = {}) {
     error.statusCode = 503;
     throw error;
   }
-  if (mode === 'accessory') return searchAccessory(apiKey, query);
-  if (mode === 'gem') return searchGem(apiKey, query);
-  if (mode === 'gemList') return searchGemList(apiKey, query);
+  if (mode === 'part2') return part2Market(apiKey, query);
+  if (['accessory','gem','gemList','auctionOptions'].includes(mode)) {
+    throw Object.assign(new Error('공식 경매장 API가 종료됐습니다. 2부 보석은 mode=part2로 조회하세요.'), { statusCode:410 });
+  }
   if (mode === 'engraving') return searchEngraving(apiKey, query);
   if (mode === 'engravingList') return searchEngravingList(apiKey, query);
   if (mode === 't4Materials') return searchT4Materials(apiKey, query);
-  if (mode === 'auctionOptions') return getAuctionOptions(apiKey);
-  const error = new Error('mode는 accessory/gem/gemList/engraving/engravingList/t4Materials/auctionOptions 중 하나여야 합니다.');
+  const error = new Error('mode는 part2/engraving/engravingList/t4Materials 중 하나여야 합니다.');
   error.statusCode = 400;
   throw error;
 }
@@ -638,7 +651,9 @@ async function getMaterialMarketCategories(apiKey) {
     .find(entry => ['아크그리드재료', '아크그리드'].includes(name(entry)) && code(entry));
   const gems = [...(gridMaterials?.Subs || []), ...(honing?.Subs || []), ...categories]
     .find(entry => ['젬', '아크그리드젬'].includes(name(entry)) && code(entry));
-  return { materials: code(honing), gems: code(gems) ?? code(gridMaterials) ?? code(honing) };
+  const skillGems = [...categories, ...categories.flatMap(entry => entry?.Subs || [])]
+    .find(entry => ['보석','스킬보석','보석류'].includes(name(entry)) && code(entry));
+  return { materials: code(honing), skillGems:code(skillGems), gems: code(gems) ?? code(gridMaterials) ?? code(honing) };
 }
 
 async function searchT4MaterialsFresh(apiKey) {

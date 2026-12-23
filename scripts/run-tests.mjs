@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const SUITES = [
+  'test-part2.mjs',
   'test-damage-math.mjs',
   'test-damage-groups.mjs',
   'test-evolution-math.mjs',

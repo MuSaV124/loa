@@ -126,7 +126,7 @@ try {
   await page.waitForFunction(() => Boolean(globalThis.auditClass?.state.evolution));
   await page.evaluate(async () => { globalThis.auditAnalyzer = await globalThis.auditClass.loadCombatAnalyzer(); });
   for (const sample of samples) {
-    const data = parseCharacterArmory(sample.raw, {
+    const data = parseCharacterArmory(sample.raw, { archive: true,
       arkGrid: { data: sample.arkGrid, error: sample.arkGridError },
       combatSkills: { data: sample.skills, error: sample.skillEffectsError }
     });

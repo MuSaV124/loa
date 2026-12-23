@@ -213,7 +213,16 @@ export function engravingScope(attack, engraving) {
   return attackDirections(attack).includes(engraving.direction);
 }
 
-export function attackHitModifiers(attack, landed, engravings, conditions, backCardDamage) {
+// Only archived pre-Part 2 snapshots may use the former position and card bonuses.
+export function legacyAttackHitModifiers(attack, landed, engravings, conditions, backCardDamage) {
+  return positionModifiers(attack, landed, engravings, conditions, backCardDamage, true);
+}
+
+export function attackHitModifiers(attack, landed, engravings = [], conditions = []) {
+  return positionModifiers(attack, landed, engravings, conditions, 0, false);
+}
+
+function positionModifiers(attack, landed, engravings, conditions, backCardDamage, legacy) {
   if (attack.source === ATTACK_SOURCE.SUPER_AWAKENING) return { critRate: 0, enemyDamageSources: [] };
   const direction = attack.forcedDirection ?? (landed === true ? attack.direction : landed);
   const hit = attackDirections(attack).includes(direction) ? direction : null;
@@ -221,11 +230,11 @@ export function attackHitModifiers(attack, landed, engravings, conditions, backC
   const enemyDamageSources = [];
   const add = (label, value) => { if (value) enemyDamageSources.push({ label, value }); };
   if (hit === DIRECTION.BACK) {
-    critRate = 10;
+    if (legacy) critRate = 10;
     add('백어택', 5);
     add('카드 세트 · 백어택', backCardDamage);
   }
-  if (hit === DIRECTION.HEAD) add('헤드어택', 20);
+  if (hit === DIRECTION.HEAD) add('헤드어택', legacy ? 20 : 10);
   for (const engraving of engravings) {
     const eligible = engravingScope(attack, engraving) === true;
     add(engraving.name, engraving.base);

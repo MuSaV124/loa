@@ -112,7 +112,7 @@ await Promise.all(Array.from({ length: Math.min(4, names.length) }, async () => 
       let data;
       if (saved) {
         if (!row.raw) throw new Error(row.error || 'Armory data missing');
-        data = parseCharacterArmory(row.raw, { arkGrid: { data: row.arkGrid }, combatSkills: { data: row.skills } });
+        data = parseCharacterArmory(row.raw, { archive: true, arkGrid: { data: row.arkGrid }, combatSkills: { data: row.skills } });
       } else {
         const url = new URL(endpoint);
         url.searchParams.set('name', row.character);

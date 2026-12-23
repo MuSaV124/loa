@@ -7,7 +7,8 @@ import { extractArkGridSkillEffects } from '../public/passive-skill-effects.js';
 import { extractCardEffects } from '../public/card-effects.js';
 import { extractAvatarEffects } from '../public/avatar-effects.js';
 
-const API_VERSION = '6.1.10';
+import { VERSION as API_VERSION, RULESET } from '../public/part2-rules.js';
+import { part2Armory } from '../server/part2-armory.js';
 const CDN_PREFIX = 'https://cdn-lostark.game.onstove.com/';
 const OFFICIAL_ARMGUARD_ICON = `${CDN_PREFIX}efui_iconatlas/bracer/bracer_1.png`;
 const CHARACTER_CACHE_TTL_MS = SHARED_PRICE_CACHE_TTL_MS;
@@ -58,7 +59,7 @@ function setCharacterCache(key, data) {
 }
 
 async function loadCharacterData(name, apiKey) {
-  const url = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}?filters=profiles+equipment+arkpassive+engravings+gems+cards+avatars`;
+  const url = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}?filters=profiles+equipment+arkpassive+engravings+avatars`;
   const arkGridUrl = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}/arkgrid`;
   const combatSkillsUrl = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}/combat-skills`;
 
@@ -71,7 +72,7 @@ async function loadCharacterData(name, apiKey) {
   return parseCharacterArmory(response.data, { arkGrid, combatSkills });
 }
 
-export function parseCharacterArmory(data, { arkGrid = {}, combatSkills = {} } = {}) {
+export function parseCharacterArmory(data, { arkGrid = {}, combatSkills = {}, archive = false } = {}) {
   if (!data || typeof data !== 'object') {
     const error = new Error('Open API 응답에 캐릭터 데이터가 없습니다.');
     error.status = 502;
@@ -83,6 +84,16 @@ export function parseCharacterArmory(data, { arkGrid = {}, combatSkills = {} } =
   const gems = data.ArmoryGem || data.ArmoryGems || data.Gems || null;
   const cards = data.ArmoryCard || data.Cards || null;
   const avatars = data.ArmoryAvatars || data.ArmoryAvatar || data.Avatars || null;
+  if (!archive) {
+    const skills = Array.isArray(combatSkills.data) ? combatSkills.data : Array.isArray(data.ArmorySkills) ? data.ArmorySkills : [];
+    const grid = arkGrid.data ?? data.ArkGrid;
+    const { model, manaProfile } = part2Armory({ profile, arkPassive, equipment, gems: rawGemItems(gems),
+      engravings: data.ArmoryEngraving ?? data.Engravings ?? data.ArmoryEngravings, skills, grid });
+    return { ok: true, apiVersion: API_VERSION, ruleset: RULESET, part2: model, profile, arkPassive,
+      equipment, gems: model.gems, skills, manaProfile, skillEffectsError: combatSkills.error, arkGrid: grid,
+      arkGridError: arkGrid.error, powerSnapshot: null, raw: data };
+  }
+  // Replay of archived 1부 samples only. The HTTP handler never opts in.
   const accessoryEffects = extractAccessoryEffects(equipment);
   const braceletEffects = extractBraceletEffects(equipment);
   const abilityStoneEffects = extractAbilityStoneEffects(equipment);
@@ -98,7 +109,7 @@ export function parseCharacterArmory(data, { arkGrid = {}, combatSkills = {} } =
   const manaProfile = buildCharacterManaProfile(profile, powerSnapshot, skills, skillExperimentItems(skillEffects));
 
   // cards/avatars 원본은 raw에 그대로 들어있고 파싱 결과에 아이콘까지 포함하므로 최상위로 중복해서 싣지 않는다.
-  return { ok: true, apiVersion: API_VERSION, profile, arkPassive, equipment, gems, skills, skillEffects, manaProfile, skillEffectsError: combatSkills.error, accessoryEffects, braceletEffects, abilityStoneEffects, engravingEffects, cardEffects, avatarEffects, arkGrid: arkGrid.data, arkGridEffects, arkGridSkillEffects, arkGridError: arkGrid.error, powerSnapshot, raw: data };
+  return { ok: true, apiVersion: API_VERSION, ruleset: 'KR_PRE_PART2', profile, arkPassive, equipment, gems, skills, skillEffects, manaProfile, skillEffectsError: combatSkills.error, accessoryEffects, braceletEffects, abilityStoneEffects, engravingEffects, cardEffects, avatarEffects, arkGrid: arkGrid.data, arkGridEffects, arkGridSkillEffects, arkGridError: arkGrid.error, powerSnapshot, raw: data };
 }
 
 async function fetchJson(url, apiKey, timeoutMs = 9000) {

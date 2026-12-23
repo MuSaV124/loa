@@ -3,8 +3,8 @@ import { BASE_CRIT_DAMAGE, CRIT_RATE_PER_STAT, NOVEMBER_2026_PATCH_URL, expected
 import { emptyCardEffects } from './card-effects.js?v=6.1.1';
 import { advancedHoningStageForLevel, optimizeAdvancedHoning, summarizeAdvancedHoningStrategy } from './advanced-honing-math.js?v=6.1.1';
 import { gemFusionPurchaseCount, isBoundGem } from './gem-math.js?v=6.1.1';
-import { emptySkillEffectState, extractCombatSkillEffects, formatSkillEffectSummary, parseSkillAttackProfile, parseSkillEffectText, parseSkillManaUsage, skillExperimentItems, withoutCritHitDamageClauses } from './skill-effects.js?v=6.1.10';
-import { ATTACK_SOURCE, DIRECTION, attackDirections, attackHitModifiers, attackOutcomes, buildAttackUnits, classifyAttackStyle, directionRate, engravingAllowedForBuild, engravingScope, isScopedEngraving, normalizedAttackName as normalizedSkillName, scopedEngraving } from './combat-attacks.js?v=6.1.10';
+import { emptySkillEffectState, extractCombatSkillEffects, formatSkillEffectSummary, parseSkillAttackProfile, parseSkillEffectText, parseSkillManaUsage, skillExperimentItems, withoutCritHitDamageClauses } from './skill-effects.js?v=7.0.0';
+import { ATTACK_SOURCE, DIRECTION, attackDirections, legacyAttackHitModifiers as attackHitModifiers, attackOutcomes, buildAttackUnits, classifyAttackStyle, directionRate, engravingAllowedForBuild, engravingScope, isScopedEngraving, normalizedAttackName as normalizedSkillName, scopedEngraving } from './combat-attacks.js?v=7.0.0';
 import { emptyPassiveSkillEffectState, extractArkGridSkillEffects, extractArkPassiveSkillEffects, mergeSkillEffects, passiveEffectsForSkill } from './passive-skill-effects.js?v=6.1.10';
 import { calibrationScopeMatches, confidenceTier, findClassHoningSample } from './combat-power-calibration.js?v=6.1.1';
 import { combatAnalyzerGemFactors, combatAnalyzerSkillShares, findCombatAnalyzerProfile, gemUpgradeEfficiency } from './combat-analyzer.js?v=6.1.2';
@@ -36,7 +36,14 @@ import {
   remainingCooldownMs
 } from './cache-policy.js?v=6.1.1';
 
-const VERSION = '6.1.10';
+import { VERSION, RULESET } from './part2-rules.js';
+import { renderPart2, initPart2Market, initClassPanel } from './part2-view.js';
+let liveCharacter = null;
+
+function supportedCharacter(data) {
+  return data?.apiVersion === VERSION && (data.ruleset === 'KR_PRE_PART2' ||
+    (data.ruleset === RULESET && data.part2 && Array.isArray(data.part2.skills)));
+}
 const PARTY_EVOLUTION_NODES = new Set(['정열의 춤사위', '선각자', '진군', '기원', '입식 타격가', '마나 용광로', '안정된 관리자']);
 function isCooldownExcluded() { return Boolean(document.getElementById('excludeCooldown')?.checked); }
 function isNoManaMainSkillEnabled() { return Boolean(document.getElementById('noManaMainSkill')?.checked); }
@@ -5533,7 +5540,7 @@ function normalizeCharacterCacheKey(name) {
 function getStoredCharacter(name) {
   const key = normalizeCharacterCacheKey(name);
   const entry = readStoredObject(CHARACTER_CACHE_STORAGE_KEY)[key];
-  if (!isCompatibleCharacterCacheData(entry?.data, VERSION)) return null;
+  if (!isCompatibleCharacterCacheData(entry?.data, VERSION) || !supportedCharacter(entry.data)) return null;
   return { data: entry.data, savedAt: Number(entry.savedAt || 0) };
 }
 
@@ -5585,6 +5592,7 @@ async function fetchCharacterData(name, { force, maxAttempts }) {
       let data = null;
       try { data = body ? JSON.parse(body) : null; } catch {}
       if (res.ok && data?.ok) {
+        if (!supportedCharacter(data)) throw new Error('2부와 호환되지 않는 캐릭터 응답입니다. 새로고침 후 다시 검색하세요.');
         const savedAt = saveStoredCharacter(data.profile?.CharacterName || name, data);
         return { data, savedAt, fromCache: false };
       }
@@ -5617,7 +5625,7 @@ function characterControls() {
 }
 
 function rememberCharacterWorkspace() {
-  if (!activeCharacterName) return;
+  if (liveCharacter || !activeCharacterName) return;
   const key = normalizeCharacterCacheKey(activeCharacterName);
   characterWorkspaces.delete(key);
   characterWorkspaces.set(key, {
@@ -5755,6 +5763,7 @@ function applyCharacterData(data, restore) {
   applyProfileDefaults(data.profile, state.apiSelected);
   restore?.();
   renderPowerSnapshot(state.powerSnapshot);
+  if (materialQuoteSection) revalidateStaleMaterialQuotes();
   renderEvolutionTiers();
   renderSummary(data.profile, data.arkPassive);
   return calculateAndRender();
@@ -5806,7 +5815,8 @@ function loadEvolutionOnce() {
 }
 
 async function getCharacterResult(name, force = false) {
-  const [result] = await Promise.all([requestCharacterData(name, { force }), loadEvolutionOnce(), loadCombatAnalyzer()]);
+  const result = await requestCharacterData(name, { force });
+  if (result.data.ruleset === 'KR_PRE_PART2') await Promise.all([loadEvolutionOnce(), loadCombatAnalyzer()]);
   if (!validCharacterName(result.data.profile?.CharacterName)) throw new Error('캐릭터 프로필을 가져오지 못했습니다.');
   return result;
 }
@@ -5856,7 +5866,9 @@ function renderCharacterNavigation() {
 
 function renderPage() {
   const { page, name } = activePage;
-  const ready = characterIsLoaded(name);
+  const loaded = characterIsLoaded(name);
+  const current = loaded && (isCharacterPage(page) || page === 'simulator') ? liveCharacter : null;
+  const ready = loaded && !current;
   const simulator = page === 'simulator';
   if (page === 'market') selectedMarketTab = activePage.category;
   const tab = { ratios: 'ratio', market: 'market', simulator: 'simulator' }[page] || 'calculator';
@@ -5867,7 +5879,11 @@ function renderPage() {
   });
   document.body.dataset.sitePage = page;
   if (page !== 'home' && homeSearchPage) setHomeSearchPage(null);
-  document.body.classList.toggle('calculatorReady', ready);
+  document.body.classList.toggle('calculatorReady', loaded);
+  document.body.classList.toggle('part2Mode', Boolean(current));
+  $('characterNodesLink').textContent = ready ? '진화 노드 추천 · 1부' : '전투 특성 비교';
+  $('characterCombatLink').textContent = ready ? '300초 전투 분석' : '스킬·마나 분석';
+  renderPart2($('part2Panel'), current, activePage);
   document.body.classList.toggle('simulatorMode', simulator && ready && Boolean(state.powerSnapshot));
   const panels = {
     character: ['characterCard', 'summaryPanel', 'keenPanel'],
@@ -5891,7 +5907,7 @@ function renderPage() {
     $('powerSnapshotPanel').classList.remove('hidden');
   }
   renderCharacterNavigation();
-  document.title = page === 'home' ? PAGE_TITLES.home : [name, PAGE_TITLES[page], 'XXAPICK'].filter(Boolean).join(' · ');
+  document.title = page === 'home' ? PAGE_TITLES.home : [name, current && page === 'nodes' ? '전투 특성 비교' : PAGE_TITLES[page], 'XXAPICK'].filter(Boolean).join(' · ');
 }
 
 function pageRouteFromLocation() {
@@ -5921,6 +5937,7 @@ async function showPage({ result, payload } = {}) {
   updateCharacterRefreshButton();
   const shared = payload || (activePage.scenario !== previous.scenario ? activePage.payload : null);
   if (characterIsLoaded(name) && !result && !characterRequests.has(normalizeCharacterCacheKey(name))) {
+    if (liveCharacter) return;
     const supportChanged = isCharacterPage(page) && support !== selectedManaSupport;
     const modeChanged = isCharacterPage(page) && mode !== $('manaRecommendationMode').value;
     if (isCharacterPage(page)) {
@@ -5946,6 +5963,16 @@ async function showPage({ result, payload } = {}) {
     if (activePage.name !== activeCharacterName) {
       activePage.name = activeCharacterName;
       history.replaceState(history.state, '', pagePath(activePage));
+    }
+    liveCharacter = data.ruleset === RULESET ? data : null;
+    if (liveCharacter) {
+      if (isCharacterPage(page) && (support !== 'none' || mode !== 'auto')) {
+        activePage = { ...activePage, support:'none', mode:'auto' };
+        history.replaceState(history.state, '', pagePath(activePage));
+      }
+      renderPage();
+      setMessage(fromCache ? '저장된 2부 정보입니다. 장비 변경 후에는 캐릭터 갱신을 눌러 주세요.' : '', 'info');
+      return;
     }
     applyCharacterData(data, () => {
       restoreCharacterWorkspace(activeCharacterName);
@@ -6094,7 +6121,7 @@ $('applyManaScenario')?.addEventListener('click', () => {
   calculateAndRender();
 });
 function updatePageRecommendationOptions() {
-  if (!isCharacterPage(activePage.page) || !characterIsLoaded(activePage.name)) return;
+  if (liveCharacter || !isCharacterPage(activePage.page) || !characterIsLoaded(activePage.name)) return;
   activePage = { ...activePage, support: $('manaSupport').value, mode: $('manaRecommendationMode').value };
   history.replaceState(history.state, '', pagePath(activePage));
   renderCharacterNavigation();
@@ -6228,9 +6255,9 @@ function renderMarketSubTab() {
 
 function autoLoadMarketSubTab() {
   if (!document.body.classList.contains('marketMode')) return;
-  if (selectedMarketTab === 'gem') loadMarketGemList();
+  $('marketFreshnessStatus').hidden = ['gem','material','accessory'].includes(selectedMarketTab);
   if (selectedMarketTab === 'engraving') loadMarketEngravingList();
-  if (selectedMarketTab === 'material') loadMarketMaterialList();
+
   if (selectedMarketTab === 'crystal') loadMarketCrystalPrice();
 }
 
@@ -6264,6 +6291,7 @@ function handleMarketSnapshotFailure() {
 }
 
 function revalidateStaleMaterialQuotes() {
+  if (liveCharacter || !state.powerSnapshot) return;
   const now = Date.now();
   const updated = Date.parse(materialQuoteSection?.updatedAt || '') || 0;
   if (now - updated < MATERIAL_QUOTE_STALE_MS || now < nextMaterialQuoteFallback) return;
@@ -6280,8 +6308,7 @@ function hydrateStoredMarketSnapshot() {
 
 function preloadLegacyMarketPriceLists() {
   loadMarketEngravingList();
-  loadMarketGemList();
-  loadMarketMaterialList();
+
   loadMarketCrystalPrice();
 }
 
@@ -6684,7 +6711,7 @@ async function loadLostarkNoticeCard(force = false) {
     const html = `<a class="lostarkNoticeLink warning" href="https://lostark.game.onstove.com/News/Notice/List" target="_blank" rel="noopener">
       <span class="lostarkNoticeBadge">공지</span>
       <strong>로아 공홈 공지사항</strong>
-      <small>${escapeHtml(error.message || '공식 공지 목록으로 이동')}</small>
+      <small>공식 공지 목록으로 이동</small>
     </a>`;
     cards.forEach(card => { card.innerHTML = html; });
   }
@@ -7108,6 +7135,9 @@ if (!window.__lostarkCalculatorBootedV5110) {
   window.addEventListener('resize', refreshFocusedNodeTooltip);
   initLegendAvatarTab();
   initMarketPriceTab();
+  initClassPanel($('part2ClassPanel'));
+  initPart2Market($('part2GemMarket'), 'gem');
+  initPart2Market($('part2MaterialMarket'), 'material');
   setInterval(updateMarketRefreshButtons, 1000);
   setInterval(updateCharacterRefreshButton, 1000);
   setInterval(preloadMarketPriceLists, MARKET_SNAPSHOT_CHECK_MS);
@@ -7118,7 +7148,7 @@ if (!window.__lostarkCalculatorBootedV5110) {
   loadLostarkNoticeCard();
   loadClassBenchmarks();
   loadCombatAnalyzer();
-  loadEvolutionOnce().catch(() => {}); // Character search retries loading if the prefetch fails.
+  // Historical evolution data is loaded only for archived responses.
   showPage();
 }
 

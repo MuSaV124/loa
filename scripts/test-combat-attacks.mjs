@@ -11,8 +11,8 @@ const hit = (direction, landed, engravings = [], conditions = [], source = SKILL
   attackHitModifiers(attack(direction, source), landed, engravings, conditions, 8);
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, String(actual) + ' !== ' + expected);
 
-assert.deepEqual(hit(BACK, true), { critRate: 10, enemyDamageSources: [{ label: '백어택', value: 5 }, { label: '카드 세트 · 백어택', value: 8 }] });
-assert.deepEqual(hit(HEAD, true), { critRate: 0, enemyDamageSources: [{ label: '헤드어택', value: 20 }] });
+assert.deepEqual(hit(BACK, true), { critRate: 0, enemyDamageSources: [{ label: '백어택', value: 5 }] });
+assert.deepEqual(hit(HEAD, true), { critRate: 0, enemyDamageSources: [{ label: '헤드어택', value: 10 }] });
 for (const direction of [NON_DIRECTIONAL, UNKNOWN]) assert.deepEqual(hit(direction, true), { critRate: 0, enemyDamageSources: [] });
 assert.deepEqual(hit(HEAD, false), hit(BACK, false));
 for (const [direction, expected] of [[HEAD, [1.696, 1.924]], [BACK, [1.696, 1.924]], [UNKNOWN, [1.6, 1.7]], [NON_DIRECTIONAL, [1.6, 1.7]]]) {
@@ -43,8 +43,8 @@ function headOutcome(landed) {
   return expectedHitDamage({ skillDamage: 70, ...hit(HEAD, landed, [], condition) });
 }
 near(headOutcome(false).value, 1.7);
-near(headOutcome(true).value, 1.7 * 1.2 * 1.3);
-near(mixAttackOutcomes(headOutcome(false), headOutcome(true), 0.5).value, 2.176);
+near(headOutcome(true).value, 1.7 * 1.1 * 1.3);
+near(mixAttackOutcomes(headOutcome(false), headOutcome(true), 0.5).value, 2.0655);
 
 const sura = name => describeAttack({ className: '브레이커', build: '수라의 길', name });
 assert.equal(sura('수라결 기본 공격').source, IDENTITY);
@@ -89,8 +89,8 @@ const byDirection = direction => {
   const result = expectedHitDamage({ critRate: 50 + modifiers.critRate, enemyDamageSources: modifiers.enemyDamageSources });
   return { result, normal: result };
 };
-near(attackOutcomes(dual, [BACK, HEAD], null, byDirection).result.value, 1.8);
-near(attackOutcomes(dual, [], [{ direction: HEAD, rate: 0.25 }, { direction: BACK, rate: 0.5 }], byDirection).result.value, 1.665);
+near(attackOutcomes(dual, [BACK, HEAD], null, byDirection).result.value, 1.65);
+near(attackOutcomes(dual, [], [{ direction: HEAD, rate: 0.25 }, { direction: BACK, rate: 0.5 }], byDirection).result.value, 1.575);
 const selected = Tooltip => ({ IsSelected: true, Tooltip });
 assert.deepEqual(parseSkillAttackProfile({ ...rawDual,
   Tripods: [selected('더 이상 백어택 효과는 적용되지 않지만 스킬 피해가 증가한다.')]
@@ -99,7 +99,7 @@ assert.equal(parseSkillAttackDirection({ ...rawHead, Tripods: [selected('공격�
 const forced = parseSkillAttackProfile({ ...rawHead, Tripods: [selected('공격 방향에 상관없이 항상 백 어택이 발생하고, 적에게 주는 피해가 60% 증가한다.')] });
 assert.equal(forced.forcedAttackDirection, '백');
 assert.equal(describeAttack({ name: '건너 찌르기', item: forced }).forcedDirection, BACK);
-assert.equal(attackHitModifiers(describeAttack({ name: '건너 찌르기', item: forced }), null, [], [], 0).critRate, 10);
+assert.equal(attackHitModifiers(describeAttack({ name: '건너 찌르기', item: forced }), null, [], [], 0).critRate, 0);
 const partialChange = parseSkillAttackProfile({ ...rawHead,
   Tripods: [selected('마지막 타격만 백 어택으로 변경된다.')] });
 assert.equal(partialChange.attackDirection, null);

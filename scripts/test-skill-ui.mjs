@@ -98,7 +98,7 @@ const baselineSkillItem = {
 };
 const characterResponse = {
   ok: true,
-  apiVersion: '6.1.10',
+  apiVersion: '7.0.0', ruleset: 'KR_PRE_PART2',
   profile: {
     CharacterName: '스킬표본', CharacterClassName: '브레이커', ServerName: '아브렐슈드',
     ItemAvgLevel: '1,700.00', CombatPower: '5,000.00', CharacterImage: '',
@@ -146,7 +146,7 @@ async function verifyViewport(viewport) {
   const page = await browser.newPage({ viewport });
   await page.route('**/api/character**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(characterResponse) }));
   await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
-  assert.equal(await page.locator('.version').textContent(), 'Version 6.1.10');
+  assert.equal(await page.locator('.version').textContent(), 'Version 7.0.0');
   await fillCharacterSearch(page, '스킬표본');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await page.getByRole('heading', { name: /스킬표본/ }).waitFor();
@@ -501,7 +501,7 @@ async function verifyHighCritRecommendation(viewport = { width: 1440, height: 10
   };
   const fixture = {
     ok: true,
-    apiVersion: '6.1.10',
+    apiVersion: '7.0.0', ruleset: 'KR_PRE_PART2',
     profile: { ...characterResponse.profile, CharacterName: '다중치명표본', Stats: [] },
     arkPassive: { Points: evolutionPoints(140), Effects: [...fixedTier1, { Name: '입식 타격가', Level: 2 }] },
     accessoryEffects: accessory,
@@ -1335,9 +1335,108 @@ async function verifyAttackDirectionInRecommendation() {
   await page.close();
 }
 
+import { parseCharacterArmory } from '../api/character.js';
+
+async function verifyPart2(width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const name = '이부표본';
+  const fixture = parseCharacterArmory({
+    ArmoryProfile: { CharacterName:name, CharacterClassName:'바드', CharacterLevel:70, ItemAvgLevel:'1,800.00',
+      CombatPower:'5,432.10', Stats:[{ Type:'기량', Value:'100' }] },
+    ArmoryEquipment: [{ Type:'성물', Name:'운명의 성물', EnhanceLevel:12, EnhanceTier:4, EnchantLevel:3 }],
+    ArkPassive: { Styles:[{ Name:'절실한 구원', IsLearned:true }], Stats:[{ Name:'신속', Point:25 }] },
+    ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
+  }, { combatSkills:{ data:[{ Name:'아리아', Level:1, Type:'드로우', SkillType:1,
+    DamageGem:{Name:'11레벨 성휘의 보석',Level:11}, HasteGem:{Name:'10레벨 광휘의 보석',Level:10},
+    Tooltip:JSON.stringify({ Element_004:{ value:'마나 400 소모' }, Element_005:{value:'공격 타입 : 백 어택'} }) }] } });
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
+    if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
+      ok:true, apiVersion:'7.0.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
+    return route.fulfill({ json:{} });
+  });
+  try {
+    await page.addInitScript(key => {
+      if (!localStorage.getItem('loa-character-cache-v2')) {
+        const entry = { savedAt:Date.now(), data:{ ok:true, apiVersion:'6.1.10', profile:{ CharacterName:key } } };
+        localStorage.setItem('loa-character-cache-v2', JSON.stringify({[key]:entry}));
+      }
+    },name);
+    await page.goto(routingOrigin + pagePath({ page:'character', name, mode:'estimate', support:'bard' }));
+    const panel = page.locator('#part2Panel');
+    await panel.getByText('절실한 구원').waitFor({ timeout:5000 });
+    assert.match(await panel.textContent(), /운명의 성물/);
+    for (const label of ['신속 25P','슬롯 +6','11레벨 성휘의 보석','10레벨 광휘의 보석']) {
+      assert.ok((await panel.textContent()).includes(label),label);
+    }
+    assert.equal(new URL(page.url()).search,'');
+    await page.locator('#characterNodesLink').click();
+    await page.locator('#p2-pick').selectOption('0');
+    assert.equal(await page.locator('#p2-direction').inputValue(),'BACK');
+    assert.equal(await page.locator('#p2-direction option[value="HEAD"]').evaluate(option => option.disabled),true);
+    await page.locator('#p2-pick').selectOption('');
+    await page.locator('#p2-direction').selectOption('HEAD');
+    await page.locator('#p2-target').fill('100');
+    assert.match(await page.locator('#p2-hit').textContent(), /기대 피해 변화10%/);
+    assert.equal(await page.locator('#recommendPanel').isVisible(),false);
+    assert.equal(await page.locator('#evolutionPanel').isVisible(),false);
+    if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/part2-nodes-'+width+'.png', fullPage:true });
+    await page.reload();
+    await page.locator('#p2-current').waitFor({ timeout:5000 });
+    await page.locator('#characterCombatLink').click();
+    await page.locator('#p2-cast0').fill('4');
+    assert.match(await panel.innerText(),/아리아/);
+    assert.match(await page.locator('#p2-mana').textContent(),/1,600/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),true);
+    if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/part2-combat-'+width+'.png', fullPage:true });
+    await page.locator('#siteSimulatorLink').click();
+    await page.locator('#p2-chance').fill('50');
+    await page.locator('#p2-gain').fill('50');
+    await page.locator('#p2-gold').fill('100');
+    assert.match(await page.locator('#p2-honing').textContent(),/기대 골드175/);
+    await page.locator('#p2-gem10').fill('100');
+    assert.match(await page.locator('#p2-gems').textContent(),/600/);
+    assert.equal(await page.locator('#powerSnapshotPanel').isVisible(),false);
+    await panel.getByText('1부 보석과 스톤 이관 결과 확인').click();
+    await page.locator('#p2-stone1').fill('4');
+    assert.match(await page.locator('#p2-stone').textContent(),/5개를 7단계/);
+    await page.locator('#p2-tier').selectOption('3');
+    assert.match(await page.locator('#p2-transferGem').textContent(),/8레벨 광휘/);
+    await panel.getByText('카드 · 속성별 받는 피해 계산').click();
+    await page.locator('#p2-element').fill('-15');
+    await page.locator('#p2-allElements').fill('-30');
+    assert.match(await page.locator('#p2-incoming').textContent(),/-30%/);
+    await page.locator('[data-tab="ratio"]').click();
+    await page.locator('#part2ClassPanel select').selectOption('바드');
+    await page.locator('#p2-swift').fill('20');
+    assert.match(await page.locator('#p2-cds').innerText(),/64\.8/);
+    await page.locator('#part2ClassPanel select').selectOption('트레이서');
+    assert.match(await page.locator('#p2-cds').innerText(),/신규 직업/);
+    await page.goto(routingOrigin+'/simulator');
+    await page.locator('#p2-slot').selectOption('허리띠');
+    assert.match(await page.locator('#p2-materials').textContent(),/생명의 수호석/);
+    if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/part2-growth-'+width+'.png', fullPage:true });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),true);
+    await page.locator('[data-tab="market"]').click();
+    await page.locator('[data-market-tab="gem"]').click();
+    await page.locator('#part2GemMarket button').click();
+    await page.locator('#part2GemMarket').getByText(/12,345골드/).waitFor({timeout:5000});
+    assert.deepEqual(errors,[]);
+  } catch (error) {
+    console.error(errors, (await page.locator('body').innerText()).slice(0,700));
+    throw error;
+  } finally { await page.close(); }
+}
+
 try {
-  const brandOnly = process.argv.includes('--branding-only');
-  const evolutionOnly = process.argv.includes('--evolution-layout-only');
+  await verifyPart2(390);
+  await verifyPart2(1440);
+  console.log('KR Part 2 API fixture, comparison, mana, growth and market passed');
+  const brandOnly = process.argv.includes('--branding-only') || process.argv.includes('--part2-only');
+  const evolutionOnly = process.argv.includes('--evolution-layout-only') || process.argv.includes('--part2-only');
   if (!evolutionOnly) await verifyBrandLanding();
   if (!brandOnly) await verifyEvolutionWorkspace();
   if (!brandOnly && !evolutionOnly && !process.argv.includes('--routing-only')) {

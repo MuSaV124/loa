@@ -1,4 +1,4 @@
-import { calculateBluntSpike } from './evolution-math.js?v=6.1.3';
+import { calculateBluntSpike } from './evolution-math.js';
 import { ATTACK_SOURCE } from './combat-attacks.js';
 
 export const BASE_CRIT_DAMAGE = 200;
