@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {STAT_NAMES,allocations,optimizerProfile,rankStats} from '../public/stat-optimizer.js';
+
+const all = [...allocations()];
+assert.equal(all.length,3281);
+assert.equal(new Set(all.map(x=>x.join(','))).size,3281);
+for (const a of all) {
+  assert.equal(a.reduce((x,y)=>x+y),32);
+  assert.ok(a.every(x=>Number.isInteger(x) && x>=0 && x<=16));
+}
+assert.deepEqual([...allocations([16,16,0,0])],[[16,16,0,0]]);
+const mock = {
+  profile:{CharacterClassName:'바드',Stats:[
+    {Type:'치명',Value:'76',Tooltip:['치명타 적중률이 <font>2.72%</font> 증가합니다.']},
+    {Type:'특화',Value:'1275',Tooltip:['세레나데 게이지 획득량이 21.88% 증가합니다.','버프 효율이 23.71% 증가합니다.',
+      '각성 스킬의 피해량이 27.87% 증가합니다.','받는 피해량이 8% 증가합니다.']},
+    {Type:'신속',Value:'1837',Tooltip:['공격 속도가 31.55% 증가합니다.','스킬 재사용 대기시간이 39.44% 감소합니다.']},
+    {Type:'기량',Value:'479'}]},
+  arkPassive:{Title:'절실한 구원', Stats:STAT_NAMES.map((Name,i)=>({Name,Point:[0,12,16,4][i]}))}
+};
+const m=optimizerProfile(mock);
+assert.equal(m.role,'support');
+assert.equal(m.damage.length,1);
+assert.equal(m.gauge.value,21.88);
+assert.equal(m.buff.value,23.71);
+assert.equal(m.cdr,39.44);
+assert.equal(m.crit,2.72);
+for(const [job,support,dealer] of [['바드','절실한 구원','진실된 용맹'],['도화가','만개','회귀'],['홀리나이트','축복의 오라','심판자'],['발키리','해방자','빛의 기사']]) {
+  const model = title=>optimizerProfile({...mock,profile:{...mock.profile,CharacterClassName:job},arkPassive:{...mock.arkPassive,Title:title}});
+  assert.equal(model(support).role,'support');
+  assert.equal(model(dealer).role,'dealer');
+}
+assert.equal(optimizerProfile({...mock,part2:{legacy:true}}),null);
+assert.equal(optimizerProfile({...mock,arkPassive:{Stats:[]}}),null);
+const cfg={role:'support',step:[100,100,100,100],minimum:[0,0,0,0],attackUptime:100,identity:0};
+const fixed=rankStats(m,cfg);
+assert.equal(fixed.count,201);
+assert.equal(fixed.rows.length,5);
+assert.equal(fixed.rank,1);
+assert.equal(fixed.rows[0].score,1);
+assert.ok(fixed.rows.every(x=>x.allocation[1]===12));
+const slower={...m,points:[0,12,12,8],values:[76,1275,1437,879],cdr:30.85};
+assert.deepEqual(rankStats(slower,cfg).rows[0].allocation,slower.points);
+assert.equal(rankStats(slower,{...cfg,attackUptime:50}).rows[0].allocation[2],16);
+const both={...cfg,identity:35,identityUptime:60};
+assert.equal(rankStats(m,both).count,3281);
+const dealer={...cfg,role:'dealer',critical:200,rotation:100,extra:70,effect:0,share:50};
+assert.equal(rankStats(m,dealer).count,3281);
+for(const c of [both,dealer]) {
+  const result=rankStats(m,{...c,minimum:m.points});
+  assert.equal(result.count,1);
+  assert.equal(result.rows[0].score,1);
+  const rows=rankStats(m,c).rows;
+  assert.ok(rows.every((x,i)=>!i||x.score<=rows[i-1].score));
+}
+const a=rankStats(m,{...dealer,rotation:0,minimum:[1,12,15,4]}).rows[0];
+assert.ok(Math.abs(a.score-(1+(70+2.72*176/76)/100)/1.7272)<1e-10);
+const b=rankStats(m,{...dealer,minimum:[0,13,15,4]}).rows[0];
+assert.ok(Math.abs(b.parts[1]-(1+0.5*(27.87*100/1275)/127.87))<1e-10);
+const capped=rankStats(m,{...both,minimum:[0,16,12,4],identityUptime:100});
+assert.ok(capped.rows[0].parts[1] <= (100+23.71*1675/1275)/123.71);
+for(const invalid of [{minimum:[-1,0,0,0]},{minimum:[0,16,16,1]},{minimum:[0,13,0,0]},{step:[0,100,100,100]},
+    {attackUptime:0},{identity:20,identityUptime:NaN}]) assert.ok(rankStats(m,{...cfg,...invalid}).reason);
+assert.ok(rankStats(m,{...dealer,share:NaN}).reason);
+assert.ok(rankStats({...m,cdr:undefined},dealer).reason);
+console.log('32P combinations, profile tooltips, role selection, contribution, cooldown and error handling passed');

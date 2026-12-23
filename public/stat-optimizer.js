@@ -1,0 +1,98 @@
+import { expectedCriticalDamage } from './damage-math.js';
+import { isSupportSnapshot } from './support-power.js';
+import { proficiency } from './part2-rules.js';
+
+export const STAT_NAMES = ['치명','특화','신속','기량'];
+const inRange = (n,min,max) => Number.isFinite(n) && n >= min && n <= max;
+const validPoints = n => Number.isInteger(n) && inRange(n,0,16);
+const sum = values => values.reduce((a,b)=>a+b,0);
+const numeric = v => typeof v === 'number' ? v : typeof v === 'string' && /^\d+(,\d{3})*$/.test(v) ? Number(v.replaceAll(',','')) : NaN;
+
+function percentages(stat) {
+  const lines = Array.isArray(stat?.Tooltip) ? stat.Tooltip : [];
+  return lines.flatMap(line => {
+    const text = String(line).replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ').trim();
+    const percentages = [...text.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
+    return percentages.length === 1 ? [{ text, value:Number(percentages[0][1]) }] : [];
+  });
+}
+
+export function optimizerProfile(data) {
+  const { profile, arkPassive, part2 } = data;
+  if (part2?.legacy || !Array.isArray(profile?.Stats) || !Array.isArray(arkPassive?.Stats)) return null;
+  const job = profile.CharacterClassName;
+  const style = arkPassive.Title;
+  const role = isSupportSnapshot({profile:{className:job,secondClass:style}}) ? 'support' : 'dealer';
+  const find = name => profile.Stats.find(s=>s.Type===name);
+  const points = STAT_NAMES.map(name => numeric(arkPassive.Stats.find(s=>s.Name===name)?.Point));
+  const values = STAT_NAMES.map(name => numeric(find(name)?.Value));
+  if (!points.every(validPoints) || sum(points) !== 32 || values.some((v,i)=>!Number.isSafeInteger(v) || v<100*points[i])) return null;
+  const spec = percentages(find('특화')).filter(x=>/증가/.test(x.text));
+  const crit = percentages(find('치명')).find(x=>/치명타\s*적중률/.test(x.text))?.value;
+  const cdr = percentages(find('신속')).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
+  const buff = spec.find(x=>/버프.*효율|아군.*피해.*강화|오라.*효율/.test(x.text));
+  const gauge = spec.find(x=>/게이지.*획득/.test(x.text));
+  const damage = spec.filter(x=>/피해(량)?[이가]?\s*[\d.]+\s*%\s*증가/.test(x.text) && !/받는 피해|아군|파티원/.test(x.text));
+  return {job,style,role,points,values,spec,crit,cdr,buff,gauge,damage};
+}
+
+export function* allocations(minimum = [0,0,0,0]) {
+  if (minimum.length !== 4 || !minimum.every(validPoints)) return;
+  for(let c=minimum[0];c<=16;c++) for(let s=minimum[1];s<=16;s++) for(let h=minimum[2];h<=16;h++) {
+    const p = 32-c-s-h;
+    if (p>=minimum[3] && p<=16) yield [c,s,h,p];
+  }
+}
+
+// Compare indices against the same character. No cross-class ratios or assumed skill weights.
+export function rankStats(model, config) {
+  const {role,minimum,step} = config;
+  const fail = reason => ({reason,rows:[]});
+  if (!model || !['dealer','support'].includes(role)) return fail('캐릭터의 특성 정보가 부족합니다.');
+  if (!Array.isArray(minimum) || minimum.length!==4 || !minimum.every(validPoints) || sum(minimum)>32)
+    return fail('최소 포인트는 각각 0~16, 합계 32 이하의 정수로 입력하세요.');
+  if (!Array.isArray(step) || step.length!==4 || !step.every(x=>inRange(x,1,1000))) return fail('포인트당 특성 증가량을 확인하세요.');
+  const {points,values,crit,cdr,buff,gauge,damage} = model;
+  const dealer = role==='dealer';
+  const selected = dealer ? damage[config.effect] : buff;
+  const weight = dealer ? config.share : config.identity;
+  const fixedSpec = dealer ? config.effect===-1 : weight===0;
+  if (!fixedSpec && (!inRange(weight,0,100) || !selected || !values[1])) return fail('특화 적용 대상과 현재 기여 비중을 확인하세요.');
+  if (!inRange(cdr,0,99.99) || !values[2]) return fail('신속 재사용 대기시간 툴팁을 확인할 수 없습니다.');
+  if (dealer && (!inRange(crit,0,1000) || !values[0] || !inRange(config.extra,0,1000) || !inRange(config.critical,100,2000) ||
+      !inRange(config.rotation,0,100))) return fail('치명 툴팁과 추가 치적, 치피, 쿨타임 활용률을 확인하세요.');
+  if (!dealer && (!inRange(config.attackUptime,0.01,100) || (!fixedSpec && !inRange(config.identityUptime,0.01,100))))
+    return fail('현재 버프 가동률은 0 초과 100 이하로 입력하세요.');
+  const critValue = stat => expectedCriticalDamage({critRate:config.extra+crit*stat/values[0],critDamage:config.critical}).multiplier;
+  const baseCrit = dealer ? critValue(values[0]) : 1;
+  const base = proficiency(values[3]);
+  const rows=[];
+  for (const allocation of allocations(minimum)) {
+    if (fixedSpec && allocation[1]!==points[1]) continue;
+    const stats = allocation.map((x,i)=>values[i]+(x-points[i])*step[i]);
+    if (stats.some(v=>v<0)) continue;
+    const reduction = cdr*stats[2]/values[2];
+    if (reduction>=100) continue;
+    const frequency = (100-cdr)/(100-reduction);
+    const specFactor = effect => effect ? (100+effect.value*stats[1]/values[1])/(100+effect.value) : 1;
+    const prof = proficiency(stats[3]);
+    let score,parts;
+    if (dealer) {
+      const hit = critValue(stats[0])/baseCrit*(100+prof.damage)/(100+base.damage);
+      const skill = fixedSpec ? 1 : 1+(specFactor(selected)-1)*weight/100;
+      const cycle = 1+(frequency-1)*config.rotation/100;
+      score = hit*skill*cycle;
+      parts = [hit,skill,cycle];
+    } else {
+      const attack = (100+prof.allyBuff)/(100+base.allyBuff)*Math.min(100/config.attackUptime,frequency);
+      const identity = fixedSpec ? 1 : specFactor(buff)*Math.min(100/config.identityUptime,frequency*specFactor(gauge));
+      score = attack+(identity-attack)*weight/100;
+      parts = [attack,identity];
+    }
+    const distance = sum(allocation.map((n,i)=>Math.abs(n-points[i])))/2;
+    rows.push({allocation,stats,score,parts,distance});
+  }
+  if (!rows.length) return fail('현재 특화 고정 조건과 최소 포인트를 동시에 만족하는 조합이 없습니다.');
+  rows.sort((a,b)=>b.score-a.score || a.distance-b.distance);
+  return {count:rows.length,rows:rows.slice(0,5),rank:rows.findIndex(row=>row.distance===0)+1};
+}

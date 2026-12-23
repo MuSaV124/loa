@@ -1,3 +1,4 @@
+import { mountOptimizer } from './stat-optimizer-view.js';
 import { SLOTS, WEAPON_SLOTS, ARMOR_SLOTS, MATERIALS, VERSION, incomingElement, transferredSlots, gemTransfer, gemName, ENGRAVINGS, gemFusion, skillOpportunity, hitComparison, manaBudget, slotHoning, proficiency } from './part2-rules.js';
 import { PATCH_COOLDOWNS, classChanges, SPECIALIZATION, cooldownEstimate } from './part2-cooldowns.js';
 
@@ -175,8 +176,10 @@ export function renderPart2(root, data, route) {
   const job = data?.profile.CharacterClassName;
   root.innerHTML = (m ? profileHeader(data) : '') +
     (page === 'simulator' ? (route.scenario ? note('1부 공유 시나리오는 2부 슬롯에 적용할 수 없습니다.') : '') + growth() + (!m ? compare() : '') :
-      m.legacy ? '' : page === 'nodes' ? compare(m) : page === 'combat' ? combat(m,job) : overview(m)) +
+      m.legacy ? '' : page === 'nodes' ? '<section id="statOptimizer"></section>'+compare(m) : page === 'combat' ? combat(m,job) : overview(m)) +
     note('직업별 스킬 계수와 슬롯별 전투력 환산은 검증 중입니다. 기존 진화 TOP5와 1부 투자 순위는 표시하지 않습니다.');
+  const optimizer = root.querySelector('#statOptimizer');
+  if (optimizer) mountOptimizer(optimizer,data);
   const el = key => root.querySelector('#p2-'+key);
   const num = key => el(key).valueAsNumber;
   const display = (key,html) => { el(key).innerHTML = html; };

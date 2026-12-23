@@ -2,7 +2,16 @@ body.part2Mode #siteContent { grid-template-columns:minmax(0,1fr); max-width:108
 body.part2Mode #siteContent .evolutionWorkspace,
 body.part2Mode #siteContent .evolutionMain { display:contents; }
 .p2 { grid-column:1 / -1; min-width:0; overflow-wrap:anywhere; line-height:1.55; }
-.p2[hidden] { display:none !important; }
+.p2[hidden], #statOptimizer [hidden] { display:none !important; }
+#statOptimizer h3 { margin:16px 0 0; font-size:17px; }
+#statOptimizer tbody tr:first-child { color:var(--pick-blue); font-weight:750; background:var(--pick-card); }
+#statOptimizer td, #statOptimizer th { text-align:center; }
+#statOptimizer .p2Tiles { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#opt-results { margin-top:12px; }
+@media(max-width:600px){
+  #statOptimizer .p2Tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #statOptimizer td, #statOptimizer th { padding:7px 3px; font-size:12px; }
+}
 .p2 header, .p2Tags, .p2Checks { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .p2 header { justify-content:space-between; }
 .p2 small, .p2 label { font-size:13px; color:var(--pick-muted); }

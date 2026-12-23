@@ -3,8 +3,8 @@ import { BASE_CRIT_DAMAGE, CRIT_RATE_PER_STAT, NOVEMBER_2026_PATCH_URL, expected
 import { emptyCardEffects } from './card-effects.js?v=6.1.1';
 import { advancedHoningStageForLevel, optimizeAdvancedHoning, summarizeAdvancedHoningStrategy } from './advanced-honing-math.js?v=6.1.1';
 import { gemFusionPurchaseCount, isBoundGem } from './gem-math.js?v=6.1.1';
-import { emptySkillEffectState, extractCombatSkillEffects, formatSkillEffectSummary, parseSkillAttackProfile, parseSkillEffectText, parseSkillManaUsage, skillExperimentItems, withoutCritHitDamageClauses } from './skill-effects.js?v=7.0.1';
-import { ATTACK_SOURCE, DIRECTION, attackDirections, legacyAttackHitModifiers as attackHitModifiers, attackOutcomes, buildAttackUnits, classifyAttackStyle, directionRate, engravingAllowedForBuild, engravingScope, isScopedEngraving, normalizedAttackName as normalizedSkillName, scopedEngraving } from './combat-attacks.js?v=7.0.1';
+import { emptySkillEffectState, extractCombatSkillEffects, formatSkillEffectSummary, parseSkillAttackProfile, parseSkillEffectText, parseSkillManaUsage, skillExperimentItems, withoutCritHitDamageClauses } from './skill-effects.js?v=7.1.0';
+import { ATTACK_SOURCE, DIRECTION, attackDirections, legacyAttackHitModifiers as attackHitModifiers, attackOutcomes, buildAttackUnits, classifyAttackStyle, directionRate, engravingAllowedForBuild, engravingScope, isScopedEngraving, normalizedAttackName as normalizedSkillName, scopedEngraving } from './combat-attacks.js?v=7.1.0';
 import { emptyPassiveSkillEffectState, extractArkGridSkillEffects, extractArkPassiveSkillEffects, mergeSkillEffects, passiveEffectsForSkill } from './passive-skill-effects.js?v=6.1.10';
 import { calibrationScopeMatches, confidenceTier, findClassHoningSample } from './combat-power-calibration.js?v=6.1.1';
 import { combatAnalyzerGemFactors, combatAnalyzerSkillShares, findCombatAnalyzerProfile, gemUpgradeEfficiency } from './combat-analyzer.js?v=6.1.2';
@@ -5881,7 +5881,7 @@ function renderPage() {
   if (page !== 'home' && homeSearchPage) setHomeSearchPage(null);
   document.body.classList.toggle('calculatorReady', loaded);
   document.body.classList.toggle('part2Mode', Boolean(current));
-  $('characterNodesLink').textContent = ready ? '진화 노드 추천 · 1부' : '전투 특성 비교';
+  $('characterNodesLink').textContent = ready ? '진화 노드 추천 · 1부' : '전투 특성 최적화';
   $('characterCombatLink').textContent = ready ? '300초 전투 분석' : '스킬·마나 분석';
   renderPart2($('part2Panel'), current, activePage);
   document.body.classList.toggle('simulatorMode', simulator && ready && Boolean(state.powerSnapshot));
@@ -5907,7 +5907,7 @@ function renderPage() {
     $('powerSnapshotPanel').classList.remove('hidden');
   }
   renderCharacterNavigation();
-  document.title = page === 'home' ? PAGE_TITLES.home : [name, current && page === 'nodes' ? '전투 특성 비교' : PAGE_TITLES[page], 'XXAPICK'].filter(Boolean).join(' · ');
+  document.title = page === 'home' ? PAGE_TITLES.home : [name, current && page === 'nodes' ? '전투 특성 최적화' : PAGE_TITLES[page], 'XXAPICK'].filter(Boolean).join(' · ');
 }
 
 function pageRouteFromLocation() {

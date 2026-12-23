@@ -98,7 +98,7 @@ const baselineSkillItem = {
 };
 const characterResponse = {
   ok: true,
-  apiVersion: '7.0.1', ruleset: 'KR_PRE_PART2',
+  apiVersion: '7.1.0', ruleset: 'KR_PRE_PART2',
   profile: {
     CharacterName: '스킬표본', CharacterClassName: '브레이커', ServerName: '아브렐슈드',
     ItemAvgLevel: '1,700.00', CombatPower: '5,000.00', CharacterImage: '',
@@ -146,7 +146,7 @@ async function verifyViewport(viewport) {
   const page = await browser.newPage({ viewport });
   await page.route('**/api/character**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(characterResponse) }));
   await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
-  assert.equal(await page.locator('.version').textContent(), 'Version 7.0.1');
+  assert.equal(await page.locator('.version').textContent(), 'Version 7.1.0');
   await fillCharacterSearch(page, '스킬표본');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await page.getByRole('heading', { name: /스킬표본/ }).waitFor();
@@ -501,7 +501,7 @@ async function verifyHighCritRecommendation(viewport = { width: 1440, height: 10
   };
   const fixture = {
     ok: true,
-    apiVersion: '7.0.1', ruleset: 'KR_PRE_PART2',
+    apiVersion: '7.1.0', ruleset: 'KR_PRE_PART2',
     profile: { ...characterResponse.profile, CharacterName: '다중치명표본', Stats: [] },
     arkPassive: { Points: evolutionPoints(140), Effects: [...fixedTier1, { Name: '입식 타격가', Level: 2 }] },
     accessoryEffects: accessory,
@@ -1344,9 +1344,11 @@ async function verifyPart2(width) {
   const name = '이부표본';
   const fixture = parseCharacterArmory({
     ArmoryProfile: { CharacterName:name, CharacterClassName:'바드', CharacterLevel:70, ItemAvgLevel:'1,800.00',
-      CombatPower:'5,432.10', Stats:[{ Type:'기량', Value:'100' }] },
+      CombatPower:'5,432.10', Stats:[{ Type:'기량', Value:'100' },{Type:'신속',Value:'1650',Tooltip:['스킬 재사용 대기시간이 35.4% 감소합니다.']},
+        {Type:'치명',Value:'75',Tooltip:['치명타 적중률이 2.7% 증가합니다.']},
+        {Type:'특화',Value:'1550',Tooltip:['파티원에게 적용되는 용맹의 세레나데 스킬의 버프 효율이 28% 증가합니다.']}] },
     ArmoryEquipment: [{ Type:'성물', Name:'운명의 성물', EnhanceLevel:12, EnhanceTier:4, EnchantLevel:3 }],
-    ArkPassive: { Styles:[{ Name:'절실한 구원', IsLearned:true }], Stats:[{ Name:'신속', Point:25 }] },
+    ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
     ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
   }, { combatSkills:{ data:[{ Name:'아리아', Level:1, Type:'드로우', SkillType:1,
     DamageGem:{Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Name:'10레벨 광휘의 보석',Level:10},
@@ -1355,7 +1357,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'7.0.1', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'7.1.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -1367,14 +1369,30 @@ async function verifyPart2(width) {
     },name);
     await page.goto(routingOrigin + pagePath({ page:'character', name, mode:'estimate', support:'bard' }));
     const panel = page.locator('#part2Panel');
-    await panel.getByText('절실한 구원').waitFor({ timeout:5000 });
+    await panel.getByText('절실한 구원',{exact:true}).first().waitFor({ timeout:5000 });
     assert.match(await panel.textContent(), /운명의 성물/);
-    for (const label of ['신속 25P','슬롯 +6','11레벨 성휘의 보석','10레벨 광휘의 보석']) {
+    for (const label of ['신속 16P','슬롯 +6','11레벨 성휘의 보석','10레벨 광휘의 보석']) {
       assert.ok((await panel.textContent()).includes(label),label);
     }
     assert.equal(await panel.locator('tr').filter({ hasText:'11레벨 성휘의 보석' }).locator('td').last().textContent(),'11');
     assert.equal(new URL(page.url()).search,'');
     await page.locator('#characterNodesLink').click();
+    assert.equal(await page.locator('#opt-role').inputValue(),'support');
+    const result = page.locator('#opt-results');
+    assert.equal(await result.locator('tbody tr').count(),5);
+    await page.locator('#opt-identity').fill('40');
+    await page.locator('#opt-identityUptime').fill('65');
+    assert.match(await result.innerText(),/아이덴티티/);
+    assert.equal(await result.locator('tbody tr').count(),5);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),true);
+    await page.locator('#opt-role').selectOption('dealer');
+    assert.match(await result.innerText(),/기대 피해/);
+    await panel.getByText('최소 포인트와 1P당 증가량 설정').click();
+    await page.locator('#opt-min1').fill('16');
+    assert.match(await result.innerText(),/만족하는 조합이 없습니다/);
+    await page.locator('#opt-min1').fill('0');
+    assert.equal(await result.locator('tbody tr').count(),5);
+    await panel.getByText('최소 포인트와 1P당 증가량 설정').click();
     await page.locator('#p2-pick').selectOption('0');
     assert.equal(await page.locator('#p2-direction').inputValue(),'BACK');
     assert.equal(await page.locator('#p2-direction option[value="HEAD"]').evaluate(option => option.disabled),true);
