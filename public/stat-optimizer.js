@@ -30,7 +30,7 @@ export function optimizerProfile(data) {
   const spec = percentages(find('특화')).filter(x=>/증가/.test(x.text));
   const crit = percentages(find('치명')).find(x=>/치명타\s*적중률/.test(x.text))?.value;
   const cdr = percentages(find('신속')).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
-  const buff = spec.find(x=>/버프.*효율|아군.*피해.*강화|오라.*효율/.test(x.text));
+  const buff = spec.find(x=>/버프.*효율|아군.*피해.*강화|(?:오라|빛의 해방|저무는 달|용맹의 세레나데).*효율/.test(x.text));
   const gauge = spec.find(x=>/게이지.*획득/.test(x.text));
   const damage = spec.filter(x=>/피해(량)?[이가]?\s*[\d.]+\s*%\s*증가/.test(x.text) && !/받는 피해|아군|파티원/.test(x.text));
   return {job,style,role,points,values,spec,crit,cdr,buff,gauge,damage};
@@ -44,6 +44,14 @@ export function* allocations(minimum = [0,0,0,0]) {
   }
 }
 
+// One unit per fully effective current buff. This is not a party DPS multiplier.
+function supportInputs(config) {
+  if (config.ceiling === true) return [100,100,100];
+  const rates = [config.attackEfficiency,config.identityEfficiency,config.brandEfficiency];
+  if (!rates.every(rate => inRange(rate,0,100))) return null;
+  return rates;
+}
+
 // Compare indices against the same character. No cross-class ratios or assumed skill weights.
 export function rankStats(model, config) {
   const {role,minimum,step} = config;
@@ -54,15 +62,18 @@ export function rankStats(model, config) {
   if (!Array.isArray(step) || step.length!==4 || !step.every(x=>inRange(x,1,1000))) return fail('포인트당 특성 증가량을 확인하세요.');
   const {points,values,crit,cdr,buff,gauge,damage} = model;
   const dealer = role==='dealer';
+  const ceiling = !dealer && config.ceiling === true;
+  const rates = dealer ? null : supportInputs(config);
+  if (!dealer && !rates) return fail('같은 전투의 공증·아덴·낙인 유효율을 각각 0~100%로 입력하세요.');
+  const baseline = dealer ? 1 : sum(rates);
+  if (baseline === 0) return fail('세 유효율이 모두 0%라 현재 대비 변화를 계산할 수 없습니다.');
   const selected = dealer ? damage[config.effect] : buff;
-  const weight = dealer ? config.share : config.identity;
-  const fixedSpec = dealer ? config.effect===-1 : weight===0;
-  if (!fixedSpec && (!inRange(weight,0,100) || !selected || !values[1])) return fail('특화 적용 대상과 현재 기여 비중을 확인하세요.');
-  if (!inRange(cdr,0,99.99) || !values[2]) return fail('신속 재사용 대기시간 툴팁을 확인할 수 없습니다.');
+  const weight = config.share;
+  const fixedSpec = dealer ? config.effect===-1 : !buff || !values[1];
+  if (dealer && !fixedSpec && (!inRange(weight,0,100) || !selected || !values[1])) return fail('특화 적용 대상과 현재 기여 비중을 확인하세요.');
+  if (!ceiling && (!inRange(cdr,0,99.99) || !values[2])) return fail('신속 재사용 대기시간 툴팁을 확인할 수 없습니다.');
   if (dealer && (!inRange(crit,0,1000) || !values[0] || !inRange(config.extra,0,1000) || !inRange(config.critical,100,2000) ||
       !inRange(config.rotation,0,100))) return fail('치명 툴팁과 추가 치적, 치피, 쿨타임 활용률을 확인하세요.');
-  if (!dealer && (!inRange(config.attackUptime,0.01,100) || (!fixedSpec && !inRange(config.identityUptime,0.01,100))))
-    return fail('현재 버프 가동률은 0 초과 100 이하로 입력하세요.');
   const critValue = stat => expectedCriticalDamage({critRate:config.extra+crit*stat/values[0],critDamage:config.critical}).multiplier;
   const baseCrit = dealer ? critValue(values[0]) : 1;
   const base = proficiency(values[3]);
@@ -71,12 +82,12 @@ export function rankStats(model, config) {
     if (fixedSpec && allocation[1]!==points[1]) continue;
     const stats = allocation.map((x,i)=>values[i]+(x-points[i])*step[i]);
     if (stats.some(v=>v<0)) continue;
-    const reduction = cdr*stats[2]/values[2];
+    const reduction = ceiling ? 0 : stats[2]===values[2] ? cdr : cdr*stats[2]/values[2];
     if (reduction>=100) continue;
-    const frequency = (100-cdr)/(100-reduction);
-    const specFactor = effect => effect ? (100+effect.value*stats[1]/values[1])/(100+effect.value) : 1;
+    const frequency = ceiling ? 1 : (100-cdr)/(100-reduction);
+    const specFactor = effect => effect && stats[1]!==values[1] ? (100+effect.value*stats[1]/values[1])/(100+effect.value) : 1;
     const prof = proficiency(stats[3]);
-    let score,parts;
+    let score,parts,efficiencies;
     if (dealer) {
       const hit = critValue(stats[0])/baseCrit*(100+prof.damage)/(100+base.damage);
       const skill = fixedSpec ? 1 : 1+(specFactor(selected)-1)*weight/100;
@@ -84,15 +95,45 @@ export function rankStats(model, config) {
       score = hit*skill*cycle;
       parts = [hit,skill,cycle];
     } else {
-      const attack = (100+prof.allyBuff)/(100+base.allyBuff)*Math.min(100/config.attackUptime,frequency);
-      const identity = fixedSpec ? 1 : specFactor(buff)*Math.min(100/config.identityUptime,frequency*specFactor(gauge));
-      score = attack+(identity-attack)*weight/100;
-      parts = [attack,identity];
+      // Effective damage coverage is observed only for the current build.
+      // Project coverage separately from buff strength. Brand has no direct prowess bonus.
+      const gain = fixedSpec ? 1 : specFactor(gauge);
+      efficiencies = ceiling ? rates : [
+        Math.min(100,rates[0]*frequency),
+        Math.min(100,rates[1]*frequency*gain),
+        Math.min(100,rates[2]*frequency)
+      ];
+      const strengths = [(100+prof.allyBuff)/(100+base.allyBuff), fixedSpec ? 1 : specFactor(buff), 1];
+      parts = efficiencies.map((rate,i)=>rate*strengths[i]);
+      score = sum(parts)/baseline;
     }
     const distance = sum(allocation.map((n,i)=>Math.abs(n-points[i])))/2;
-    rows.push({allocation,stats,score,parts,distance});
+    rows.push({allocation,stats,score,parts,distance,efficiencies});
   }
   if (!rows.length) return fail('현재 특화 고정 조건과 최소 포인트를 동시에 만족하는 조합이 없습니다.');
-  rows.sort((a,b)=>b.score-a.score || a.distance-b.distance);
-  return {count:rows.length,rows:rows.slice(0,5),rank:rows.findIndex(row=>row.distance===0)+1};
+  rows.sort((a,b)=>b.score-a.score || (dealer ? 0 : a.allocation[0]-b.allocation[0]) || a.distance-b.distance);
+  const rank = rows.findIndex(row=>row.distance===0)+1;
+  if (dealer) return {count:rows.length,rows:rows.slice(0,5),rank};
+  // At identical specialization and prowess, haste weakly dominates crit for these effects.
+  const seen = new Set();
+  const distinct = [];
+  for (const row of rows) {
+    const key = row.allocation[1]+'-'+row.allocation[3];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    distinct.push(row);
+
+  }
+  // Report position against the same distinct alternatives shown in the table.
+  const supportRank = rank ? 1+distinct.filter(row=>row.score>rows[rank-1].score).length : 0;
+  return {count:rows.length,rows:distinct.slice(0,5),rank:supportRank,
+    fixedSpec, rates, ceiling};
+}
+
+export function rankSupport(model, config) {
+  const common = {...config,role:'support'};
+  return {
+    measured:rankStats(model,{...common,ceiling:false}),
+    theoretical:rankStats(model,{...common,ceiling:true})
+  };
 }
