@@ -78,5 +78,42 @@ body.part2Mode #searchForm.search button {flex:0 0 auto}
   #upgrades .upGoal .upActions label:first-child {flex:1.3 1 125px}
   #upgrades .upGoal .upActions label:nth-child(2) {flex:1 1 82px}
   #upgrades .upGoal .upActions #upClear {padding:5px}
-  #upgrades #upStage {font-size:14px}
+}
+
+.goalBar,.raidTitle {display:flex;align-items:center;gap:16px}
+.goalBar label {width:200px}
+.goalBar>div {flex:1;min-width:0}
+.goalBar #upGap {display:block;font-size:16px;margin:3px 0}
+.goalBar #upProgress {display:block;margin-top:8px;height:6px}
+.raidTitle {margin:18px 0 10px;padding-top:14px;border-top:1px solid #394060;justify-content:space-between}
+.raidLine {display:grid;grid-template-columns:1.2fr repeat(4,minmax(0,1fr));gap:8px;align-items:center;margin-top:8px;font-size:14px}
+#upgrades .raidLine button {background:#141b33;border:1px solid #384260;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.raidLine span {color:#b9c4df;font-size:12px}
+#upgrades .raidLine button:hover {border-color:#9284fa}
+#upgrades .raidLine button[aria-pressed=true] {background:#483c96;border-color:#b0a5ff;box-shadow:inset 0 0 0 1px #9887ff}
+.raidLine button[aria-pressed=true] span {color:white}
+@media(max-width:850px){
+  .goalBar,.raidTitle {flex-wrap:wrap;gap:6px}
+  .goalBar label {flex:1;min-width:0}
+  .goalBar>div {order:3;flex-basis:100%}
+  .raidLine {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
+  .raidLine strong {grid-column:1/-1}
+  #upgrades .raidLine button {padding:7px 1px;flex-direction:column;gap:2px}
+  .raidLine span {font-size:11px}
+}
+
+#marketPanel [data-market-tab]{width:calc(50% - 4px)}
+.priceBar,.priceCell{display:flex;align-items:center;gap:8px}
+.priceBar{justify-content:space-between;margin:12px 0;color:#b9c6e2;font-size:12px}
+#marketPanel .priceBar button{background:#293353;font-size:12px;padding:6px 10px}
+.priceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.priceCell{padding:8px 12px;border-radius:10px;background:#161f37;border:1px solid #303d5e;font-size:14px;min-height:56px}
+.priceIcon{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#292449,#56548a);color:#cfc9ff;overflow:hidden}
+.priceIcon img{position:absolute;inset:0;width:100%;height:100%;background:#222945}
+.priceCell strong{margin-left:auto;text-align:right;color:#ffdb86;font-variant-numeric:tabular-nums}
+.priceCell small{display:block;color:#b9c6e2;font-weight:400;font-size:11px}
+@media(max-width:800px){
+ .priceGrid{grid-template-columns:1fr;gap:4px}
+ .priceCell{min-height:44px;padding:4px 8px;font-size:13px;gap:6px}
+ .priceIcon{width:30px;height:30px}
 }

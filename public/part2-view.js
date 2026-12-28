@@ -18,31 +18,55 @@ const tags = items => items.length ? `<div class="p2Tags">${items.map(x => '<spa
 export function initPart2Market(root, kind) {
   const gem = kind === 'gem';
   const names = gem ? Array.from({ length:12 }, (_,i) => gemName(12-i)) : MATERIALS;
-  root.innerHTML = `<div class="p2Inputs"><label>2부 ${gem ? '보석' : '성장 재료'}<select>${options(names)}</select></label>
-    <button type="button">최저가 조회</button></div><p class="hint" role="status"></p>`;
-  const select = root.querySelector('select');
+  root.innerHTML = '<div class="priceBar"><span role="status"></span><button type="button">시세 갱신</button></div>' +
+    '<div class="priceGrid">' + names.map(name =>
+      '<div class="priceCell"><span class="priceIcon" aria-hidden="true">'+(gem?'◆':'✦')+'</span><span>'+esc(name)+'</span><strong>조회 중</strong></div>'
+    ).join('') + '</div>';
   const button = root.querySelector('button');
-  const status = root.querySelector('p');
-  select.onchange = () => { status.textContent = ''; };
-  button.onclick = async () => {
-    const name = select.value;
-    const query = new URLSearchParams({ mode:'part2', kind, ...(gem ? { level:12-select.selectedIndex } : { name }) });
-    select.disabled = button.disabled = true;
-    status.textContent = '시세 조회 중…';
-    try {
-      const response = await fetch('/api/market-prices?'+query);
-      const data = await response.json();
-      if (!response.ok || !data.ok || data.name !== name || data.apiVersion !== VERSION) throw new Error();
-      const item = data.item;
-      status.textContent = item?.price > 0 && item.bundleCount > 0
-        ? name+' · '+fmt(item.bundleCount)+'개 '+fmt(item.price)+'골드 · 개당 '+fmt(item.price/item.bundleCount)+'골드 · '+new Date(data.updatedAt).toLocaleString('ko-KR')
-        : '일치하는 매물이나 유효한 가격이 없습니다.';
-    } catch {
-      status.textContent = '공식 시세를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
-    } finally {
-      select.disabled = button.disabled = false;
+  const status = root.querySelector('[role=status]');
+  const cells = [...root.querySelectorAll('.priceCell')];
+  async function refresh() {
+    button.disabled = true;
+    let next = 0, failed = 0, oldest = Infinity;
+    status.textContent = '최저가 조회 중…';
+    async function worker() {
+      while (next < names.length) {
+        const i = next++, name = names[i], cell = cells[i];
+        const price = cell.querySelector('strong');
+        const query = new URLSearchParams({ mode:'part2', kind, ...(gem ? { level:12-i } : { name }) });
+        try {
+          const response = await fetch('/api/market-prices?'+query);
+          const data = await response.json();
+          if (!response.ok || !data.ok || data.name !== name || data.apiVersion !== VERSION) throw new Error();
+          const time = Date.parse(data.updatedAt);
+          if (Number.isFinite(time)) oldest = Math.min(oldest, time);
+          const item = data.item;
+          if (item?.icon) {
+            const icon = new Image();
+            icon.alt = '';
+            icon.onerror = () => icon.remove();
+            icon.src = item.icon;
+            cell.querySelector('.priceIcon').replaceChildren(gem?'◆':'✦',icon);
+          }
+          price.textContent = '매물 없음';
+          if (item?.price > 0 && item.bundleCount > 0) {
+            const count = item.bundleCount;
+            price.innerHTML = fmt(item.price)+' G'+(count > 1 ?
+              '<small>'+fmt(count)+'개 · 개당 '+fmt(item.price/count)+' G</small>' : '');
+          }
+        } catch {
+          price.textContent = '조회 실패';
+          failed++;
+        }
+      }
     }
-  };
+    await Promise.all([worker(),worker(),worker()]);
+    status.textContent = (Number.isFinite(oldest) ? '최저가 · '+new Date(oldest).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '최저가') +
+      (failed ? ' · '+failed+'건 실패' : '');
+    button.disabled = false;
+  }
+  button.onclick = refresh;
+  refresh();
 }
 
 function profileHeader({ profile: p, part2: m, arkPassive }, compact) {

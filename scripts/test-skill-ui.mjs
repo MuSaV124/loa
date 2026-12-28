@@ -1,3 +1,4 @@
+import { gemName } from '../public/part2-rules.js';
 import {reference,referencePrices} from './upgrade-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -78,7 +79,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'8.1.0', name:'12레벨 성휘의 보석', item:{ price:12345,bundleCount:1 }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'8.1.0', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -232,9 +233,16 @@ async function verifyPart2(width) {
     if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/part2-growth-'+width+'.png', fullPage:true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),true);
     await page.locator('[data-tab="market"]').click();
+    const materials = page.locator('#part2MaterialMarket .priceCell');
+    await materials.last().getByText(/개당/).waitFor({timeout:5000});
+    assert.equal(await materials.count(),10);
+    await page.locator('#part2MaterialMarket button:enabled').waitFor();
+    assert.equal(await materials.locator('img').count(),10);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(process.env.UPGRADE_PREVIEW) await page.locator('#marketPanel').screenshot({path:'tmp/market-'+width+'.png'});
     await page.locator('[data-market-tab="gem"]').click();
-    await page.locator('#part2GemMarket button').click();
-    await page.locator('#part2GemMarket').getByText(/12,345골드/).waitFor({timeout:5000});
+    assert.equal(await page.locator('#part2GemMarket .priceCell').count(),12);
+    await page.locator('#part2GemMarket').getByText(/12,345 G/).last().waitFor({timeout:5000});
     assert.deepEqual(errors,[]);
   } catch (error) {
     console.error(errors, (await page.locator('body').innerText()).slice(0,700));
@@ -256,7 +264,20 @@ async function verifyUpgradeTable(width) {
     assert.match(await page.locator('#upCount').innerText(),/29\/29개 · 효율 순위 25개/);
     const rows=page.locator('.upRow:not(.upHead)');
     assert.match(await rows.first().innerText(),/122\.47[\s\S]*14,206/);
+    const target=page.locator('[data-key="target"]');
+    assert.equal(await target.inputValue(),'');
+    await page.getByRole('button',{name:'벨가르딘 나이트메어 8,800'}).click();
+    assert.equal(await target.inputValue(),'8800');
+    assert.match(await page.locator('#upGap').innerText(),/충족.*121.96/);
+    await target.fill('9100');
+    assert.equal(await page.locator('#upRaids [aria-pressed=true]').count(),0);
+    assert.match(await page.locator('#upGap').innerText(),/178.04/);
     await rows.first().locator('input').check();
+    assert.match(await page.locator('#upGap').innerText(),/55.57/);
+    if(process.env.UPGRADE_PREVIEW) {
+      await page.locator('.upGoal').evaluate(el=>el.scrollIntoView());
+      await page.screenshot({path:'tmp/goal-'+width+'.png'});
+    }
     assert.match(await page.locator('#upTotals').innerText(),/9,044.43/);
     await page.locator('#upMode').selectOption('piece');
     assert.equal(await rows.count(),51);

@@ -90,12 +90,13 @@ async function render(force=false) {
   }
 }
 function market(kind) {
+  const gem = kind === 'gem';
+  const panel = $(gem ? 'part2GemMarket' : 'part2MaterialMarket');
+  if (!panel.childElementCount) initPart2Market(panel, gem ? 'gem' : 'material');
   $('part2GemMarket').hidden = kind!=='gem';
   $('part2MaterialMarket').hidden = kind==='gem';
   document.querySelectorAll('[data-market-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.marketTab===(kind==='gem'?'gem':'material'))));
 }
-initPart2Market($('part2GemMarket'),'gem');
-initPart2Market($('part2MaterialMarket'),'material');
 document.addEventListener('click',event=>{
   const link = event.target.closest('a[data-route]');
   if(link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button===0) {

@@ -1,4 +1,4 @@
-import {baseline,candidates,groupedCandidates,evaluate,project,stage,thresholds} from './upgrade.js';
+import {baseline,candidates,groupedCandidates,evaluate,project} from './upgrade.js';
 import {VERSION} from './part2-rules.js';
 
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
@@ -23,13 +23,21 @@ export function mountUpgrades(root,data) {
   let rows=modes.bundle, selected=selections.bundle;
   const prices=new Map(rows.flatMap(r=>(r.needs??[]).map(([key])=>[key,null])));
 
-  let target=thresholds[stage(base.power)]??thresholds.at(-1), category='', editing=null;
+  const raids=[['지평의 성당',1000,2350,3900],['세르카',1250,2650,4400,6900],['벨가르딘',2000,3400,5700,8800]];
+  const difficulties=['노말','하드','마스터','나이트메어'];
+  let target=NaN, raid='', category='', editing=null;
   root.insertAdjacentHTML('beforeend',`
     <p class="hint">전투력 1%당 골드가 낮은 순서입니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p>
     <div class="upGoal"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
-      <div class="upActions"><label>목표 단계 <select id="upStage">${thresholds.map((v,i)=>`<option value="${v}" ${v===target?'selected':''}>${i+1}단계 · ${fmt(v)}</option>`).join('')}<optgroup label="지평의 성당"><option value="1000">노말 · 1,000</option><option value="2350">하드 · 2,350</option><option value="3900">마스터 · 3,900</option></optgroup><optgroup label="세르카"><option value="1250">노말 · 1,250</option><option value="2650">하드 · 2,650</option><option value="4400">마스터 · 4,400</option><option value="6900">나이트메어 · 6,900</option></optgroup><optgroup label="벨가르딘"><option value="2000">노말 · 2,000</option><option value="3400">하드 · 3,400</option><option value="5700">마스터 · 5,700</option><option value="8800">나이트메어 · 8,800</option></optgroup><option value="">직접 설정</option></select></label>
-      ${field('목표 전투력','target',target)}<button type="button" id="upClear">선택 해제</button></div>
-      <progress id="upProgress" max="100" value="0"></progress><p id="upGap"></p></div>
+      <div class="goalBar">
+        <label>목표 전투력<input data-key="target" type="number" min="0.01" step="0.01" placeholder="원하는 전투력 입력"></label>
+        <div role="status"><small id="upSource"></small><strong id="upGap"></strong>
+          <progress id="upProgress" aria-label="목표 전투력 달성률" max="100" value="0"></progress></div>
+        <button type="button" id="upClear">선택 해제</button>
+      </div>
+      <div class="raidTitle"><strong>레이드 입장 목표</strong><small>난이도를 누르면 목표에 반영됩니다.</small></div>
+      <div id="upRaids">${raids.map(([name,...values])=>`<div class="raidLine"><strong>${name}</strong>${values.map((v,i)=>`<button type="button" data-power="${v}" aria-pressed="false" aria-label="${name} ${difficulties[i]} ${fmt(v)}"><span>${difficulties[i]}</span>${fmt(v)}</button>`).join('')}</div>`).join('')}</div>
+    </div>
     <details><summary>계산 기준과 조회 계수</summary>
       <p>예상 전투력 = (조회 전투력 − 기존 보주) × 공격력 비율 × 효과 비율 + 변경 보주</p>
       <p class="hint">기본 공격력은 √(주 능력치 × 무기 공격력 ÷ 6)에 고정값을 더한 뒤 기본 공격력 증가율과 재련 배율(1 + 증폭력 ÷ 14,000)을 곱합니다. 혼돈 고정 공격력은 마지막에 더합니다. 변화가 없는 효과는 상쇄됩니다.</p>
@@ -53,10 +61,19 @@ export function mountUpgrades(root,data) {
     const picks=comparison.filter(r=>selected.has(r.id));
     const result=picks.every(r=>r.change)?project(base,picks.map(r=>r.change)):null;
     const paid=picks.every(r=>r.gold!==null)?picks.reduce((s,r)=>s+r.gold,0):null;
-    find('Totals').innerHTML=tile('현재 · '+stage(base.power)+'단계',fmt(base.power))+tile('변경 후 예상'+(result?' · '+stage(result.after)+'단계':''),result?fmt(result.after)+(result.upperGain>result.gain?' ~ '+fmt(base.power+result.upperGain):''):'—')+
+    find('Totals').innerHTML=tile('현재 전투력',fmt(base.power))+tile('변경 후 예상',result?fmt(result.after)+(result.upperGain>result.gain?' ~ '+fmt(base.power+result.upperGain):''):'—')+
       tile('전투력 변화',fmt(result?.gain)+' / '+fmt(result?.percent,4)+'%')+tile('선택 '+picks.length+'개 · 순비용',paid===null?'비용 미확인':fmt(paid,0)+' G');
-    find('Progress').value=result&&target>0?Math.min(100,100*result.after/target):0;
-    find('Gap').textContent=!result?'보주와 공격력 기준값을 확인하세요.':!(target>0)?'목표 전투력을 입력하세요.':result.after>=target?'목표 달성 예상':'목표까지 '+fmt(target-result.after)+' 필요';
+    for(const button of find('Raids').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed',String(button.ariaLabel===raid));
+    }
+    find('Source').textContent=raid || (target>0?'직접 입력':'목표 설정');
+    find('Progress').hidden=!((!picks.length || result) && target>0);
+    find('Progress').value=target>0?Math.min(100,100*(picks.length?result?.after??0:base.power)/target):0;
+    const power=picks.length?result?.after:base.power;
+    find('Gap').textContent=!(target>0)?'전투력을 입력하거나 레이드를 선택하세요.':
+      !power?'보주와 공격력 기준값을 확인하세요.':
+      power>=target?(picks.length?'목표 달성 예상':'전투력 충족')+' · 여유 '+fmt(power-target):
+      '추가 '+fmt(target-power)+' 필요 · '+fmt((target-power)*100/power,2)+'%';
     const ranked=comparison.filter(r=>!category||category===r.kind).sort((a,b)=>(a.efficiency??Infinity)-(b.efficiency??Infinity));
     ranked.forEach((r,i)=>r.rank=i+1);
     if(find('Sort').value==='gain') ranked.sort((a,b)=>(b.gain??-Infinity)-(a.gain??-Infinity));
@@ -111,13 +128,17 @@ export function mountUpgrades(root,data) {
       if(el.checked) selected.add(id); else selected.delete(id);
     } else if(key?.startsWith('price:')) prices.set(key.slice(6),el.valueAsNumber);
     else if(key?.startsWith('base:')) base[key.slice(5)]=el.valueAsNumber;
-    else if(key==='target') {target=el.valueAsNumber;find('Stage').value='';}
+    else if(key==='target') {target=el.valueAsNumber;raid='';}
     else return;
     draw();
   });
-  find('Stage').onchange=e=>{
-    if(!e.target.value) return;
-    target=Number(e.target.value);root.querySelector('[data-key="target"]').value=target;draw();
+  find('Raids').onclick=e=>{
+    const button=e.target.closest('button[data-power]');
+    if(!button) return;
+    raid=button.ariaLabel;
+    target=Number(button.dataset.power);
+    root.querySelector('[data-key="target"]').value=target;
+    draw();
   };
   find('Mode').onchange=e=>{
     rows=modes[e.target.value];
