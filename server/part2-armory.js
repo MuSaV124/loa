@@ -1,6 +1,6 @@
 import { baseCooldownSeconds, parseSkillAttackProfile } from '../public/skill-effects.js';
 import { buildCharacterManaProfile } from '../public/mana-character.js';
-import { baseMana, gridPatch, classSkillChange, fastCasting, SLOTS, slotCount } from '../public/part2-rules.js';
+import { baseMana, gridPatch, classSkillChange, fastCasting, SLOTS, INFUSION_SLOTS, slotCount } from '../public/part2-rules.js';
 import { patchCooldown } from '../public/part2-cooldowns.js';
 
 const list = value => Array.isArray(value) ? value.filter(x => x && typeof x === 'object') : [];
@@ -13,6 +13,41 @@ function gemLevel(value) {
   return Number.isInteger(level) && level >= 1 && level <= 12 ? level : null;
 }
 
+// V11 EnchantLevel tracks infusion phase. Polishing has its own tooltip section.
+export function equipmentGrowth(item) {
+  let tooltip = item.Tooltip;
+  if (typeof tooltip === 'string') {
+    try { tooltip = JSON.parse(tooltip); } catch { tooltip = null; }
+  }
+  const infusion = INFUSION_SLOTS.includes(item.Type);
+  const result = { itemLevel:null, polishLevel:null, polishEffects:[], phase:null, phaseEffects:[], infusionEffects:[] };
+  for (const entry of Object.values(tooltip ?? {})) {
+    const value = entry?.value;
+    if (entry?.type === 'ItemTitle') {
+      result.itemLevel = number(plain(value?.leftStr2).match(/아이템 레벨\s*([\d,.]+)/)?.[1]);
+    }
+    if (entry?.type !== 'ItemPartBox') continue;
+    const title = plain(value?.Element_000);
+    const lines = () => typeof value?.Element_001 === 'string'
+      ? value.Element_001.split(/<br\s*\/?>/i).map(plain).filter(Boolean) : [];
+    const polish = title.match(/^\[연마\]\s*(\d+)\s*단계/);
+    if (polish && Number(polish[1]) <= 5) {
+      result.polishLevel = Number(polish[1]);
+      result.polishEffects = lines();
+    }
+    if (!infusion) continue;
+    const phase = title.match(/^\[마력 주입\]\s*위상\s*(\d+)\s*단계/);
+    if (phase && Number(phase[1]) <= 11) {
+      result.phase = Number(phase[1]);
+      result.phaseEffects = lines();
+    }
+    if (title === '마력 주입 효과') result.infusionEffects = lines();
+  }
+  const level = number(item.EnchantLevel);
+  if (infusion && Number.isInteger(level) && level >= 0 && level <= 11) result.phase ??= level;
+  return result;
+}
+
 export function part2Armory({ profile, arkPassive, equipment, gems, engravings, skills, grid }) {
   const job = profile?.CharacterClassName;
   const level = number(profile?.CharacterLevel);
@@ -21,7 +56,8 @@ export function part2Armory({ profile, arkPassive, equipment, gems, engravings, 
   const stat = name => number(stats.find(x => x.name === name)?.value);
   const items = list(equipment).filter(x => SLOTS.includes(x.Type)).map(x => ({
     type: x.Type, name: plain(x.Name), grade: plain(x.Grade),
-    enhanceLevel: number(x.EnhanceLevel), enhanceTier: number(x.EnhanceTier), enchantLevel: number(x.EnchantLevel)
+    enhanceLevel: number(x.EnhanceLevel), enhanceTier: number(x.EnhanceTier), enchantLevel: number(x.EnchantLevel),
+    ...equipmentGrowth(x)
   }));
   const legacy = Array.isArray(arkPassive?.Effects) || Array.isArray(engravings?.ArkPassiveEffects) ||
     list(arkPassive?.Points).some(p => ['진화','도약'].includes(p.Name)) ||

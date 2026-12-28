@@ -1,7 +1,7 @@
 import { attackHitModifiers, DIRECTION } from './combat-attacks.js';
 import { expectedCriticalDamage } from './damage-math.js';
 
-export const VERSION = '7.4.0';
+export const VERSION = '8.1.0';
 export const RULESET = 'KR_2026_12_23';
 export const WEAPON_SLOTS = ['무기', '완갑'];
 export const ARMOR_SLOTS = ['투구', '견갑', '상의', '장갑', '하의', '허리띠'];
@@ -55,24 +55,6 @@ export function incomingElement(individual, universal) {
   return individual + universal;
 }
 
-// Eligible, fully cut stones only. The caller selects the best pre-patch stone.
-export function transferredSlots(first, second) {
-  if (![first,second].every(x => Number.isInteger(x) && x >= 0 && x <= 4)) return null;
-  const key = [first,second].sort((a,b) => b-a).join('+');
-  const [count, level] = ({
-    '2+2':[1,3], '4+0':[1,3], '3+1':[1,5], '4+1':[2,7], '3+2':[2,7],
-    '4+2':[3,7], '3+3':[4,7], '4+3':[5,7], '4+4':[5,7]
-  })[key] ?? [0,0];
-  return { count, level, extra:key === '4+4' };
-}
-
-export function gemTransfer(tier, level, choice = false) {
-  if (![3,4].includes(tier) || !Number.isInteger(level) || level < 1 || level > 10) return null;
-  if (tier === 4 && level === 8 && choice) return '귀속 광휘 8레벨 또는 거래 가능 광휘 7레벨';
-  if (tier === 3 && level <= 2) return '교체 대상 아님';
-  return gemName(tier === 3 ? level - 2 : level);
-}
-
 export function classSkillChange(job, name) {
   if (job === '호크아이' && ['DM-42','크레모아 지뢰'].includes(name)) return '삭제';
   if (job === '버서커' && ['블러디 러쉬','블러디 러쉬 강화','다크 러쉬'].includes(name)) return '블러디 러쉬 보석';
@@ -92,6 +74,19 @@ export function gemFusion(level, bound = false) {
 
 // A fixed rate until the next guaranteed attempt. Enter the observed progress
 // per failure, since the notice does not specify the conversion coefficient.
+export function infusionBudget(attempts, changes, injectionCost, changeCost) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1 ||
+      !Number.isInteger(changes) || changes < 0 || changes > 3 ||
+      !Number.isFinite(injectionCost) || injectionCost < 0 ||
+      (changes && (!Number.isFinite(changeCost) || changeCost < 0))) return null;
+  const totalChanges = attempts * changes;
+  const injection = attempts * injectionCost;
+  const conversion = changes ? totalChanges * changeCost : 0;
+  const total = injection + conversion;
+  if (!Number.isSafeInteger(totalChanges) || total > Number.MAX_SAFE_INTEGER) return null;
+  return { totalChanges, injection, conversion, total };
+}
+
 export function slotHoning({ level, chance, artisan, gain, gold }) {
   if (![level,chance,artisan,gain,gold].every(Number.isFinite) || !Number.isInteger(level) ||
     level < 0 || level >= 25 || chance <= 0 || chance > 100 || artisan < 0 || artisan > 100 ||

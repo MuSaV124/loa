@@ -1,0 +1,163 @@
+import {baseline,candidates,groupedCandidates,evaluate,project,stage,thresholds} from './upgrade.js';
+import {VERSION} from './part2-rules.js';
+
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—';
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const labels={observed:'조회 기본 공격력',mainPct:'주 능력치 증가 (%)',weaponPct:'무기 공격력 증가 (%)',critical:'극대화 + 가호',mastery:'숙련도 + 성흔',gemEffect:'보석 효과 합 (%)',power:'조회 전투력',orb:'보주 점수',main:'주 능력치',weapon:'무기 공격력',fixed:'고정 공격력',bonus:'기본 공격력 증가 (%)',
+  chaos:'혼돈 고정 공격력',amp:'공격 증폭력',skill:'스킬 피해 + 위력 (%)',stats:'전투 특성 합',ratio:'기타 효과 배율 (변경 후 ÷ 전)'};
+const field=(label,key,value)=>`<label>${esc(label)}<input data-key="${esc(key)}" type="number" step="any" value="${Number.isFinite(value)?value:''}" placeholder="직접 입력"></label>`;
+const tile=(name,value)=>`<div><small>${name}</small><strong>${value}</strong></div>`;
+export function mountUpgrades(root,data) {
+  root.innerHTML='<h2>스펙업 효율표</h2>';
+  if(!data || data.part2.legacy) {
+    root.insertAdjacentHTML('beforeend','<p class="hint">2부 캐릭터를 검색하면 장비별 전투력 변화와 1%당 비용을 비교할 수 있습니다.</p><button type="button">캐릭터 검색</button>');
+    root.querySelector('button').onclick=()=>document.getElementById('characterName').focus();
+    return;
+  }
+  const base=baseline(data);
+  if(!(base.power>0)) { root.insertAdjacentHTML('beforeend','<p>공식 전투력을 확인할 수 없습니다.</p>'); return; }
+  const pieces=candidates(data);
+  const withIds=list=>list.map((c,id)=>({...c,id}));
+  const modes={bundle:withIds(groupedCandidates(pieces)),piece:withIds(pieces)};
+  const selections={bundle:new Set(),piece:new Set()};
+  let rows=modes.bundle, selected=selections.bundle;
+  const prices=new Map(rows.flatMap(r=>(r.needs??[]).map(([key])=>[key,null])));
+
+  let target=thresholds[stage(base.power)]??thresholds.at(-1), category='', editing=null;
+  root.insertAdjacentHTML('beforeend',`
+    <p class="hint">전투력 1%당 골드가 낮은 순서입니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p>
+    <div class="upGoal"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
+      <div class="upActions"><label>목표 단계 <select id="upStage">${thresholds.map((v,i)=>`<option value="${v}" ${v===target?'selected':''}>${i+1}단계 · ${fmt(v)}</option>`).join('')}<optgroup label="지평의 성당"><option value="1000">노말 · 1,000</option><option value="2350">하드 · 2,350</option><option value="3900">마스터 · 3,900</option></optgroup><optgroup label="세르카"><option value="1250">노말 · 1,250</option><option value="2650">하드 · 2,650</option><option value="4400">마스터 · 4,400</option><option value="6900">나이트메어 · 6,900</option></optgroup><optgroup label="벨가르딘"><option value="2000">노말 · 2,000</option><option value="3400">하드 · 3,400</option><option value="5700">마스터 · 5,700</option><option value="8800">나이트메어 · 8,800</option></optgroup><option value="">직접 설정</option></select></label>
+      ${field('목표 전투력','target',target)}<button type="button" id="upClear">선택 해제</button></div>
+      <progress id="upProgress" max="100" value="0"></progress><p id="upGap"></p></div>
+    <details><summary>계산 기준과 조회 계수</summary>
+      <p>예상 전투력 = (조회 전투력 − 기존 보주) × 공격력 비율 × 효과 비율 + 변경 보주</p>
+      <p class="hint">기본 공격력은 √(주 능력치 × 무기 공격력 ÷ 6)에 고정값을 더한 뒤 기본 공격력 증가율과 재련 배율(1 + 증폭력 ÷ 14,000)을 곱합니다. 혼돈 고정 공격력은 마지막에 더합니다. 변화가 없는 효과는 상쇄됩니다.</p>
+      <p class="hint">조회 기본 공격력에서 미확인 주 능력치와 기본 공격력 증가율을 역산합니다. 두 경우의 낮은 증가량으로 순위를 정합니다. 펫 특기 두 항목은 각각 1%로 가정합니다. 보석은 8~12레벨의 공개 배율을 사용합니다. 전투 특성은 1당 0.03%로 계산합니다. 보상 단계는 조회 전투력 기준 예상치입니다.</p>
+      <div class="p2Inputs">${Object.keys(base).filter(k=>k!=='power').map(k=>field(labels[k],'base:'+k,base[k])).join('')}</div>
+    </details>
+    <details><summary>거래소 단가 · 개당 골드 <small id="upQuote"></small></summary>
+      <div class="upActions"><button id="upFetch" type="button">시세 불러오기</button><small id="upStatus" role="status">빈칸은 미확인, 보유 재료는 0을 입력하세요.</small></div>
+      <div class="p2Inputs">${[...prices.keys()].map(k=>field(k,'price:'+k)).join('')}</div>
+    </details>
+    <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
+      <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map(x=>x.kind))].map(k=>`<option>${k}</option>`).join('')}</select></label>
+      <label>정렬<select id="upSort"><option value="efficiency">1%당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
+      <span id="upCount"></span><button id="upAdd" type="button">직접 비교 추가</button></div>
+    <div id="upEdit" hidden></div><div id="upList"></div>
+    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. 효과를 확인하지 못한 항목은 상세에서 변경량을 입력하세요.</p>`);
+  const find=id=>root.querySelector('#up'+id);
+  function draw() {
+    const units=Object.fromEntries(prices);
+    const comparison=rows.map(r=>evaluate(base,r,units));
+    const picks=comparison.filter(r=>selected.has(r.id));
+    const result=picks.every(r=>r.change)?project(base,picks.map(r=>r.change)):null;
+    const paid=picks.every(r=>r.gold!==null)?picks.reduce((s,r)=>s+r.gold,0):null;
+    find('Totals').innerHTML=tile('현재 · '+stage(base.power)+'단계',fmt(base.power))+tile('변경 후 예상'+(result?' · '+stage(result.after)+'단계':''),result?fmt(result.after)+(result.upperGain>result.gain?' ~ '+fmt(base.power+result.upperGain):''):'—')+
+      tile('전투력 변화',fmt(result?.gain)+' / '+fmt(result?.percent,4)+'%')+tile('선택 '+picks.length+'개 · 순비용',paid===null?'비용 미확인':fmt(paid,0)+' G');
+    find('Progress').value=result&&target>0?Math.min(100,100*result.after/target):0;
+    find('Gap').textContent=!result?'보주와 공격력 기준값을 확인하세요.':!(target>0)?'목표 전투력을 입력하세요.':result.after>=target?'목표 달성 예상':'목표까지 '+fmt(target-result.after)+' 필요';
+    const ranked=comparison.filter(r=>!category||category===r.kind).sort((a,b)=>(a.efficiency??Infinity)-(b.efficiency??Infinity));
+    ranked.forEach((r,i)=>r.rank=i+1);
+    if(find('Sort').value==='gain') ranked.sort((a,b)=>(b.gain??-Infinity)-(a.gain??-Infinity));
+    if(find('Sort').value==='gold') ranked.sort((a,b)=>(a.gold??Infinity)-(b.gold??Infinity));
+    const count=ranked.filter(r=>r.efficiency!==null).length;
+    find('Count').textContent=`전투력 계산 ${ranked.filter(r=>Number.isFinite(r.gain)).length}/${ranked.length}개 · 효율 순위 ${count}개`;
+    find('List').innerHTML=!ranked.length?'<p class="hint">비교할 장비가 없습니다. 직접 비교를 추가하세요.</p>':`<div class="upRow upHead"><span>적용</span><span>성장 대상</span><span>예상 순비용</span><span>전투력 증가</span><span>1%당 골드</span><span>편집</span></div>`+ranked.map(r=>`
+      <div class="upRow ${selected.has(r.id)?'chosen':''}">
+        <input type="checkbox" data-pick="${r.id}" aria-label="${esc(r.name)} 적용" ${selected.has(r.id)?'checked':''} ${!selected.has(r.id)&&!Number.isFinite(r.gain)?'disabled':''}>
+        <div><small>${r.kind} · ${esc(r.step)}</small><strong>${esc(r.name)}</strong></div>
+        <div><small>순비용</small>${r.gold===null?'단가 필요':fmt(r.gold,0)+' G'}</div>
+        <div><small>전투력</small>${Number.isFinite(r.gain)?fmt(r.gain)+'<br>'+fmt(r.percent,5)+'%':'계수 필요'}</div>
+        <div class="upRank"><small>1%당 골드</small>${r.efficiency!==null?`<b>${r.rank}위</b> ${fmt(r.efficiency,0)} G`:r.gold===0&&r.gain>0?'골드 불필요':'—'}</div>
+        <button type="button" data-edit="${r.id}">상세</button>
+      </div>`).join('');
+  }
+  function editor(row) {
+    editing=row;
+    const panel=find('Edit');
+    panel.hidden=false;
+    const estimate=row.change && project(base,[row.change]);
+    panel.innerHTML=`<strong>${esc(row.name)} · ${esc(row.step)}</strong>
+      <p class="hint">${esc(row.note)} ${row.attempts?'평균 '+fmt(row.attempts)+'회':''} ${(row.needs??[]).map(([k,n])=>esc(k)+' × '+fmt(n,4)).join(' · ')}</p>
+      ${estimate?'<p>예상 전투력 '+fmt(estimate.after)+(estimate.upperGain>estimate.gain?' ~ '+fmt(base.power+estimate.upperGain):'')+'</p>':''}
+      <p class="hint">주 능력치와 무기 공격력은 증가율 적용 전 수치의 차이를 입력하세요. 계수는 기존 값 대비 증감량을 입력하세요. 증가율은 %p 단위이며 기타 효과는 배율입니다. 같은 효과를 두 번 더하지 마세요.</p>
+      <div class="p2Inputs">${field('재료 외 직접 골드','gold',row.gold)}${field('매각 순수입','sale',row.sale??0)}
+      ${row.fields.map(k=>field(labels[k],k,row.change?.[k])).join('')}</div>
+      <button type="button" id="upSave">비교표 반영</button> <button type="button" id="upCancel">취소</button><p role="status"></p>`;
+    panel.scrollIntoView({block:'nearest'});
+    panel.querySelector('input').focus({preventScroll:true});
+    find('Cancel').onclick=()=>{panel.hidden=true;editing=null;};
+    find('Save').onclick=()=>{
+      const change={};
+      const values=Object.fromEntries([...panel.querySelectorAll('input')].map(el=>[el.dataset.key,el.valueAsNumber]));
+      for(const k of editing.fields) if(Number.isFinite(values[k])) change[k]=values[k];
+      if(values.gold<0 || values.sale<0 || change.ratio<=0 || !Object.keys(change).length || !project(base,[change])) {
+        panel.querySelector('p[role]').textContent='비용과 계수를 확인하세요. 유효한 변경량이 하나 이상 필요합니다.';return;
+      }
+      Object.assign(editing,{gold:Number.isFinite(values.gold)?values.gold:null,sale:values.sale||0,change});
+      if(editing.id===rows.length) {
+        if(![...find('Filter').options].some(o=>o.value===editing.kind)) find('Filter').add(new Option(editing.kind,editing.kind));
+        rows.push(editing); category='';find('Filter').value=''; }
+      panel.hidden=true;
+      editing=null;
+      draw();
+    };
+  }
+  root.addEventListener('input',e=>{
+    const el=e.target,key=el.dataset.key;
+    if(el.dataset.pick!==undefined) {
+      const id=Number(el.dataset.pick);
+      if(el.checked) selected.add(id); else selected.delete(id);
+    } else if(key?.startsWith('price:')) prices.set(key.slice(6),el.valueAsNumber);
+    else if(key?.startsWith('base:')) base[key.slice(5)]=el.valueAsNumber;
+    else if(key==='target') {target=el.valueAsNumber;find('Stage').value='';}
+    else return;
+    draw();
+  });
+  find('Stage').onchange=e=>{
+    if(!e.target.value) return;
+    target=Number(e.target.value);root.querySelector('[data-key="target"]').value=target;draw();
+  };
+  find('Mode').onchange=e=>{
+    rows=modes[e.target.value];
+    selected=selections[e.target.value];
+    editing=null;
+    find('Edit').hidden=true;
+    const filter=find('Filter');
+    filter.replaceChildren(new Option('전체',''),...[...new Set(rows.map(r=>r.kind))].map(k=>new Option(k,k)));
+    category='';
+    draw();
+  };
+  find('Sort').onchange=draw;
+  find('Filter').onchange=e=>{category=e.target.value;draw();};
+  find('Clear').onclick=()=>{selected.clear();draw();};
+  find('List').onclick=e=>{if(e.target.dataset.edit!==undefined) editor(rows[Number(e.target.dataset.edit)]);};
+  find('Add').onclick=()=>editor({kind:'직접 비교',name:'사용자 설정 '+(rows.length+1),step:'변경량',id:rows.length,fields:Object.keys(base).filter(k=>!['power','observed','mainPct'].includes(k)).concat('ratio')});
+  find('Fetch').onclick=async()=>{
+    find('Fetch').disabled=true;
+    let success=0;
+    for(const k of prices.keys()) {
+      if(!root.isConnected) return;
+      find('Quote').textContent='조회 중…';
+      find('Status').textContent=k+' 조회 중…';
+      const gem=k.endsWith('보석');
+      const query=new URLSearchParams({mode:'part2',kind:gem?'gem':'material',name:k,level:gem?parseInt(k):'',v:VERSION});
+      const old=prices.get(k);
+      try {
+        const data=await (await fetch('/api/market-prices?'+query)).json();
+        const price=data.item?.price/data.item?.bundleCount;
+        if(data.ok && data.apiVersion===VERSION && data.name===k && price>0 && Number.isFinite(price) && Object.is(old,prices.get(k))) {
+          prices.set(k,price);success++;
+          root.querySelector('[data-key="price:'+k+'"]').value=price;
+          draw();
+        }
+      } catch {}
+    }
+    find('Status').textContent=`${success}/${prices.size}개 갱신 · 미조회 항목은 기존 입력 유지`;
+    find('Quote').textContent=success+' / '+prices.size+'개 갱신';
+    find('Fetch').disabled=false;
+  };
+  draw();
+  if (prices.size) find('Fetch').click();
+}

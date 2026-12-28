@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseAccessoryText, parseEquipmentSnapshotItem } from '../api/character.js';
+import { parseAccessoryText, parseEquipmentSnapshotItem } from '../archive/character.js';
 import { combatAnalyzerGemFactors } from '../public/combat-analyzer.js';
 import { expectedHitDamage } from '../public/damage-math.js';
 import { addEngravingEffects, relicEngravingEffect } from '../public/engraving-math.js';

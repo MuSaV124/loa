@@ -1,5 +1,6 @@
+import { mountUpgrades } from './upgrade-view.js';
 import { mountOptimizer } from './stat-optimizer-view.js';
-import { SLOTS, WEAPON_SLOTS, ARMOR_SLOTS, MATERIALS, VERSION, incomingElement, transferredSlots, gemTransfer, gemName, ENGRAVINGS, gemFusion, skillOpportunity, hitComparison, manaBudget, slotHoning, proficiency } from './part2-rules.js';
+import { infusionBudget, INFUSION_SLOTS, SLOTS, WEAPON_SLOTS, ARMOR_SLOTS, MATERIALS, VERSION, incomingElement, gemName, ENGRAVINGS, gemFusion, skillOpportunity, hitComparison, manaBudget, slotHoning, proficiency } from './part2-rules.js';
 import { PATCH_COOLDOWNS, classChanges, SPECIALIZATION, cooldownEstimate } from './part2-cooldowns.js';
 
 const fmt = n => Number.isFinite(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: 3 }) : '미확인';
@@ -44,26 +45,35 @@ export function initPart2Market(root, kind) {
   };
 }
 
-function profileHeader({ profile: p, part2: m, arkPassive }) {
+function profileHeader({ profile: p, part2: m, arkPassive }, compact) {
   const value = m.legacy ? null : proficiency(m.proficiency);
   return `<header><div><small>${esc([p.ServerName, 'Lv. '+fmt(m.level), p.CharacterClassName].filter(Boolean).join(' · '))}</small>
     <h2>${esc(p.CharacterName)} <small>${esc(arkPassive?.Title)}</small></h2></div><a class="p2Date" href="https://lostark.game.onstove.com/News/Notice/Views/13623" target="_blank" rel="noopener">2부 · 2026.12.23 ↗</a></header>` +
-    tiles(metric('공식 전투력',esc(p.CombatPower || '미확인')),metric('아이템 레벨',esc(p.ItemAvgLevel || '미확인')),
-      metric('기량',fmt(m.proficiency)),metric('기량 피해 증가',value ? '+'+fmt(value.damage)+'%' : '미확인')) +
+    (compact ? '' : tiles(metric('공식 전투력',esc(p.CombatPower || '미확인')),metric('아이템 레벨',esc(p.ItemAvgLevel || '미확인')),
+      metric('기량',fmt(m.proficiency)),metric('기량 피해 증가',value ? '+'+fmt(value.damage)+'%' : '미확인'))) +
     (m.legacy ? note('이전 진화·도약 또는 구형 장비가 감지되어 2부 자동 계산을 보류합니다. 게임 접속 후 캐릭터를 갱신하세요.') : '');
 }
 
 function overview(m) {
   const gear = [...m.gear];
-  const rows = SLOTS.map(type => {
+  const effects = [];
+  const lines = values => values?.length ? values.map(esc).join('<br>') : '—';
+  const rows = SLOTS.map((type, index) => {
+    const infusion = INFUSION_SLOTS.includes(type);
+    const label = SLOTS.indexOf(type) === SLOTS.lastIndexOf(type) ? type : type+' '+(index-SLOTS.indexOf(type)+1);
     const i = gear.findIndex(x => x.type === type);
     const item = i < 0 ? null : gear.splice(i, 1)[0];
-    return [type, esc(item?.name || '미확인'), esc(item?.grade || '—'), fmt(item?.enhanceTier), fmt(item?.enhanceLevel), fmt(item?.enchantLevel)];
+    if (item) effects.push([label,lines(item.polishEffects),lines(item.phaseEffects),lines(item.infusionEffects)]);
+    return [label, esc(item?.name || '미확인'), esc(item?.grade || '—'), fmt(item?.itemLevel),
+      infusion ? '—' : fmt(item?.enhanceTier), infusion ? '—' : fmt(item?.enhanceLevel),
+      fmt(item?.polishLevel), infusion ? fmt(item?.phase) : '—'];
   });
   return block('깨달음 · 전투 특성',
     tags(m.stats.map(x => x.name+' '+x.value)) + note('전투 레벨 50부터 깨달음 1티어 선택에 따라 노드를 자동 습득합니다. 진화·도약과 카르마는 삭제됐습니다.') +
     tags(m.enlightenment) + detail('아크 패시브 특성 포인트', tags(m.combatStats.map(s => s.name+' '+fmt(s.point)+'P'))) + detail('아크 그리드', tags(m.grid) + note('120레벨 젬 효과 기준 · 공격력 +6.5% · 보스 피해 +13%. 다른 레벨에는 이 수치를 대입하지 않습니다.'))) +
-    block('장비와 성장', detail('공식 전투력과 보상 전투력',note('보상은 1~9단계로 구분합니다. 각인은 보유 내역, 아크 그리드는 최고 기록을 사용하므로 현재 장착 전투력으로 추정하지 않습니다.')) + detail('장착 정보 · '+rows.filter(row => row[1] !== '미확인').length+' / 16부위',table(['부위','장비','등급','재련 티어','재련 단계','연마 단계'],rows)) +
+    block('장비와 성장', detail('공식 전투력과 보상 전투력',note('보상은 1~9단계로 구분합니다. 각인은 보유 내역, 아크 그리드는 최고 기록을 사용하므로 현재 장착 전투력으로 추정하지 않습니다.')) + detail('장착 정보 · '+effects.length+' / 16부위',table(['부위','장비','등급','아이템 레벨','재련 티어','재련 단계','연마 단계','마력 주입 위상'],rows)) +
+    detail('부위별 연마 · 마력 주입 효과', (effects.length ? table(['부위','연마 효과','위상 기본 효과','마력 주입 효과'],effects) : note('확인된 장비가 없습니다.')) +
+      note('전투정보실 툴팁 기준입니다. 효과가 표시되지 않은 칸은 —로 표시하며, 단계가 확인되지 않으면 0으로 간주하지 않습니다.')) +
     note('장비 연마는 최대 5단계까지 확정 성장하며 아이템 레벨이 오릅니다. 신규 장비에는 품질이 없습니다.') +
     detail('각인 · 개방 시 레벨 기준 '+fmt(m.slots)+'슬롯',tags(m.books.map(b => [b.grade,b.name,b.level == null ? '' : 'Lv. '+fmt(b.level),b.enhanceLevel == null ? '' : '슬롯 +'+fmt(b.enhanceLevel),b.description].filter(Boolean).join(' '))) +
     note('기본 유물 0단계 · 각인 슬롯 0~7단계. 빈 슬롯에는 추가 효과가 없습니다. 어빌리티 스톤 효과는 합산하지 않습니다.')) +
@@ -133,19 +143,6 @@ function combat(m, job) {
     note('아드레날린 '+ENGRAVINGS.아드레날린.seconds+'초 · 마나의 흐름 '+ENGRAVINGS['마나의 흐름'].seconds+'초, 최대 '+ENGRAVINGS['마나의 흐름'].stacks+'중첩(중첩당 회복 속도 효과 2배) · 속전속결은 홀딩·캐스팅·드로우에 적용됩니다.'));
 }
 
-function transferTools() {
-  return detail('1부 보석과 스톤 이관 결과 확인',
-    `<h3>기존 보석</h3><div class="p2Inputs"><label>보석 종류<select id="p2-tier">
-      <option value="4">T4 겁화·작열·광휘</option><option value="3">T3 멸화·홍염</option>
-      <option value="choice">유료 성장 상품·낙원 광휘 8레벨</option>
-    </select></label>${field('기존 레벨','oldLevel',10,10,1)}</div>
-    <p class="hint" id="p2-transferGem" aria-live="polite"></p>
-    <h3>세공 완료 스톤</h3>` +
-    note('유효 각인 두 개가 있는 스톤 중 활성화 포인트 합계가 가장 높은 한 개를 입력하세요. 딜러는 딜러 각인 2개, 서포터는 딜러 또는 서포터 각인 한 쌍이 대상입니다. 감소 효과는 제외합니다.') +
-    `<div class="p2Inputs">${field('첫 각인 활성화 포인트','stone1',3,4)}${field('두 번째 각인 활성화 포인트','stone2',3,4)}</div>
-    <p id="p2-stone" class="hint"></p>`);
-}
-
 function cardTools() {
   return detail('카드 · 속성별 받는 피해 계산',
     note('같은 계열 대표 효과는 가장 강한 하나만 선택합니다. 받는 피해 증가는 양수, 감소는 음수로 입력하세요.') +
@@ -164,7 +161,13 @@ function growth() {
     block('보석 합성 비용',`<div class="p2Inputs">${field('광휘 10레벨 개당 골드','gem10',null)}${field('성휘 11레벨 개당 골드','gem11',null)}
     ${field('성휘 12레벨 개당 골드','gem12',null)}</div><div id="p2-gems" aria-live="polite"></div>` +
     note('거래 가능 보석 기준 · 광휘 10레벨 3개로 성휘 11레벨 1개, 성휘 11레벨 2개로 12레벨 1개를 합성합니다. 귀속 보석과 부대 비용은 제외합니다.')) +
-    transferTools() + cardTools() + detail('마력 주입 · 성물, 인장, 장신구 6부위',note('슬롯별로 마력핵과 골드를 소모해 효과 3개를 얻습니다. 저장 전에 최대 3회 변성할 수 있습니다. 위상은 11단계까지 성장하며 장비를 교체해도 유지됩니다.'));
+    block('마력 주입 · 변성 예산',
+      note('성물·인장은 보구용, 장신구 6부위는 장신구용 재료를 사용합니다. 같은 비용으로 반복할 횟수를 입력하세요.') +
+      '<div class="p2Inputs">' + field('주입 횟수','injections',1,'',1) + field('주입당 변성 횟수','changes',0,3) +
+      field('주입 1회 골드와 마력핵 비용','injectionCost',null) + field('변성 1회 제어기 비용 (골드)','changeCost',null) +
+      '</div><div id="p2-budget" aria-live="polite"></div>' +
+      note('주입하면 효과 3개가 새로 정해지고 저장 전에 최대 3회 변성할 수 있습니다. 위상은 최대 11단계이며 장비를 교체해도 유지됩니다.')) +
+    cardTools();
 }
 
 export function renderPart2(root, data, route) {
@@ -174,16 +177,18 @@ export function renderPart2(root, data, route) {
   root.oninput = null;
   if (root.hidden) return root.replaceChildren();
   const job = data?.profile.CharacterClassName;
-  root.innerHTML = (m ? profileHeader(data) : '') +
-    (page === 'simulator' ? (route.scenario ? note('1부 공유 시나리오는 2부 슬롯에 적용할 수 없습니다.') : '') + growth() + (!m ? compare() : '') :
+  root.innerHTML = (m ? profileHeader(data,page==='simulator') : '') +
+    (page === 'simulator' ? '<section id="upgrades"></section>' + growth() + (!m ? compare() : '') :
       m.legacy ? '' : page === 'nodes' ? '<section id="statOptimizer"></section>'+compare(m) : page === 'combat' ? combat(m,job) : overview(m)) +
-    note('직업별 스킬 계수와 슬롯별 전투력 환산은 검증 중입니다. 기존 진화 TOP5와 1부 투자 순위는 표시하지 않습니다.');
+    note('예상 전투력은 공식 수치와 다를 수 있습니다.');
+  if (page === 'simulator') mountUpgrades(root.querySelector('#upgrades'),data);
   const optimizer = root.querySelector('#statOptimizer');
   if (optimizer) mountOptimizer(optimizer,data);
   const el = key => root.querySelector('#p2-'+key);
   const num = key => el(key).valueAsNumber;
   const display = (key,html) => { el(key).innerHTML = html; };
   function update(event) {
+    if (event?.target.closest('#upgrades')) return;
     if (el('hit')) {
       const selector = el('pick');
       const skill = selector?.value ? directionalSkills(m)[Number(selector.value)] : null;
@@ -206,19 +211,18 @@ export function renderPart2(root, data, route) {
       const h = slotHoning({ level:num('level'), chance:num('chance'), artisan:num('artisan'), gain:el('gain').value ? num('gain') : 0, gold:num('gold') });
       display('honing',h ? tiles(metric('기대 시도',fmt(h.attempts)+'회'),metric('최대 시도',fmt(h.pity)+'회'),metric('기대 골드',fmt(h.expectedGold)),metric('최대 골드',fmt(h.maxGold))) :
         note(num('level')===25 ? '이미 최대 단계입니다.' : '성공 확률, 장인의 기운과 시도 비용을 입력하세요.'));
+      el('changeCost').disabled = num('changes') === 0;
+      const budget = infusionBudget(num('injections'),num('changes'),num('injectionCost'),num('changeCost'));
+      display('budget',budget ? tiles(metric('총 변성',fmt(budget.totalChanges)+'회'),metric('주입 비용',fmt(budget.injection)),
+        metric('변성 비용',fmt(budget.conversion)),metric('합계 골드',fmt(budget.total))) :
+        note('주입은 1회 이상, 변성은 0~3회 정수로 입력하고 회당 비용을 확인하세요.'));
       const a = num('gem10'), b = num('gem11'), c = num('gem12');
       const upgrade = a * gemFusion(10).count;
       const best = Math.min(...[upgrade,b].filter(n => n > 0)) * gemFusion(11).count;
       display('gems',tiles(metric('11레벨 합성',fmt(a>0 ? upgrade : null)),metric('12레벨 합성 · 입력 최저가',fmt(best)),
         metric('12레벨 직구 대비 절약',fmt(c>0 ? c-best : null))));
     }
-    if (el('stone')) {
-      const stone = transferredSlots(num('stone1'),num('stone2'));
-      el('stone').textContent = !stone ? '0~4 사이의 정수를 입력하세요.' : !stone.count ? '슬롯 이관 대상 아님' :
-        '각인 슬롯 '+stone.count+'개를 '+stone.level+'단계로 이관'+(stone.extra ? ' · 추가 아이템 지급' : '');
-      const choice = el('tier').value === 'choice';
-      el('oldLevel').disabled = choice;
-      el('transferGem').textContent = (choice ? gemTransfer(4,8,true) : gemTransfer(Number(el('tier').value),num('oldLevel'))) || '기존 레벨을 확인하세요.';
+    if (el('element')) {
       const incoming = incomingElement(num('element'),num('allElements'));
       el('incoming').textContent = '최종 받는 피해 증감 '+fmt(incoming)+'%';
     }

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const SUITES = [
   'test-part2.mjs',
+  'test-upgrade.mjs',
   'test-stat-optimizer.mjs',
   'test-party-damage.mjs',
   'test-support-identity.mjs',

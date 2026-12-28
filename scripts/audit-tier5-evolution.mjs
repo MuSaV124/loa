@@ -9,7 +9,7 @@ import { manaFurnaceDamage } from '../public/mana-recommendation.js';
 import { parseSkillEffectText } from '../public/skill-effects.js';
 import { combatAnalyzerGemFactors } from '../public/combat-analyzer.js';
 import { supportContributionModel } from '../public/support-power.js';
-import { parseAccessoryText, parseEquipmentSnapshotItem } from '../api/character.js';
+import { parseAccessoryText, parseEquipmentSnapshotItem } from '../archive/character.js';
 
 const publicPath = fileURLToPath(new URL('../public/', import.meta.url));
 const db = JSON.parse(await readFile(resolve(publicPath, 'data/evolution.json'), 'utf8'));

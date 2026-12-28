@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import handler, { loadMarketPriceSection, T4_MATERIAL_GROUPS } from '../api/market-prices.js';
+import handler, { loadMarketPriceSection, T4_MATERIAL_GROUPS } from '../archive/market-prices.js';
 import { allocateArmguardLimitBreaks, armguardHoningRowsBetween } from '../public/armguard-honing.js';
 import { calculateHoningMaterialCost, goldEfficiency } from '../public/honing-cost.js';
 import { normalHoningAttemptDistribution, normalHoningOutcome } from '../public/honing-probability.js';

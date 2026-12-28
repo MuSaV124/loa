@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import characterHandler from '../api/character.js';
-import invenHandler from '../api/inven-arkpassive.js';
+import invenHandler from '../archive/inven-arkpassive.js';
 import { buildCharacterManaProfile, findVerifiedManaProfile, MANA_PROFILE_PATCH, skillManaCostProfile } from '../public/mana-character.js';
 import { evaluateManaCandidate, prepareManaScenario, rankManaCandidates } from '../public/mana-recommendation.js';
 import { resolveManaEnvironment, SUPPORT_MANA } from '../public/support-mana.js';
@@ -137,7 +137,7 @@ try {
   const first = mockResponse();
   await characterHandler({ query }, first);
   assert.equal(first.statusCode, 200);
-  assert.equal(first.body.apiVersion, '7.4.0');
+  assert.equal(first.body.apiVersion, '8.1.0');
   assert.equal(first.body.manaProfile.maxMana, 3500);
   assert.equal(first.body.manaProfile.skills[0].preEvolutionCost, 280);
   assert.doesNotMatch(JSON.stringify(first.body), /test-token/);

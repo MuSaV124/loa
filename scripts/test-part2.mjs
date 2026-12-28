@@ -1,12 +1,33 @@
+import { transferredSlots, gemTransfer } from '../archive/transfer.js';
+import { equipmentGrowth } from '../server/part2-armory.js';
 import assert from 'node:assert/strict';
 import handler, { parseCharacterArmory } from '../api/character.js';
 import { part2Market } from '../api/market-prices.js';
-import { SLOTS, RULESET, VERSION, baseMana, gridPatch, skillOpportunity, proficiency, hitComparison, slotCount, slotHoning, manaBudget, fastCasting,
-  gemName, gemFusion, incomingElement, transferredSlots, gemTransfer, classSkillChange } from '../public/part2-rules.js';
+import { infusionBudget, SLOTS, RULESET, VERSION, baseMana, gridPatch, skillOpportunity, proficiency, hitComparison, slotCount, slotHoning, manaBudget, fastCasting,
+  gemName, gemFusion, incomingElement, classSkillChange } from '../public/part2-rules.js';
 import { PATCH_COOLDOWNS, patchCooldown, cooldownEstimate, classChanges, SPECIALIZATION } from '../public/part2-cooldowns.js';
 
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-8, a+' != '+b);
 assert.equal(SLOTS.length,16);
+assert.deepEqual(infusionBudget(2,3,100,15),{totalChanges:6,injection:200,conversion:90,total:290});
+assert.equal(infusionBudget(2,0,50,NaN).total,100);
+for(const values of [[0,1,1,1],[1,4,1,1],[1,1.5,1,1],[1,1,-1,0],[1,1,0,NaN]]) assert.equal(infusionBudget(...values),null);
+const box = (title, effects) => ({type:'ItemPartBox',value:{Element_000:title,Element_001:effects}});
+const growthTooltip = JSON.stringify({
+  title:{type:'ItemTitle',value:{leftStr2:'아이템 레벨 1,810 (티어 4)'}},
+  polish:box('[연마] <font>2단계</font>','기본 공격력 +1080<br>기본 공격력 +600'),
+  phase:box('[마력 주입] 위상 6단계<br>위상 기본 효과','기본 공격력 +0.70%'),
+  effects:box('마력 주입 효과','최대 마나 +87<BR/>스킬 위력 +2.17%')
+});
+assert.deepEqual(equipmentGrowth({Type:'팔찌',EnchantLevel:6,Tooltip:growthTooltip}),{
+  itemLevel:1810,polishLevel:2,phase:6,polishEffects:['기본 공격력 +1080','기본 공격력 +600'],
+  phaseEffects:['기본 공격력 +0.70%'],infusionEffects:['최대 마나 +87','스킬 위력 +2.17%']
+});
+assert.equal(equipmentGrowth({Type:'무기',EnchantLevel:0,Tooltip:growthTooltip}).phase,null);
+assert.equal(equipmentGrowth({Type:'인장',EnchantLevel:11,Tooltip:'{'}).phase,11);
+assert.equal(equipmentGrowth({Type:'성물',EnchantLevel:12}).phase,null);
+for(const level of [5,6]) assert.equal(equipmentGrowth({Type:'무기',Tooltip:{a:box('[연마] '+level+'단계','')}}).polishLevel,level===5?5:null);
+assert.equal(equipmentGrowth({Type:'반지',EnchantLevel:4}).polishLevel,null);
 assert.equal(skillOpportunity(30,0,0,'스킬'),10);
 assert.equal(skillOpportunity(30,20,1,'스킬'),13);
 assert.equal(skillOpportunity(30,20,101,'초각성기'),null);
@@ -86,7 +107,7 @@ const skill = { Name:'스나이프',Type:'드로우', DamageGem:{Name:gemName(11
 const current = parseCharacterArmory(raw,{combatSkills:{data:[skill,{Name:'DM-42'}]}});
 assert.equal(current.ruleset,RULESET);
 assert.equal(current.apiVersion,VERSION);
-assert.equal(current.powerSnapshot,null);
+assert.ok(!('powerSnapshot' in current));
 assert.equal(current.part2.proficiency,1000);
 assert.equal(current.part2.stats.length,1);
 assert.equal(current.part2.gear[0].type,'인장');

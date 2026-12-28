@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { extractProfileAttackBreakdown } from '../api/character.js';
+import { extractProfileAttackBreakdown } from '../archive/character.js';
 import { ARMGUARD_POWER_ESTIMATE, ARMGUARD_POWER_REFERENCES, armguardPowerEffectAtStage, estimateArmguardCombatPower } from '../public/armguard-power.js';
 
 assert.deepEqual(extractProfileAttackBreakdown({ Stats: [{

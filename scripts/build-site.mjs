@@ -1,7 +1,15 @@
-import { access, readFile, writeFile } from 'node:fs/promises';
+import {build} from 'esbuild';
+import { cp, mkdir, access, readFile, writeFile } from 'node:fs/promises';
 
 const publicDir = new URL('../public/', import.meta.url);
-const index = new URL('index.html', publicDir);
+const output = new URL('../dist/', import.meta.url);
+await mkdir(output,{recursive:true});
+for (const name of ['brand','style.css','index.html','404.html']) {
+  await cp(new URL(name,publicDir),new URL(name,output),{recursive:true});
+}
+await build({entryPoints:['public/app.js'],bundle:true,format:'esm',platform:'browser',
+  target:'es2022',outfile:'dist/app.js',treeShaking:true,charset:'utf8'});
+const index = new URL('index.html',output);
 const brandAssets = ['site.css', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'share.png', 'site.webmanifest'];
 await Promise.all(brandAssets.map(asset => access(new URL(`brand/${asset}`, publicDir))));
 

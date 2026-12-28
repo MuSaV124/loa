@@ -58,9 +58,9 @@ const aliasUpgrade = gemUpgradeEfficiency({ data: aliasData, snapshot: aliasSnap
 assert.ok(aliasUpgrade.gainPercent > 0);
 assert.equal(aliasUpgrade.skillShare, 1);
 
-const characterSource = await readFile(new URL('../api/character.js', import.meta.url), 'utf8');
-const marketSource = await readFile(new URL('../api/market-prices.js', import.meta.url), 'utf8');
-const appSource = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+const characterSource = await readFile(new URL('../archive/character.js', import.meta.url), 'utf8');
+const marketSource = await readFile(new URL('../archive/market-prices.js', import.meta.url), 'utf8');
+const appSource = await readFile(new URL('../archive/app.js', import.meta.url), 'utf8');
 assert.match(characterSource, /additionalDamage:\s*\{\s*high:\s*2\.60,\s*mid:\s*1\.60,\s*low:\s*0\.70\s*\}/);
 assert.match(marketSource, /additionalDamage[^\n]+values:\s*\{\s*high:\s*2\.60,\s*mid:\s*1\.60,\s*low:\s*0\.70\s*\}/);
 assert.match(appSource, /metric === 'damage'\) return `환산 전투력 \+\$\{powerDelta\.toFixed\(2\)\}`/);

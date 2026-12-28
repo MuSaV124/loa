@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { extractCombatSkillEffects } from '../public/skill-effects.js';
-import { extractProfileCooldownReduction } from '../api/character.js';
+import { extractProfileCooldownReduction } from '../archive/character.js';
 import {
   buildSkillCycleModel,
   evaluateEvolutionCooldown,

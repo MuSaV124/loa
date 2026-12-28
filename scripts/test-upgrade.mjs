@@ -1,0 +1,77 @@
+import {reference,referencePrices} from './upgrade-fixture.mjs';
+import assert from 'node:assert/strict';
+import {stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
+import {MATERIALS} from '../public/part2-rules.js';
+
+const near=(n,expected,epsilon=.005)=>assert.ok(Math.abs(n-expected)<epsilon,n+' vs '+expected);
+const base={power:8921.96,orb:90.280987,amp:7969,main:2051272,weapon:545116,fixed:4280,
+  bonus:14.37,chaos:0,skill:16.74,stats:3667,gemEffect:55.75};
+assert.equal(stage(9599.99),6);
+assert.equal(stage(9600),7);
+assert.equal(stage(16100),9);
+assert.equal(project({...base,orb:NaN},[]),null);
+assert.equal(project(base,[{orb:-100}]),null);
+assert.equal(project(base,[{weapon:-545116}]),null);
+near(project(base,[]).gain,0);
+near(project(base,[{ratio:1.01}]).gain,88.31679);
+near(project(base,[{amp:53},{amp:55}]).gain,project(base,[{amp:108}]).gain);
+near(project(base,[{bonus:.2,gemEffect:.65},{bonus:.2,gemEffect:.68}]).gain,
+  project(base,[{bonus:.4,gemEffect:1.33}]).gain);
+for(const [level,want] of [[1,29.04],[4,32.02],[5,46.52],[6,47.74],[10,85.19]]) near(phaseCost(level,false).attempts,want);
+assert.equal(phaseCost(11,true),null);
+near(cost(phaseCost(4,true),{'보구 마력핵':697}),319190.28);
+const fixture={part2:{gear:[{type:'완갑',enhanceTier:4,enhanceLevel:18,polishLevel:2,grade:'고대'},
+  {type:'투구',enhanceTier:4,enhanceLevel:20},{type:'장갑',enhanceTier:4,enhanceLevel:25},
+  {type:'반지',phase:5},{type:'반지',phase:11}],
+  gems:[{level:8,skill:'기술',slot:'피해'},{level:12}], books:[{grade:'유물',level:4,enhanceLevel:0,name:'돌격대장'}]}};
+const rows=candidates(fixture);
+assert.equal(rows.filter(x=>x.kind==='재련').length,2);
+assert.equal(rows.filter(x=>x.kind==='마력 주입').length,1);
+assert.equal(rows.filter(x=>x.kind==='보석').length,1);
+assert.equal(rows.find(x=>x.kind==='연마').gold,45000);
+const prices=Object.fromEntries(MATERIALS.map((k,i)=>[k,[26,2,111,524,310,697,251][i]]));
+const glove=rows.find(x=>x.name==='완갑');
+assert.equal(evaluate(base,glove,{}).efficiency,null);
+near(evaluate(base,glove,prices).gain,51.05);
+near(evaluate(base,glove,prices).gold,461649.6,.1);
+const helm=evaluate(base,rows.find(x=>x.name==='투구'),prices);
+near(helm.gain,21.31);
+near(helm.gold,286183.03,.05);
+near(helm.efficiency,1198176,1);
+const book=evaluate(base,rows.find(x=>x.kind==='각인'),prices);
+near(book.gain,56.13);
+assert.equal(book.efficiency,null);
+assert.equal(cost({gold:100,sale:25},{}),75);
+assert.equal(cost({gold:null},{}),null);
+assert.equal(baseline({profile:{CombatPower:'1,234.50'},equipment:[{Type:'보주',Tooltip:'invalid'}],
+  part2:{stats:[],gear:[],gems:[]}}).power,1234.5);
+console.log('Part 2 power ratios, reference costs, caps and missing data passed');
+
+const b=baseline(reference);
+assert.equal(b.weapon,545116);
+assert.equal(b.weaponPct,4.5);
+assert.equal(b.mainPct,9);
+assert.equal(b.skill,16.74);
+assert.equal(b.observed,855532);
+const pieces=candidates(reference);
+assert.equal(pieces.length,51);
+assert.ok(pieces.every(r=>Number.isFinite(evaluate(b,r,referencePrices).gain)));
+assert.equal(pieces.find(r=>r.name==='허리띠' && r.kind==='옵션 변환').gold,0);
+const grouped=groupedCandidates(pieces).map(r=>evaluate(b,r,referencePrices));
+assert.equal(grouped.length,29);
+const priced=grouped.filter(r=>r.efficiency!==null).sort((a,b)=>a.efficiency-b.efficiency);
+assert.deepEqual(priced.map(r=>r.gain),[122.47,45.77,256.27,102.89,219.69,79.49,63.64,60.89,26.2,55.58,
+  40.82,18.59,51.05,17.38,17.38,17.38,17.38,17.38,48.4,21.31,21.31,21.31,17.29,22.11,22.11]);
+assert.deepEqual(priced.map(r=>Math.round(r.efficiency)),[14206,14620,38644,39021,42033,43774,82715,131434,
+  132808,143991,697649,804270,806821,838248,838248,838248,838248,838248,854998,1198176,1198176,1198176,1413493,1839761,1839761]);
+assert.deepEqual(grouped.filter(r=>r.efficiency===null).map(r=>r.gain).sort((a,b)=>a-b),[51.99,53.69,55.96,56.13]);
+const gem=grouped.find(x=>x.gain===51.99);
+assert.equal(gem.upperGain,52.37);
+assert.equal(project({...b,observed:0},[gem.change]).gain,52.37);
+assert.equal(project({...b,observed:0,bonus:13.37},[gem.change]).gain,52.5);
+assert.equal(project(b,[{main:-b.main}]),null);
+assert.equal(project(b,[{weaponPct:-105}]),null);
+const partial=structuredClone(reference);
+partial.part2.gear.find(x=>x.type==='목걸이').infusionEffects=['스킬 위력 +9%'];
+assert.equal(candidates(partial).find(x=>x.name==='목걸이 위상').change,null);
+console.log('51 item rows, 29 grouped gains and 25 ranked costs passed');

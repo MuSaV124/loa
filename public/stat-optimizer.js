@@ -1,6 +1,6 @@
 import { partyProfile,partyCalculator } from './party-damage.js';
 import { expectedCriticalDamage } from './damage-math.js';
-import { isSupportSnapshot } from './support-power.js';
+const supportStyles = new Set(['절실한 구원','만개','축복의 오라','해방자','빛의 수호자']);
 import { identityRule,identityPlan } from './support-identity.js';
 import { proficiency } from './part2-rules.js';
 
@@ -24,7 +24,7 @@ export function optimizerProfile(data) {
   if (part2?.legacy || !Array.isArray(profile?.Stats) || !Array.isArray(arkPassive?.Stats)) return null;
   const job = profile.CharacterClassName;
   const style = arkPassive.Title;
-  const role = isSupportSnapshot({profile:{className:job,secondClass:style}}) ? 'support' : 'dealer';
+  const role = supportStyles.has(style?.trim()) ? 'support' : 'dealer';
   const find = name => profile.Stats.find(s=>s.Type===name);
   const points = STAT_NAMES.map(name => numeric(arkPassive.Stats.find(s=>s.Name===name)?.Point));
   const values = STAT_NAMES.map(name => numeric(find(name)?.Value));

@@ -1,0 +1,212 @@
+import {itemGrowth,gridAttack,avatarBonus,infusionScore,infusionChange,optionChanges,combine} from './upgrade-growth.js';
+import { MATERIALS, INFUSION_SLOTS, WEAPON_SLOTS, gemName } from './part2-rules.js';
+
+export const thresholds = [0,1100,2200,4750,6100,7500,9600,12700,16100];
+export const stage = power => thresholds.filter(n=>power>=n).length;
+// Per active gem, in percentage points. Derived from 11 identical gems.
+const gemEffects = {8:4.77,9:5.42,10:6.1,11:6.82,12:7.19};
+const caps = [null,56,62,67,73,100,108,115,170,180,190];
+export function phaseCost(level, relic) {
+  if (!Number.isInteger(level) || !caps[level]) return null;
+  const p = level<5 ? .027 : level<8 ? .018 : .01;
+  const attempts = (1-(1-p)**caps[level])/p;
+  return { attempts, gold:attempts*(relic?3000:1000), needs:[[MATERIALS[relic?5:6],attempts*10]] };
+}
+
+// KR 2026-12, T4. Each row describes one documented strategy, not a guaranteed price.
+const honing = {
+  'weapon18':[127,92455.05,4924.0465,402.7384,374.9339],
+  'armor19':[43,153682.17,22175.4159,683.6924,0],
+  'armor20':[53,83142.11,11592.8655,374.4466,446.102],
+  'armor21':[55,256955.96,35310.3211,1156.2574,0]
+};
+export function cost(candidate, prices) {
+  const {gold,needs=[],sale=0} = candidate;
+  if (![gold,sale].every(n=>Number.isFinite(n)&&n>=0)) return null;
+  let value = gold-sale;
+  for(const [key,count] of needs) {
+    if (!Number.isFinite(prices[key]) || prices[key]<0 || !Number.isFinite(count) || count<0) return null;
+    value += count*prices[key];
+  }
+  return Number.isFinite(value) ? value : null;
+}
+const valid = n=>Number.isFinite(n) && n>0;
+// Missing companion and main-stat bonuses can both explain the observed attack.
+// Compute both endpoints with unchanged hidden bonuses, then rank the lower gain.
+function attackRatios(base,total) {
+  const {main,weapon,fixed,bonus,amp,chaos,mainPct=0,weaponPct=0,observed}=base;
+  if(!['main','weapon','fixed','bonus','amp','chaos','weaponPct'].some(k=>total(k)!==0)) return [1];
+  const boost=1+bonus/100, honing=1+amp/14000;
+  if(!['main','weapon','fixed','chaos','weaponPct','bonus'].some(k=>total(k)!==0) && chaos===0)
+    return [(14000+amp+total('amp'))/(14000+amp)];
+  const mainAt=i=>Math.floor(main*(1+mainPct/100))+i*Math.floor(total('main')*(1+mainPct/100));
+  const weaponAt=i=>Math.floor((weapon+i*total('weapon'))*(1+(weaponPct+i*total('weaponPct'))/100));
+  if(![mainAt(0),weaponAt(0),mainAt(1),weaponAt(1),boost,honing].every(valid)) return [];
+  const inner=(i,extra)=>Math.sqrt((mainAt(i)+extra)*weaponAt(i)/6)+fixed+i*total('fixed');
+  const scenarios=[[0,boost]];
+  if(observed>inner(0,0)*boost*honing) {
+    const extra=6*(observed/(boost*honing)-fixed)**2/weaponAt(0)-mainAt(0);
+    scenarios[0]=[extra,boost];
+    scenarios.push([0,observed/honing/inner(0,0)]);
+  }
+  return scenarios.map(([extra,mult])=>
+    (inner(1,extra)*(mult+total('bonus')/100)*(honing+total('amp')/14000)+chaos+total('chaos'))/
+    (inner(0,extra)*mult*honing+chaos));
+}
+export function project(base, changes) {
+  const {power,orb,skill,stats,gemEffect} = base;
+  if (!valid(power) || !Number.isFinite(orb) || orb<0 || power<=orb) return null;
+  const total = key=>changes.reduce((s,c)=>s+(c[key]??0),0);
+  const ratio = (before,delta)=>delta===0 ? 1 : valid(before) && valid(before+delta) ? (before+delta)/before : NaN;
+  const attacks = attackRatios(base,total);
+  const effect = ratio(100+(base.critical??0)*.02,total('critical')*.02)
+    * ratio(100+(base.mastery??0)*.02,total('mastery')*.02) * ratio(100+gemEffect,total('gemEffect')) * ratio(100+skill,total('skill')) * ratio(100+stats*.03,total('stats')*.03)
+    * changes.reduce((v,c)=>v*(c.ratio??1),1);
+  if (orb+total('orb')<0) return null;
+  if (!attacks.length || !attacks.every(valid) || !valid(effect)) return null;
+  const deltas=attacks.map(r=>Math.round(((power-orb)*(r*effect-1)+total('orb'))*100)/100);
+  const gain=Math.min(...deltas), upperGain=Math.max(...deltas);
+  if(!valid(power+gain)) return null;
+  return {after:Math.round((power+gain)*100)/100,gain,upperGain,percent:gain*100/power};
+}
+export function evaluate(base,candidate,prices) {
+  const calc = candidate.change && project(base,[candidate.change]);
+  const gold = cost(candidate,prices);
+  const efficiency = calc?.percent>0 && gold>0 ? gold/calc.percent : null;
+  return {...candidate,...calc, gold, efficiency};
+}
+
+const clean = text=>String(text??'').replace(/<[^>]*>/g,'').replaceAll(',','');
+function parts(item) {
+  try { return Object.values(typeof item.Tooltip==='string'?JSON.parse(item.Tooltip):item.Tooltip)
+    .filter(x=>x?.type==='ItemPartBox').map(x=>clean(x.value?.Element_001)).join('\n'); }
+  catch { return ''; }
+}
+const sum = (text,re)=>Array.from(text.matchAll(re)).reduce((a,m)=>a+Number(m[1]),0);
+export function baseline(data) {
+  const gear = data.equipment??[], m=data.part2;
+  const text = gear.filter(x=>x.Type!=='보주').map(parts).join('\n');
+  const core=gridAttack(data.arkGrid);
+  const attackText=data.profile.Stats?.find(x=>x.Type==='공격력')?.Tooltip;
+  const observed=Number(clean(Array.isArray(attackText)?attackText.join(' '):attackText).match(/기본 공격력은\s*(\d+)/)?.[1]??0);
+  const polish=m.gear.flatMap(x=>x.polishEffects??[]).join('\n');
+  const orb = gear.find(x=>x.Type==='보주');
+  const wave = parts(orb??{}).match(/(\d+)갈래.*?각각\s*([\d.]+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
+  const gems = (data.skills??[]).flatMap(x=>[x.DamageGem,x.HasteGem]).filter(Boolean);
+  const gemBonus = gems.reduce((a,g)=>a+sum(parts(g),/기본 공격력\s*([\d.]+)%/g),0);
+  const stats = m.stats.filter(x=>['치명','특화','신속','기량'].includes(x.name)).reduce((a,s)=>a+Number(clean(s.value)),0);
+  const main = sum(text,/힘(?:\s*\/\s*민첩\s*\/\s*지능)?\s*\+(\d+)/g);
+  const weapon = sum(text,/무기 공격력\s*\+(\d+)(?![\d.%])/g);
+  const bonus = gemBonus+sum(text,/기본 공격력\s*\+([\d.]+)%/g);
+  return {
+    power:Number(clean(data.profile.CombatPower)),
+    orb:!orb?0:wave && /운율의 파도/.test(orb.Name)?Number(wave[1])*Number(wave[2])/Number(wave[3])/120000:NaN,
+    gemEffect:m.gems.reduce((n,g)=>n+(gemEffects[g.level]??NaN),0),
+    observed, main, mainPct:avatarBonus(data.raw?.ArmoryAvatars)+1,
+    weapon:weapon+core.weapon,weaponPct:core.weaponPct+sum(text,/무기 공격력\s*\+([\d.]+)%/g),
+    critical:sum(polish,/(?:극대화|가호)\s*\+(\d+)/g),mastery:sum(polish,/(?:숙련도|성흔)\s*\+(\d+)/g),
+    fixed:sum(text,/기본 공격력\s*\+(\d+)(?![\d.%])/g), bonus:bonus+1, chaos:core.chaos,
+    amp:sum(text,/공격 증폭력\s*\+(\d+)/g), stats,
+    skill:infusionScore(m.gear)
+  };
+}
+
+export function candidates(data) {
+  const m = data.part2, rows = [], counts = {};
+  for(const x of m.gear) {
+    const {type,enhanceLevel:l,phase,polishLevel:p} = x;
+    counts[type]=(counts[type]??0)+1;
+    const label = ['반지','귀걸이'].includes(type)?type+' '+counts[type]:type;
+    const weapon = WEAPON_SLOTS.includes(type);
+    const relic=['성물','인장'].includes(type);
+    const item=data.equipment?.filter(e=>e.Type===type)[counts[type]-1];
+    const group=INFUSION_SLOTS.includes(type)?'장신구':'장비';
+    const level=p??(x.grade==='고대' && x.itemLevel===1800 && itemGrowth(item,5)?0:null);
+    if (INFUSION_SLOTS.includes(type)) {
+      if (Number.isInteger(phase) && phase>=1 && phase<11)
+        rows.push({kind:'마력 주입',name:label+' 위상',step:phase+' → '+(phase+1),...phaseCost(phase,relic),change:infusionChange(x,relic),fields:['bonus','skill','main','fixed'],note:'현재 효과와 품질 유지 · 경험치 0 가정'});
+    } else if (Number.isInteger(l) && l>=0 && l<25) {
+      const row = {kind:'재련',name:label,step:l+' → '+(l+1),fields:['amp']};
+      const preset = x.enhanceTier===4 && honing[(weapon?'weapon':'armor')+l];
+      if (preset && (!weapon || type==='완갑')) {
+        const [amp,gold,stones,fusion,extra] = preset;
+        const needs = [[MATERIALS[weapon?0:1],stones],[MATERIALS[2],fusion]];
+        if(extra) needs.push([MATERIALS[weapon?3:4],extra]);
+        Object.assign(row,{gold,needs,change:{amp},note:'장인의 기운 0% · 보조 재료 '+(extra?'사용':'미사용')+' · 표본 추정'});
+      }
+      rows.push(row);
+    }
+    if (Number.isInteger(level) && level>=0 && level<5) {
+      const row={kind:'연마',group:group+' 연마 · '+x.grade,name:label+' · '+x.grade,step:level+' → 5',fields:['main','weapon','fixed']};
+      const costPer=x.grade==='유물'?1500:x.grade==='고대'?(weapon||relic?15000:4500):null;
+      if(costPer) Object.assign(row,{change:itemGrowth(item,5-level),gold:(5-level)*costPer,
+        note:(p==null?'고대 1800 기준 0연마 추정 · ':'')+'동일 장비 '+(5-level)+'개 보유 가정'});
+      rows.push(row);
+    }
+    if(p>0 && x.grade==='고대') {
+      const options=optionChanges(x,item,weapon||relic);
+      const ready=options && x.polishEffects?.length===p;
+      rows.push({kind:'옵션 변환',group,name:label,step:ready&&!options.length?'목표 달성':'번뜩임',
+        fields:['weaponPct','fixed','main','critical','mastery'],options:ready?options:null,
+        gold:ready?options.reduce((a,o)=>a+o.gold,0):null,change:ready?combine(options.map(o=>o.change)):null,
+        note:ready?options.map(o=>o.number+'번 '+o.target+' · 평균 '+o.attempts+'회').join(' / '):'옵션 확인 필요'});
+    }
+    if(p===5 && x.grade==='유물') rows.push({kind:'승급',group:group+' 고대 교체',name:label,
+      step:'유물 5 → 고대 5',fields:['main','weapon','fixed'],gold:5*(weapon||relic?15000:4500),
+      change:itemGrowth(item,5),note:'동일 고대 장비 6개 보유 · 5회 연마'});
+  }
+  for(const [i,b] of m.books.entries()) {
+    const l=b.enhanceLevel;
+    if(!Number.isInteger(l)||l<0||l>=7) continue;
+    const row={kind:'각인',name:(i+1)+' · '+b.name,step:l+' → '+(l+1),fields:['ratio']};
+    if (b.grade==='유물' && b.level===4) {
+      row.change={ratio:1+.0075/(1.18+.0075*l)};
+      row.note='유물 Lv.4 · 슬롯당 0.75%p 추정';
+      if(l===0) Object.assign(row,{gold:0,note:row.note+' · 비법서 100개 보유, 5만 실링 별도'});
+    }
+    rows.push(row);
+  }
+  for(const gem of m.gems) {
+    const l=gem.level;
+    if(l>0 && l<12) rows.push({kind:'보석',name:gem.skill+' · '+gem.slot,step:l+' → '+(l+1),gold:0,
+      needs:[[gemName(l+1),1]],change:gemEffects[l] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null,
+      fields:['bonus','gemEffect','ratio'],note:'교체 보석 매입가 기준 · 매각 순수입 별도 입력'});
+  }
+  return rows;
+}
+
+// The comparison table buys one gem/book at a time. Polishing and conversion
+// apply to all eligible pieces, and are recomputed together before rounding.
+export function groupedCandidates(rows) {
+  const groups=new Map(), singles=[];
+  function add(key,row) {
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  for(const row of rows) {
+    if(row.kind==='옵션 변환' && row.options) {
+      for(const o of row.options) {
+        add(row.group+' '+o.number+'옵션 변환',{...row,change:o.change,gold:o.gold,step:o.target,
+          note:row.name+' '+o.attempts+'회'});
+      }
+    } else if(row.group && row.kind!=='옵션 변환') add(row.group,row);
+    else if(row.kind==='보석'||row.kind==='각인') add(row.kind+' '+row.step,row);
+    else singles.push(row);
+  }
+  for(const [key,items] of groups) {
+    const first=items[0];
+    const one=first.kind==='보석'||first.kind==='각인';
+    const names=items.map(r=>r.name).join(', ');
+    if(one) {
+      singles.push({...first,name:first.name+(items.length>1?' 외 '+(items.length-1)+'개':''),
+        note:first.note+' · 대상 중 1개 기준 · '+names});
+      continue;
+    }
+    const gold=items.every(r=>Number.isFinite(r.gold))?items.reduce((s,r)=>s+r.gold,0):null;
+    const change=combine(items.map(r=>r.change));
+    singles.push({kind:first.kind,name:key,fields:first.fields,gold,change,
+      step:items.length+'부위 · '+(first.kind==='연마'?'5연마':first.step),
+      note:items.map(r=>(first.kind==='옵션 변환'?'':r.name+' '+r.step+' ')+(r.note??'')).join(' / ')});
+  }
+  return singles;
+}
