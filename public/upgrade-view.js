@@ -30,7 +30,7 @@ export function mountUpgrades(root,data) {
   const difficulties=['노말','하드','마스터','나이트메어'];
   let target=NaN, raid='', category='', editing=null;
   root.insertAdjacentHTML('beforeend',`
-    <p class="hint">전투력 1%당 골드가 낮은 순서입니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 무기·보구 1~3번, 나머지 1~2번만 비교하며 이후 옵션은 유지합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p>
+    <p class="hint">전투력 1%당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 무기·보구 1~3번, 나머지 1~2번만 비교하며 이후 옵션은 유지합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p>
     <div class="upGoal"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
       <div class="goalBar">
         <label>목표 전투력<input data-key="target" type="number" min="0.01" step="0.01" placeholder="원하는 전투력 입력"></label>
@@ -82,8 +82,11 @@ export function mountUpgrades(root,data) {
       !power?'보주와 공격력 기준값을 확인하세요.':
       power>=target?(picks.length?'목표 달성 예상':'전투력 충족')+' · 여유 '+fmt(power-target):
       '추가 '+fmt(target-power)+' 필요 · '+fmt((target-power)*100/power,2)+'%';
-    const ranked=comparison.filter(r=>!category||category===r.kind).sort((a,b)=>(a.efficiency??Infinity)-(b.efficiency??Infinity));
-    ranked.forEach((r,i)=>r.rank=i+1);
+    const ranked=comparison.filter(r=>!category||category===r.kind).sort((a,b)=>(a.efficiency??Infinity)-(b.efficiency??Infinity)||(a.efficiency===0&&b.efficiency===0?b.percent-a.percent:0));
+    ranked.forEach((r,i)=>{
+      r.rank=i && r.efficiency===ranked[i-1].efficiency?ranked[i-1].rank:i+1;
+      r.tied=r.efficiency!==null && (ranked[i-1]?.efficiency===r.efficiency||ranked[i+1]?.efficiency===r.efficiency);
+    });
     if(find('Sort').value==='gain') ranked.sort((a,b)=>(b.percent??-Infinity)-(a.percent??-Infinity));
     if(find('Sort').value==='gold') ranked.sort((a,b)=>(a.gold??Infinity)-(b.gold??Infinity));
     const count=ranked.filter(r=>r.efficiency!==null).length;
@@ -92,9 +95,9 @@ export function mountUpgrades(root,data) {
       <div class="upRow ${selected.has(r.id)?'chosen':''}">
         <input type="checkbox" data-pick="${r.id}" aria-label="${esc(r.name)} 적용" ${selected.has(r.id)?'checked':''} ${!selected.has(r.id)&&!Number.isFinite(r.percent)?'disabled':''}>
         <div><small>${r.kind} · ${esc(r.step)}</small><strong>${esc(r.name)}</strong></div>
-        <div><small>순비용</small>${r.gold===null?(r.needs?.length?'시세 필요':'비용 입력 필요'):fmt(r.gold,0)+' G'}</div>
+        <div><small>순비용</small>${r.gold===null?(r.needs?.length?'시세 필요':'비용 입력 필요'):fmt(r.gold,0)+' G'}${r.requirement?'<br>'+esc(r.requirement):''}</div>
         <div><small>${relative?"보주 제외 상승률":"전투력"}</small>${Number.isFinite(r.percent)?(relative?'':fmt(r.gain)+'<br>')+fmt(r.percent,5)+'%':!r.change?'효과 정보 필요':relative&&r.change.orb?'보주 점수 필요':'계수 확인 필요'}</div>
-        <div class="upRank"><small>1%당 골드</small>${r.efficiency!==null?`<b>${r.rank}위</b> ${fmt(r.efficiency,0)} G`:r.gold===0&&r.percent>0?'골드 불필요':'—'}</div>
+        <div class="upRank"><small>1%당 골드</small>${r.efficiency!==null?`<b>${r.tied?"공동 ":""}${r.rank}위</b> ${fmt(r.efficiency,0)} G`:'—'}</div>
         <button type="button" data-edit="${r.id}">상세</button>
       </div>`).join('');
   }

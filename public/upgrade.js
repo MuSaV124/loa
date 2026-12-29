@@ -80,7 +80,7 @@ export const compareGrowth=(base,changes)=>projection(base,changes,true);
 export function evaluate(base,candidate,prices) {
   const calc = candidate.change && compareGrowth(base,[candidate.change]);
   const gold = cost(candidate,prices);
-  const efficiency = calc?.percent>0 && gold>0 ? gold/calc.percent : null;
+  const efficiency = calc?.percent>0 && gold!==null && gold>=0 ? gold/calc.percent : null;
   return {...candidate,...calc, gold, efficiency};
 }
 
@@ -188,7 +188,11 @@ export function candidates(data) {
     if (b.grade==='유물' && b.level===4) {
       row.change={ratio:1+.0075/(1.18+.0075*l)};
       row.note='유물 Lv.4 · 슬롯당 0.75%p 추정';
-      if(l===0) Object.assign(row,{gold:0,note:row.note+' · 비법서 100개 보유, 5만 실링 별도'});
+      // Slot upgrades use manuals and silver. Unknown quantities are never extrapolated.
+      const materials=[[100,50000],[140,100000],[180,200000]][l];
+      row.gold=0;
+      row.requirement=materials?'비법서 '+materials[0]+'개 · '+materials[1].toLocaleString('ko-KR')+' 실링':'비법서·실링 수량 확인 필요';
+      row.note+=' · '+row.requirement;
     }
     rows.push(row);
   }

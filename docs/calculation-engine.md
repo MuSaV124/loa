@@ -4,6 +4,14 @@
 
 기준은 [로스트아크 공식 홈페이지 점검 팝업](https://lostark.game.onstove.com/Inspection/Information)에서 **업데이트 내역 보기**로 확인한 12월 23일 정기 점검 공지다. 점검 종료 후 [공식 업데이트 본문](https://lostark.game.onstove.com/News/Notice/Views/13623), [Open API v11 변경 이력](https://developer-lostark.game.onstove.com/changelog#V11.0.0)과 [전투정보실 모델](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES)을 대조했다. 패치 전 로컬 기준은 `backup/pre-part2-20261223`이다. 공식 게임 수치, 실제 캐릭터 응답, 사용자가 지정한 가정을 구분한다.
 
+### 8.1.4 각인 슬롯 비용과 0골드 순위
+
+[2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 [각인 가이드](https://lostark.game.onstove.com/GameGuide/Pages/각인)에서 각인 슬롯은 비법서와 실링을 소모하며 100% 성공함을 확인했다. 후속 점검은 7.5.0 참조. 변경 전 태그 backup/pre-book-efficiency-8.1.3.
+
+- [로아랩 징바징 효율표](https://lo4.app/characters/equipment-simulator/edit?name=징바징#spec-up-efficiency)에서 슬롯을 전환하여 확인했다. 마나의 흐름 0→1, 전문의 1→2, 정기 흡수 2→3은 각각 100/140/180권과 5만/10만/20만 실링이 필요하다. 예상 전투력 +102.98/+102.33/+101.69가 기존 모델과 일치했다. 공개 모의 계산 비교이며 실측은 아니다. 이후 단계의 필요량은 미확인으로 표시한다.
+- public/upgrade.js는 전투력이 증가하고 순비용이 0 이상이면 비교한다. public/upgrade-view.js는 로아랩의 상단 고정 방식과 달리 0골드도 순위에 포함하며 동점은 같은 순위로 표시한다. 실링과 비법서 가치는 환산하지 않는다. 누락 비용과 음수는 제외한다.
+- scripts/test-upgrade.mjs와 scripts/test-skill-ui.mjs에서 0골드, 미확인 비용, 공동 순위와 기존 유료 순서를 검사한다. 운영 응답을 재생해 부위별 50개와 묶음 19개를 확인했다. 첫 UI 실행은 시세 모의 응답의 버전 불일치로 실패해 버전을 동기화했다.
+
 ### 8.1.3 지원 옵션 3종과 태양 보주 추정치 재검토
 
 [2026-12-23 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623) 및 [마력 주입 가이드](https://lostark.game.onstove.com/GameGuide/Pages/마력%20주입) 기준이며 후속 점검은 7.5.0 참조. 추가 게임 패치 변경 없음. 기준 태그 backup/pre-phase-verification-8.1.2.

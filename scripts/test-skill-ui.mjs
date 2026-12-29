@@ -79,7 +79,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'8.1.3', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'8.1.4', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -261,9 +261,10 @@ async function verifyUpgradeTable(width) {
     });
     await page.goto(routingOrigin+'/simulator?character=효율표본');
     await page.locator('#upFetch:enabled').waitFor({state:'attached',timeout:5000});
-    assert.match(await page.locator('#upCount').innerText(),/29\/29개 · 효율 순위 25개/);
+    assert.match(await page.locator('#upCount').innerText(),/29\/29개 · 효율 순위 26개/);
     const rows=page.locator('.upRow:not(.upHead)');
-    assert.match(await rows.first().innerText(),/122\.47[\s\S]*14,206/);
+    assert.match(await rows.first().innerText(),/비법서 100개/);
+    assert.match(await rows.nth(1).innerText(),/122\.47[\s\S]*14,206/);
     const target=page.locator('[data-key="target"]');
     assert.equal(await target.inputValue(),'');
     await page.getByRole('button',{name:'벨가르딘 나이트메어 8,800'}).click();
@@ -272,13 +273,13 @@ async function verifyUpgradeTable(width) {
     await target.fill('9100');
     assert.equal(await page.locator('#upRaids [aria-pressed=true]').count(),0);
     assert.match(await page.locator('#upGap').innerText(),/178.04/);
-    await rows.first().locator('input').check();
+    await rows.nth(1).locator('input').check();
     assert.match(await page.locator('#upGap').innerText(),/55.57/);
     await page.locator('#upBasis + details summary').click();
     const orb=page.locator('[data-key="base:orb"]');
     const original=await orb.inputValue();
     await orb.fill('');
-    assert.match(await page.innerText('#upCount'),/보주 제외 상승률 계산 29\/29개 · 효율 순위 25개/);
+    assert.match(await page.innerText('#upCount'),/보주 제외 상승률 계산 29\/29개 · 효율 순위 26개/);
     assert.match(await page.innerText('#upTotals'),/보주 점수 필요/);
     assert.match(await page.innerText('#upGap'),/보주/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
@@ -292,6 +293,7 @@ async function verifyUpgradeTable(width) {
     assert.match(await page.locator('#upTotals').innerText(),/9,044.43/);
     await page.locator('#upMode').selectOption('piece');
     assert.equal(await rows.count(),51);
+    assert.equal(await rows.filter({hasText:'공동 1위'}).count(),3);
     assert.equal(await page.locator('[data-pick]:disabled').count(),0);
     await page.locator('#upMode').selectOption('bundle');
     assert.equal(await page.locator('[data-pick]:checked').count(),1);

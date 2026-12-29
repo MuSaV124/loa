@@ -50,7 +50,15 @@ near(helm.gold,286183.03,.05);
 near(helm.efficiency,1198176,1);
 const book=evaluate(base,rows.find(x=>x.kind==='각인'),prices);
 near(book.gain,56.13);
-assert.equal(book.efficiency,null);
+assert.equal(book.efficiency,0);
+assert.equal(evaluate(base,{gold:0,change:{ratio:1}},{}).efficiency,null);
+assert.equal(evaluate(base,{gold:null,change:{ratio:1.01}},{}).efficiency,null);
+assert.equal(evaluate(base,{gold:1,sale:2,change:{ratio:1.01}},{}).efficiency,null);
+const books=[2,1,0].map(enhanceLevel=>({grade:'유물',level:4,enhanceLevel}));
+const slots=candidates({part2:{books,gear:[],gems:[]}}).map(x=>evaluate({...base,power:16354.39,orb:152.404192},x,{}));
+assert.deepEqual(slots.map(x=>x.gain),[101.69,102.33,102.98]);
+assert.deepEqual(slots.map(x=>x.efficiency),[0,0,0]);
+assert.deepEqual(slots.map(x=>x.requirement),['비법서 180개 · 200,000 실링','비법서 140개 · 100,000 실링','비법서 100개 · 50,000 실링']);
 assert.equal(cost({gold:100,sale:25},{}),75);
 assert.equal(cost({gold:null},{}),null);
 assert.equal(baseline({profile:{CombatPower:'1,234.50'},equipment:[{Type:'보주',Tooltip:'invalid'}],
@@ -101,12 +109,13 @@ assert.ok(pieces.every(r=>Number.isFinite(evaluate(b,r,referencePrices).gain)));
 assert.equal(pieces.find(r=>r.name==='허리띠' && r.kind==='옵션 변환').gold,0);
 const grouped=groupedCandidates(pieces).map(r=>evaluate(b,r,referencePrices));
 assert.equal(grouped.length,29);
-const priced=grouped.filter(r=>r.efficiency!==null).sort((a,b)=>a.efficiency-b.efficiency);
+assert.equal(grouped.filter(r=>r.efficiency===0).length,1);
+const priced=grouped.filter(r=>r.efficiency>0).sort((a,b)=>a.efficiency-b.efficiency);
 assert.deepEqual(priced.map(r=>r.gain),[122.47,45.77,256.27,102.89,219.69,79.49,63.64,60.89,26.2,55.58,
   40.82,18.59,51.05,17.38,17.38,17.38,17.38,17.38,48.4,21.31,21.31,21.31,17.29,22.11,22.11]);
 assert.deepEqual(priced.map(r=>Math.round(r.efficiency)),[14206,14620,38644,39021,42033,43774,82715,131434,
   132808,143991,697649,804270,806821,838248,838248,838248,838248,838248,854998,1198176,1198176,1198176,1413493,1839761,1839761]);
-assert.deepEqual(grouped.filter(r=>r.efficiency===null).map(r=>r.gain).sort((a,b)=>a-b),[51.99,53.69,55.96,56.13]);
+assert.deepEqual(grouped.filter(r=>r.efficiency===null).map(r=>r.gain).sort((a,b)=>a-b),[51.99,53.69,55.96]);
 const gem=grouped.find(x=>x.gain===51.99);
 assert.equal(gem.upperGain,52.37);
 assert.equal(project({...b,observed:0},[gem.change]).gain,52.37);
@@ -123,4 +132,4 @@ assert.match(scoped.step,/1~2번만/);
 const partial=structuredClone(reference);
 partial.part2.gear.find(x=>x.type==='목걸이').infusionEffects=['스킬 위력 +9%'];
 assert.equal(candidates(partial).find(x=>x.name==='목걸이 위상').change,null);
-console.log('51 item rows, 29 grouped gains and 25 ranked costs passed');
+console.log('51 item rows, 29 grouped gains and 26 ranked costs passed');
