@@ -15,6 +15,8 @@ export function mountUpgrades(root,data) {
     return;
   }
   const base=baseline(data);
+  const orbName=data.equipment?.find(x=>x.Type==='보주')?.Name;
+  const autoOrb=base.orb;
   if(!(base.power>0)) { root.insertAdjacentHTML('beforeend','<p>공식 전투력을 확인할 수 없습니다.</p>'); return; }
   const pieces=candidates(data);
   const withIds=list=>list.map((c,id)=>({...c,id}));
@@ -54,12 +56,13 @@ export function mountUpgrades(root,data) {
       <label>정렬<select id="upSort"><option value="efficiency">1%당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
       <span id="upCount"></span><button id="upAdd" type="button">직접 비교 추가</button></div>
     <div id="upEdit" hidden></div><div id="upList"></div>
-    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. 효과를 확인하지 못한 항목은 상세에서 변경량을 입력하세요.</p>`);
+    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 상세에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`);
   const find=id=>root.querySelector('#up'+id);
   function draw() {
     const relative=Number.isNaN(base.orb);
-    find('Basis').hidden=!relative;
-    find('Basis').textContent=relative?'보주 점수 미확인 · 보주를 제외한 전투력의 상승률과 1%당 비용으로 비교합니다. 보주가 그대로면 효율 순서는 같습니다. 총 전투력 예측은 아래 계산 기준에서 보주 점수를 입력하면 표시됩니다.':'';
+    const automatic=orbName&&Number.isFinite(autoOrb)&&autoOrb===base.orb;
+    find('Basis').hidden=!relative&&!automatic;
+    find('Basis').textContent=relative?'보주 점수 미확인 · 보주를 제외한 전투력의 상승률과 1%당 비용으로 비교합니다. 보주가 그대로면 효율 순서는 같습니다. 총 전투력 예측은 아래 계산 기준에서 보주 점수를 입력하면 표시됩니다.':automatic?orbName+' · 보주 점수 약 '+fmt(autoOrb,3)+' (고정 피해 ÷ 재사용 시간 ÷ 120,000 기준 추정, 회복 제외). 계산 기준에서 수정할 수 있습니다.':'';
     const units=Object.fromEntries(prices);
     const comparison=rows.map(r=>evaluate(base,r,units));
     const picks=comparison.filter(r=>selected.has(r.id));

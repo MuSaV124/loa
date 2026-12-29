@@ -1,4 +1,4 @@
-import {itemGrowth,gridAttack,avatarBonus,infusionScore,infusionChange,optionChanges,combine} from './upgrade-growth.js';
+import {itemGrowth,gridAttack,avatarBonus,infusionScore,phaseProjection,optionChanges,combine} from './upgrade-growth.js';
 import { MATERIALS, INFUSION_SLOTS, WEAPON_SLOTS, gemName } from './part2-rules.js';
 
 export const thresholds = [0,1100,2200,4750,6100,7500,9600,12700,16100];
@@ -91,6 +91,21 @@ function parts(item) {
   catch { return ''; }
 }
 const sum = (text,re)=>Array.from(text.matchAll(re)).reduce((a,m)=>a+Number(m[1]),0);
+// Fixed damage per second, estimated with the existing wave reference scale.
+// Do not attribute healing or shielding to the damage term.
+export function orbEstimate(item) {
+  if(!item) return 0;
+  const text=parts(item);
+  const wave=text.match(/(\d+)갈래.*?각각\s*([\d.]+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
+  if(wave && /운율의 파도/.test(item.Name) && +wave[3]>0)
+    return Number(wave[1])*Number(wave[2])/Number(wave[3])/120000;
+  if(item.Name==='타오르는 태양의 보주' && text.includes('[햇빛향기]')) {
+    const sun=text.match(/폭발합니다\.\s*(\d+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
+    if(sun && +sun[2]>0 && +sun[1]>0 && text.split('고정 피해').length===2)
+      return Number(sun[1])/Number(sun[2])/120000;
+  }
+  return NaN;
+}
 export function baseline(data) {
   const gear = data.equipment??[], m=data.part2;
   const text = gear.filter(x=>x.Type!=='보주').map(parts).join('\n');
@@ -99,7 +114,7 @@ export function baseline(data) {
   const observed=Number(clean(Array.isArray(attackText)?attackText.join(' '):attackText).match(/기본 공격력은\s*(\d+)/)?.[1]??0);
   const polish=m.gear.flatMap(x=>x.polishEffects??[]).join('\n');
   const orb = gear.find(x=>x.Type==='보주');
-  const wave = parts(orb??{}).match(/(\d+)갈래.*?각각\s*([\d.]+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
+
   const gems = (data.skills??[]).flatMap(x=>[x.DamageGem,x.HasteGem]).filter(Boolean);
   const gemBonus = gems.reduce((a,g)=>a+sum(parts(g),/기본 공격력\s*([\d.]+)%/g),0);
   const stats = m.stats.filter(x=>['치명','특화','신속','기량'].includes(x.name)).reduce((a,s)=>a+Number(clean(s.value)),0);
@@ -108,7 +123,7 @@ export function baseline(data) {
   const bonus = gemBonus+sum(text,/기본 공격력\s*\+([\d.]+)%/g);
   return {
     power:Number(clean(data.profile.CombatPower)),
-    orb:!orb?0:wave && /운율의 파도/.test(orb.Name)?Number(wave[1])*Number(wave[2])/Number(wave[3])/120000:NaN,
+    orb:orbEstimate(orb),
     gemEffect:m.gems.reduce((n,g)=>n+(gemEffects[g.level]??NaN),0),
     observed, main, mainPct:avatarBonus(data.raw?.ArmoryAvatars)+1,
     weapon:weapon+core.weapon,weaponPct:core.weaponPct+sum(text,/무기 공격력\s*\+([\d.]+)%/g),
@@ -131,8 +146,10 @@ export function candidates(data) {
     const group=INFUSION_SLOTS.includes(type)?'장신구':'장비';
     const level=p??(x.grade==='고대' && x.itemLevel===1800 && itemGrowth(item,5)?0:null);
     if (INFUSION_SLOTS.includes(type)) {
-      if (Number.isInteger(phase) && phase>=1 && phase<11)
-        rows.push({kind:'마력 주입',name:label+' 위상',step:phase+' → '+(phase+1),...phaseCost(phase,relic),change:infusionChange(x,relic),fields:['bonus','skill','main','fixed'],note:'현재 효과와 품질 유지 · 경험치 0 가정'});
+      if (Number.isInteger(phase) && phase>=1 && phase<11) {
+        const {change,partial,detail}=phaseProjection(x,relic);
+        rows.push({kind:'마력 주입',name:label+' 위상',step:phase+' → '+(phase+1)+(partial?' · 일부 반영':detail?' · 표본 추정':''),...phaseCost(phase,relic),change,fields:['bonus','skill','main','fixed'],note:'현재 효과와 품질 유지 · 경험치 0 가정'+(detail?' · '+detail:'')});
+      }
     } else if (Number.isInteger(l) && l>=0 && l<25) {
       const row = {kind:'재련',name:label,step:l+' → '+(l+1),fields:['amp']};
       const preset = x.enhanceTier===4 && honing[(weapon?'weapon':'armor')+l];

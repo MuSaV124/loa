@@ -79,7 +79,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'8.1.1', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'8.1.2', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {

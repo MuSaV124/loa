@@ -4,6 +4,15 @@
 
 기준은 [로스트아크 공식 홈페이지 점검 팝업](https://lostark.game.onstove.com/Inspection/Information)에서 **업데이트 내역 보기**로 확인한 12월 23일 정기 점검 공지다. 점검 종료 후 [공식 업데이트 본문](https://lostark.game.onstove.com/News/Notice/Views/13623), [Open API v11 변경 이력](https://developer-lostark.game.onstove.com/changelog#V11.0.0)과 [전투정보실 모델](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES)을 대조했다. 패치 전 로컬 기준은 `backup/pre-part2-20261223`이다. 공식 게임 수치, 실제 캐릭터 응답, 사용자가 지정한 가정을 구분한다.
 
+### 8.1.2 지원 옵션 위상 및 태양의 보주
+
+2026-12-23 [공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623), [마력 주입 가이드](https://lostark.game.onstove.com/GameGuide/Pages/마력%20주입), [확률표](https://lostark.game.onstove.com/Probability/마력%20주입) 기준. 후속 점검은 7.5.0 절 참조. 기준 태그 backup/pre-phase-8.1.1. 공식 자료는 위상 상승 시 저장 효과 강화와 별도의 기본 제공 효과를 설명한다. 옵션별 수치와 보주 환산은 공식 계산식이 아니다.
+
+- public/upgrade-growth.js의 supportSteps는 전투정보실의 같은 슬롯군·표기 등급에서 확인한 지원 옵션 표본을 위상과 표시값으로 찾는다. 현재 위상 기본 효과도 일치해야 한다. 지원 위력은 딜러 위력 환산표와 분리하고 지원 피해와 함께 표기 증감량을 사용한다. 같은 장비의 실제 전후 측정은 아니다.
+- 장신구 기본 공격력 4~8위상은 0.23/0.31/0.39/0.47/0.54%, 보구 5~6은 0.93/1.16%다. 징바징·백합 등 장신구 보라 등급 7→8은 0.22→0.24, 인성터진범고래·너의작은도화지 등 추가 표본에서 보구 6의 0.64도 확인했다. 징바징 귀걸이 5의 0.08·0.04, 팔찌 6의 고정 공격력 297, 성물 5의 0.22는 다음 값 미확인으로 증가분을 제외한다. public/upgrade-view.js에 일부 반영을 표시하고 상세에서 변경량을 수정한다.
+- public/upgrade.js는 햇빛향기 단발 고정 피해와 재사용 시간을 읽어 기존 운율의 파도 표본의 초당 고정 피해 환산 단위 120,000을 적용한 추정치를 제공한다. 304,808,384 ÷ 40 ÷ 120,000 ≈ 63.502. 회복과 보호막은 포함하지 않는다. 실제 점수와 일치 여부 미확인. 다른 미확인 보주는 보주 제외 비교 유지.
+- 운영 API 표본의 로컬 재생에서 마력 주입 7개, 묶음 19개, 부위 50개 계산을 확인했다. scripts/test-upgrade.mjs는 누락·불일치, 5종 조합과 기존 딜러 표본, 보주 단발과 쿨타임 경계를 검증한다.
+
 ### 8.1.1 보주 점수 누락과 시세 연결
 
 [2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 아래 7.5.0의 후속 점검 링크를 기준으로 한다. 별도 게임 패치 변경은 없다. 기준 태그 backup/pre-efficiency-fix-8.1.0.

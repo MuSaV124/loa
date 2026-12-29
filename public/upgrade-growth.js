@@ -60,7 +60,7 @@ export function infusionScore(gear) {
   for(const x of gear) for(const line of x.infusionEffects??[]) {
     const effect=parseEffect(line);
     if(effect?.key==='skill') skill+=effect.value;
-    if(effect?.key==='potency') skill+=potency.get(effect.value)??effect.value;
+    if(effect?.key==='potency') skill+=line.includes('지원')?effect.value:(potency.get(effect.value)??effect.value);
   }
   return +skill.toFixed(2);
 }
@@ -90,6 +90,52 @@ export function infusionChange(x,relic) {
   }
   change.skill=+change.skill.toFixed(2);
   return change;
+}
+
+// Observed support lines only. Equal displayed values on dealer items are not interchangeable.
+const supportSteps={
+  장신구:{
+    3:[.16,.23,{.15:.17,.06:.07,.03:.04}],
+    4:[.23,.31,{.24:.27,.17:.19,.07:.08,.04:.04}],
+    5:[.31,.39,{.27:.29,.19:.21}],
+    6:[.39,.47,{.29:.32,.21:.22}],
+    7:[.47,.54,{.32:.34,.22:.24}],
+    8:[.54,.62,{.34:.37,.24:.26}],
+    9:[.62,.70,{.26:.28}],
+    10:[.70,.78,{.28:.30}]
+  },
+  보구:{
+    3:[.47,.70,{}],4:[.70,.93,{.53:.59}],
+    5:[.93,1.16,{.59:.64}],6:[1.16,1.40,{}],
+    7:[1.40,1.63,{}],8:[1.63,1.86,{.75:.81}],
+    9:[1.86,2.09,{.81:.86}],10:[2.09,2.33,{1.17:1.25,.86:.92}]
+  }
+};
+export function phaseProjection(x,relic) {
+  const family=relic?'보구':'장신구';
+  const lines=x.infusionEffects??[];
+  const step=supportSteps[family][x.phase];
+  if(!lines.some(s=>/^스킬 (위력|피해) 지원/.test(s))) return {change:infusionChange(x,relic)};
+  if(!step || lines.length!==3) return {change:null};
+  const [before,after,values]=step;
+  if(!x.phaseEffects?.some(line=>read(line,/기본 공격력\s*\+([\d.]+)%/)===before)) return {change:null};
+  const change={bonus:+(after-before).toFixed(2),skill:0};
+  const notes=['기본 공격력 '+before+'% → '+after+'%'];
+  let partial=false;
+  for(const line of lines) {
+    if(/^(최대 마나|물리 방어력|마법 방어력)/.test(line)) continue;
+    const effect=parseEffect(line);
+    const next=/^스킬 (위력|피해) 지원/.test(line)&&effect?values[effect.value]:undefined;
+    if(next==null) {
+      partial=true;
+      notes.push(line+' (다음 수치 미확인 · 증가분 제외)');
+    } else {
+      change.skill+=next-effect.value;
+      notes.push(line+' → '+next+'%');
+    }
+  }
+  change.skill=+change.skill.toFixed(2);
+  return {change,partial,detail:notes.join(' · ')+' · 동일 등급 표본, 지원 옵션은 표기 차이 기준 추정'};
 }
 
 export function combine(list) {

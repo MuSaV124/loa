@@ -1,6 +1,7 @@
 import {reference,referencePrices} from './upgrade-fixture.mjs';
 import assert from 'node:assert/strict';
-import {stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
+import {phaseProjection,infusionScore} from "../public/upgrade-growth.js";
+import {orbEstimate,stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
 import {MATERIALS} from '../public/part2-rules.js';
 
 const near=(n,expected,epsilon=.005)=>assert.ok(Math.abs(n-expected)<epsilon,n+' vs '+expected);
@@ -56,6 +57,30 @@ assert.equal(baseline({profile:{CombatPower:'1,234.50'},equipment:[{Type:'보주
   part2:{stats:[],gear:[],gems:[]}}).power,1234.5);
 console.log('Part 2 power ratios, reference costs, caps and missing data passed');
 
+const sun={Type:'보주',Name:'타오르는 태양의 보주',Tooltip:{effect:{type:'ItemPartBox',value:{Element_001:
+  '[햇빛향기] 폭발합니다. 304,808,384의 고정 피해를 주고 10,000만큼 회복합니다.(재사용 대기시간 40초)'}}}};
+near(orbEstimate(sun),63.50174666667,1e-8);
+assert.ok(Number.isNaN(orbEstimate({...sun,Name:'다른 보주'})));
+assert.ok(Number.isNaN(orbEstimate({...sun,Tooltip:JSON.stringify(sun.Tooltip).replace('40초','0초')})));
+assert.equal(orbEstimate(null),0);
+const support=(phase,before,lines)=>({phase,phaseEffects:['기본 공격력 +'+before+'%'],
+  infusionEffects:lines.map(x=>typeof x==='string'?x:'스킬 위력 지원 +'+x+'%')});
+for(const [level,before,lines,relic,bonus,skill,partial] of [
+  [7,.47,[.22,'스킬 피해 지원 +0.22%','스킬 피해 지원 +0.22%'],false,.07,.06,false],
+  [5,.31,[.27,.08,'스킬 피해 지원 +0.04%'],false,.08,.02,true],
+  [4,.23,[.17,.07,'스킬 피해 지원 +0.04%'],false,.08,.03,false],
+  [6,.39,['스킬 피해 지원 +0.21%','기본 공격력 +297',.29],false,.08,.04,true],
+  [5,.93,['스킬 피해 지원 +0.22%','물리 방어력 +464',.59],true,.23,.05,true]
+]){
+  const x=support(level,before,lines);
+  const result=phaseProjection(x,relic);
+  assert.deepEqual(result.change,{bonus,skill});
+  assert.equal(result.partial,partial);
+  assert.equal(phaseProjection({...x,phaseEffects:[]},relic).change,null);
+  assert.equal(phaseProjection(x,!relic).change,null);
+}
+assert.equal(infusionScore([support(8,.54,[.24,.24,.24])]),.72);
+assert.equal(phaseProjection(support(11,.78,[.3,.3,.3]),false).change,null);
 const b=baseline(reference);
 assert.equal(b.weapon,545116);
 assert.equal(b.weaponPct,4.5);
