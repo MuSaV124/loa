@@ -93,15 +93,44 @@ function parts(item) {
   catch { return ''; }
 }
 const sum = (text,re)=>Array.from(text.matchAll(re)).reduce((a,m)=>a+Number(m[1]),0);
-// Wave and Sun use separate estimates. Sun: +43.20 per 10M Paradise power for +86.4M damage.
-// Do not attribute healing or shielding to the damage term.
+// Empirical Part 2 model. Season 5 changes flat attack, not additive power.
+const orbSeasons = new Map([
+  ['운율의 파도 보주', 3], ['생명의 대지 보주', 3],
+  ['확산하는 안개의 보주', 4], ['타오르는 태양의 보주', 4],
+  ['뇌운의 보주', 5],
+]);
+
+export function orbEffect(item) {
+  if (!item) return { points: 0, fixed: 0 };
+  const text = parts(item);
+  const name = clean(item.Name || '').trim();
+  const season = orbSeasons.get(name);
+  const unknown = { points: NaN, fixed: 0 };
+  if (!season) return unknown;
+  const matches = [...text.matchAll(/시즌\s*(\d+)\s*달성\s*최대\s*낙원력\s*[:：]\s*(\d+)(?![\d.])/g)];
+  if (matches.length === 1 && Number(matches[0][1]) === season) {
+    const paradise = Number(matches[0][2]);
+    if (!Number.isSafeInteger(paradise * 37)) return unknown;
+    if (season === 5) {
+      return { season, paradise, points: 0, fixed: 4250 + Math.floor(paradise * 37 / 100000) };
+    }
+    const perTenMillion = season === 3 ? 36 : 43.2;
+    return { season, paradise, points: 10.8 + paradise * perTenMillion / 10000000, fixed: 0 };
+  }
+  if (/낙원력/.test(text)) return unknown;
+  // Older snapshots without a Paradise line have damage-only estimates.
+  return { points: damageEstimate(name, text), fixed: 0 };
+}
+
 export function orbEstimate(item) {
-  if(!item) return 0;
-  const text=parts(item);
+  return orbEffect(item).points;
+}
+
+function damageEstimate(name, text) {
   const wave=text.match(/(\d+)갈래.*?각각\s*([\d.]+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
-  if(wave && /운율의 파도/.test(item.Name) && +wave[3]>0)
+  if(wave && name==='운율의 파도 보주' && +wave[3]>0)
     return Number(wave[1])*Number(wave[2])/Number(wave[3])/120000;
-  if(item.Name==='타오르는 태양의 보주' && text.includes('[햇빛향기]')) {
+  if(name==='타오르는 태양의 보주' && text.includes('[햇빛향기]')) {
     const sun=text.match(/폭발합니다\.\s*(\d+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
     if(sun && +sun[2]===40 && +sun[1]>0 && text.split('고정 피해').length===2)
       return Number(sun[1])/2000000;
@@ -115,7 +144,7 @@ export function baseline(data) {
   const attackText=data.profile.Stats?.find(x=>x.Type==='공격력')?.Tooltip;
   const observed=Number(clean(Array.isArray(attackText)?attackText.join(' '):attackText).match(/기본 공격력은\s*(\d+)/)?.[1]??0);
   const polish=m.gear.flatMap(x=>x.polishEffects??[]).join('\n');
-  const orb = gear.find(x=>x.Type==='보주');
+  const orb = orbEffect(gear.find(x=>x.Type==='보주'));
 
   const gems = (data.skills??[]).flatMap(x=>[x.DamageGem,x.HasteGem]).filter(Boolean);
   const gemBonus = gems.reduce((a,g)=>a+sum(parts(g),/기본 공격력\s*([\d.]+)%/g),0);
@@ -125,15 +154,31 @@ export function baseline(data) {
   const bonus = gemBonus+sum(text,/기본 공격력\s*\+([\d.]+)%/g);
   return {
     power:Number(clean(data.profile.CombatPower)),
-    orb:orbEstimate(orb),
+    orb:orb.points,
     gemEffect:m.gems.reduce((n,g)=>n+(gemEffects[g.level]??NaN),0),
     observed, main, mainPct:avatarBonus(data.raw?.ArmoryAvatars)+1,
     weapon:weapon+core.weapon,weaponPct:core.weaponPct+sum(text,/무기 공격력\s*\+([\d.]+)%/g),
     critical:sum(polish,/(?:극대화|가호)\s*\+(\d+)/g),mastery:sum(polish,/(?:숙련도|성흔)\s*\+(\d+)/g),
-    fixed:sum(text,/기본 공격력\s*\+(\d+)(?![\d.%])/g), bonus:bonus+1, chaos:core.chaos,
+    fixed:orb.fixed+sum(text,/기본 공격력\s*\+(\d+)(?![\d.%])/g), bonus:bonus+1, chaos:core.chaos,
     amp:sum(text,/공격 증폭력\s*\+(\d+)/g), stats,
     skill:infusionScore(m.gear)
   };
+}
+
+
+// This is the marginal power lost when removing the orb. Never add it again.
+export function orbSummary(item, base) {
+  if (!item) return '';
+  const effect = orbEffect(item);
+  if (!Number.isFinite(effect.points) || base.orb !== effect.points) return '';
+  const format = value => value.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  const label = item.Name + (effect.paradise == null ? '' : ' · 낙원력 ' + format(effect.paradise));
+  if (!effect.fixed) return label + ' · 추정 +' + format(effect.points) + '점';
+  const removed = project(base, [{ fixed: -effect.fixed }]);
+  const detail = label + ' · 기본 공격력 +' + format(effect.fixed);
+  if (!removed) return detail + ' (추정)';
+  const low = format(-removed.upperGain), high = format(-removed.gain);
+  return detail + ' · 추정 +' + low + (low === high ? '' : '~' + high) + '점';
 }
 
 // Indexed by current slot level. One upgrade consumes manuals and silver.

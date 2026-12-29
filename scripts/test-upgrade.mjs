@@ -2,7 +2,7 @@ import {buildControls,simulate} from '../public/build-model.js';
 import {reference,referencePrices} from './upgrade-fixture.mjs';
 import assert from 'node:assert/strict';
 import {phaseProjection,infusionScore} from "../public/upgrade-growth.js";
-import {orbEstimate,stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
+import {orbEffect,orbEstimate,stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
 import {MATERIALS} from '../public/part2-rules.js';
 
 const highSlots=candidates({part2:{gear:[],gems:[],books:[3,4,5,6,7,-1,3.5].map(enhanceLevel=>({enhanceLevel,grade:'유물',level:4}))}});
@@ -169,3 +169,31 @@ for (const row of pieces) {
   assert.equal(actual.result.gain, expected.gain, row.name + field);
 }
 console.log(pieces.length + ' guide and simulator comparisons passed');
+
+// Paired simulation / armory totals, not in-game before-and-after measurements.
+const makeOrb = (Name, season, value) => ({ Type: '보주', Name, Tooltip: JSON.stringify({
+  part: { type: 'ItemPartBox', value: { Element_001: '<br>시즌' + season + ' 달성 최대 낙원력 : ' + value } },
+}) });
+for (const [name, season, paradise, points, stats, reduced, observed] of [
+  ['운율의 파도 보주', 3, '22,078,052', 90.28, 3667, 7013.79, 9065.08],
+  ['생명의 대지 보주', 3, 18001889, 75.61, 3667, 1744.48, 2238.93],
+  ['확산하는 안개의 보주', 4, 35500432, 164.16, 3492, 12498.38, 16275.12],
+  ['타오르는 태양의 보주', 4, 35859169, 165.71, 3667, 7212.93, 9300.87],
+  ['뇌운의 보주', 5, 301624, 0, 3659, 17433.35, 22606.13],
+]) {
+  const item = makeOrb(name, season, paradise);
+  const effect = orbEffect(item);
+  near(effect.points, points);
+  assert.equal(effect.fixed, season === 5 ? 4361 : 0);
+  const model = baseline({...reference, equipment: reference.equipment.map(x => x.Type === '보주' ? item : x)});
+  assert.equal(model.fixed, b.fixed + effect.fixed);
+  assert.equal(model.orb, effect.points);
+  near(project({...model, power: reduced, stats: stats - 1600}, [{stats: 1600}]).after, observed, .011);
+}
+for (const [p, amount] of [[0,4250],[2702,4250],[2703,4251],[5406,4252],[10000000,7950]]) {
+  assert.equal(orbEffect(makeOrb('뇌운의 보주', 5, p)).fixed, amount);
+}
+for (const bad of [makeOrb('뇌운의 보주',4,1),makeOrb('뇌운의 보주',5,'미확인'),
+  makeOrb('뇌운의 보주',5,-1),makeOrb('미등록 보주',4,1000)]) {
+  assert.ok(Number.isNaN(orbEffect(bad).points));
+}

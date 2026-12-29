@@ -1,4 +1,4 @@
-import { baseline } from './upgrade.js';
+import { baseline, orbSummary } from './upgrade.js';
 import { buildControls, simulate } from './build-model.js';
 import { VERSION } from './part2-rules.js';
 import { esc, fmt, powerGainText } from './view-helpers.js';
@@ -35,6 +35,7 @@ export function mountBuild(root, data) {
     return;
   }
   const base = baseline(data);
+  const summary = orbSummary(data.equipment?.find(x => x.Type === '보주'), base);
   const items = buildControls(data);
   const controls = items.flatMap(x => x.controls);
   const gems = items.filter(x => x.type === '보석').map(x => x.controls[0]);
@@ -48,6 +49,7 @@ export function mountBuild(root, data) {
     <aside class="labBox labSummary">
       <div class="labTools"><h2>시뮬레이터</h2><button data-action="reset">초기화</button><button data-action="undo">이전</button><button data-action="redo">다음</button></div>
       <div class="labResult" aria-live="polite"></div>
+      ${summary ? `<p class="hint">${esc(summary)}</p>` : ''}
       ${Number.isNaN(base.orb) ? '<label class="labOrb">보주 점수 <input type="number" min="0" step="any" placeholder="입력 시 전투력 계산"></label>' : ''}
       <div class="labChanges"></div>
     </aside>

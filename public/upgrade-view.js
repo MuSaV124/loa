@@ -1,6 +1,6 @@
 import { powerGainText } from './view-helpers.js';
 import { engravingIcon } from './engraving-icons.js';
-import { baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
+import { orbEffect, orbSummary, baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
 import { VERSION } from './part2-rules.js';
 
 const fmt = (n, d = 2) =>
@@ -65,12 +65,8 @@ export function mountUpgrades(root, data) {
     return;
   }
   const base = baseline(data);
-  const orbName = data.equipment?.find((x) => x.Type === '보주')?.Name;
-  const autoOrb = base.orb;
-  const orbBasis =
-    orbName === '타오르는 태양의 보주'
-      ? '고정 피해 ÷ 2,000,000 · 외부 모의 계산 기준, 장착 전후 실측 미확인'
-      : '갈래 수 × 고정 피해 ÷ 재사용 시간 ÷ 120,000 기준 추정';
+  const orbItem = data.equipment?.find(x => x.Type === '보주');
+  const attackOrb = orbEffect(orbItem).fixed > 0;
   if (!(base.power > 0)) {
     root.insertAdjacentHTML('beforeend', '<p>공식 전투력을 확인할 수 없습니다.</p>');
     return;
@@ -129,12 +125,12 @@ export function mountUpgrades(root, data) {
     </div>
     <p id="upBasis" class="hint" role="status"></p>
     <details><summary>계산 기준과 조회 계수</summary>
-      <p>예상 전투력 = (조회 전투력 − 기존 보주) × 공격력 비율 × 효과 비율 + 변경 보주</p>
+      <p>예상 전투력 = (조회 전투력 − 기존 고정 점수) × 공격력 비율 × 효과 비율 + 변경 고정 점수</p>
       <p class="hint">기본 공격력은 √(주 능력치 × 무기 공격력 ÷ 6)에 고정값을 더한 뒤 기본 공격력 증가율과 재련 배율(1 + 증폭력 ÷ 14,000)을 곱합니다. 혼돈 고정 공격력은 마지막에 더합니다. 변화가 없는 효과는 상쇄됩니다.</p>
       <p class="hint">조회 기본 공격력에서 미확인 주 능력치와 기본 공격력 증가율을 역산합니다. 두 경우의 낮은 증가량으로 순위를 정합니다. 펫 특기 두 항목은 각각 1%로 가정합니다. 보석은 8~12레벨의 공개 배율을 사용합니다. 전투 특성은 1당 0.03%로 계산합니다. 보상 단계는 조회 전투력 기준 예상치입니다.</p>
       <div class="p2Inputs">${Object.keys(base)
-        .filter((k) => k !== 'power')
-        .map((k) => field(labels[k], 'base:' + k, base[k]))
+        .filter((k) => k !== 'power' && !(attackOrb && k === 'orb'))
+        .map((k) => field(attackOrb && k === 'fixed' ? '고정 공격력 (보주 포함)' : labels[k], 'base:' + k, base[k]))
         .join('')}</div>
     </details>
     <details><summary>거래소 단가 · 개당 골드 <small id="upQuote"></small></summary>
@@ -202,18 +198,11 @@ export function mountUpgrades(root, data) {
   };
   function draw() {
     const relative = Number.isNaN(base.orb);
-    const automatic = orbName && Number.isFinite(autoOrb) && autoOrb === base.orb;
-    find('Basis').hidden = !relative && !automatic;
+    const summary = orbSummary(orbItem, base);
+    find('Basis').hidden = !relative && !summary;
     find('Basis').textContent = relative
       ? '보주 점수 미확인 · 증가량과 1점당 골드는 보주 0점 가정입니다. 계산 기준에서 보주 점수를 입력하세요.'
-      : automatic
-        ? orbName +
-          ' · 보주 점수 약 ' +
-          fmt(autoOrb, 3) +
-          ' (' +
-          orbBasis +
-          ', 회복 제외). 계산 기준에서 수정할 수 있습니다.'
-        : '';
+      : summary;
     const units = Object.fromEntries(prices);
     const comparison = rows.map((r) =>
       evaluate(base, r.saleKey && !find('Resell').checked ? { ...r, saleKey: null } : r, units),
@@ -453,7 +442,7 @@ export function mountUpgrades(root, data) {
       step: '변경량',
       id: rows.length,
       fields: Object.keys(base)
-        .filter((k) => !['power', 'observed', 'mainPct'].includes(k))
+        .filter((k) => !['power', 'observed', 'mainPct'].includes(k) && !(attackOrb && k === 'orb'))
         .concat('ratio'),
     });
   find('Fetch').onclick = async () => {
