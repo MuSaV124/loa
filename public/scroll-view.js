@@ -1,37 +1,20 @@
 import { marketPrice } from './market-price.js';
-import { MATERIALS, VERSION } from './part2-rules.js';
+import { scrollParts, scrollQuotes, scrollPrice } from './scroll-quotes.js';
+import { MATERIALS } from './part2-rules.js';
 import { scrollTargets, scrollEstimate } from './scroll-model.js';
 
-const parts = ['목걸이','귀걸이','반지'];
 const fmt = value => Math.round(value).toLocaleString('ko-KR');
 const gold = value => fmt(value)+' G';
 const compact = value => value < 10000 ? gold(value) :
   (value/10000).toLocaleString('ko-KR',{maximumFractionDigits:2})+'만 G';
-const nameOf = (rank,part) => rank+'등급 '+part+' 마력 주입 주문서';
 const clock = value => new Date(value).toLocaleString('ko-KR',{
   timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'
 });
-async function quotes(force) {
-  const query = new URLSearchParams({mode:'part2',kind:'scroll',v:VERSION+'-2'});
-  if (force) query.set('force','1');
-  const res = await fetch('/api/market-prices?'+query);
-  const data = await res.json();
-  if (!res.ok || !data.ok || data.apiVersion !== VERSION || !Array.isArray(data.items))
-    throw Error('주문서 시세 조회 실패');
-  const prices = new Map();
-  for (const item of data.items) {
-    if (!Number.isFinite(item.price) || item.price<=0 || item.bundleCount!==1) continue;
-    const name = item.name.replace(/\s/g,'');
-    if ((prices.get(name)?.price ?? Infinity) > item.price) prices.set(name,item);
-  }
-  return {prices,updatedAt:data.updatedAt};
-}
-
 export function mountScrollMarket(root,data) {
   const panel = document.createElement('div');
   root.replaceChildren(panel);
   const gear = data?.part2?.gear || [];
-  const slots = parts.flatMap(part=>{
+  const slots = scrollParts.flatMap(part=>{
     const items = gear.filter(g=>g.type===part);
     return (items.length ? items : [{}]).map((item,i)=>({
       part, phase:item.phase, label:part+(items.length>1?' '+(i+1):'')
@@ -65,11 +48,10 @@ export function mountScrollMarket(root,data) {
     rows.innerHTML = '<div class="scGrid scLabels"><span>'+part+' 주문서</span><span>구매 최저가</span><span>직접 주입 기댓값</span><span>예상 제어기</span><span>골드 기준 추천</span></div>' +
       scrollTargets.map(({phase:target,text},i)=>{
         const rank = i+1;
-        const item = market?.prices.get(nameOf(rank,part).replace(/\s/g,''));
         const estimate = scrollEstimate(rank,start,Number(reroll.value));
         const alternate = scrollEstimate(rank,start,useControllers ? 0 : 3);
         const direct = cost ? Math.round(estimate.attempts*cost) : null;
-        const price = item?.price;
+        const price = scrollPrice(market,part,rank);
         const diff = direct && price ? direct-price : null;
         const warning = start>target;
         const decision = warning ? '위상 하락' : diff===null ? '비교 보류' :
@@ -101,7 +83,7 @@ export function mountScrollMarket(root,data) {
   async function refresh(force) {
     button.disabled = true;
     status.textContent = '주문서와 장신구 마력핵 최저가 조회 중…';
-    const [scrollResult,coreResult] = await Promise.allSettled([quotes(force),marketPrice(MATERIALS[6],force)]);
+    const [scrollResult,coreResult] = await Promise.allSettled([scrollQuotes(force),marketPrice(MATERIALS[6],force)]);
     if (!panel.isConnected) return;
     market = scrollResult.value;
     core = coreResult.value;

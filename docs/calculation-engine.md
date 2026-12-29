@@ -1,5 +1,18 @@
 # XXAPICK 계산 구조
 
+### 2026-12-29 위상 탭 주문서 차액
+
+- 2026-12-23 [마력 주입 주문서 안내](https://lostark.game.onstove.com/News/Notice/Views/13623) 기준으로 주문서 사용 시 위상과 효과가 교체되며 위상 경험치는 초기화된다. 신규 게임 패치와 API 변경은 없다. 거래소 응답에 위상 수치가 없어 목걸이·귀걸이·반지 1~5등급은 기존 비교표의 9·8·7·5·3위상을 가정했다.
+- public/scroll-quotes.js에서 같은 부위·등급의 유효한 한 장 최저가를 공유한다. public/scroll-model.js의 phaseComparison은 목표를 최소 위상으로 본다. 직접 주입 비용에서 주문서 한 장과 적용 직후부터 남은 주입 비용을 뺀다. 자동은 시작 위상보다 높은 매물 중 합계 최저가를, 수동은 하락을 포함한 지정 등급의 비용을 표시한다.
+- public/phase-view.js의 합계는 비교 불가 부위에 직접 주입을 적용한다. 절약액은 양수 차액만 합산한다. 중복 부위는 최저가 매물이 충분하다고 가정하며 기존 옵션의 가치와 복구 비용은 제외한다. scripts/test-infusion.mjs와 scripts/test-skill-ui.mjs로 목표 초과, 하락, 매물 및 단가 누락, 남은 주입비에 따른 등급 선택과 화면 이동을 확인했다.
+
+### 2026-12-29 마력 주입 옵션과 위상 분리
+
+- 기준 태그 backup/pre-phase-tab-bffa2de. 2026-12-23 [공식 확률표](https://lostark.game.onstove.com/Probability/마력%20주입)를 적용한 기존 확률과 단가를 유지한다. 신규 게임 패치와 API 변경은 없다.
+- public/scroll-model.js의 optionEstimate는 위상과 무관하게 옵션 달성 확률의 역수로 주입 횟수를 구한다. 등급 목표를 이미 충족하면 남은 비용은 0이다. 현재 옵션 재현은 미보유부터 계산한다. 피해 조건은 같은 등급 이상의 위력으로 충족할 수 있으며 반대로는 적용하지 않는다.
+- phaseEstimate는 각 단계 경험치 0, 변성 미사용을 가정한다. 즉시 상승 확률과 경험치 상한을 반영한 단계별 평균 및 최대 주입 횟수를 합산한다. 다음 한 단계, 1위상부터 현재, 현재부터 지정 단계까지를 지원한다.
+- public/expectations-view.js와 public/infusion-view.js에서 두 탭은 시세를 공유한다. 같은 시도에서 두 목표가 함께 진행될 수 있어 비용은 합산하지 않는다. 거래소 주문서 비교는 동시 달성 계산을 유지한다. scripts/test-infusion.mjs와 scripts/test-skill-ui.mjs에서 위상 독립성, 목표 달성, 여러 단계의 천장과 시세 누락을 검증했다.
+
 ### 2026-12-29 기댓값 탭의 연마 옵션
 
 - 기준 태그 `backup/pre-equipment-expectations-9060e2c`. 2026-12-23 [공식 확률표](https://lostark.game.onstove.com/Probability/장비,%20장신구%20연마)와 [연마 가이드](https://lostark.game.onstove.com/GameGuide/Pages/연마)를 대조했다. 신규 패치나 API 변경은 없다.

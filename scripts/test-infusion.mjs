@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { equipmentEstimate, outcomes, scrollEstimate } from '../public/scroll-model.js';
+import { optionEstimate, phaseEstimate, phaseComparison, outcomes, scrollEstimate } from '../public/scroll-model.js';
 import { phaseCost, cost, injectionCost } from '../public/upgrade.js';
 
 function near(a,b) {
@@ -16,7 +16,7 @@ const rules = [
 for (const [i,[cap,xp,p]] of rules.entries()) {
   let expected = 0;
   for (let n=0;n*xp<cap;n++) expected += (1-p/100)**n;
-  near(equipmentEstimate({phase:i+1},null,'next').attempts,expected);
+  near(phaseEstimate(i+1).attempts,expected);
   near(phaseCost(i+1,true).gold,expected*3000);
   near(cost(injectionCost(expected,false),{'장신구 마력핵':251}),expected*3510);
 }
@@ -66,24 +66,53 @@ for (const [rank,start,goal] of [[5,1,3],[4,3,5],[3,5,7],[2,7,8],[1,7,9]]) {
 const item = {phase:5,infusionEffects:['스킬 위력 지원','스킬 피해 지원','스킬 위력 지원']};
 const ranks = ['하','최하','최상'];
 for (const k of [0,3]) {
-  const recreate = equipmentEstimate(item,ranks,'recreate',k);
+  const recreate = optionEstimate(item,ranks,'recreate',k);
   const comparable = scrollEstimate(4,1,k);
-  near(recreate.attempts,comparable.attempts);
+  near(recreate.attempts,comparable.optionOnly);
   near(recreate.conversions,comparable.conversions);
-  assert.equal(equipmentEstimate(item,ranks,4,k).attempts,0);
-  assert.equal(equipmentEstimate(item,ranks,2,k).text,'옵션 필요');
-  const saved=equipmentEstimate({...item,phase:4},ranks,4,k);
-  near(saved.attempts,phaseCost(4,false).attempts);
+  assert.equal(optionEstimate(item,ranks,4,k).attempts,0);
+  near(optionEstimate(item,ranks,2,k).attempts,scrollEstimate(2,1,k).optionOnly);
+  const saved=optionEstimate({...item,phase:4},ranks,4,k);
+  assert.equal(saved.attempts,0);
+  for (const phase of [undefined,1,7,11]) {
+    assert.deepEqual(optionEstimate({...item,phase},ranks,'recreate',k),recreate);
+  }
   assert.equal(saved.conversions,0);
 }
 const single = {phase:1,infusionEffects:['최대 마나','스킬 피해','기본 공격력']};
-near(equipmentEstimate(single,['상','중','상'],'recreate').probability,1-(1-.115*.4)**3);
-near(equipmentEstimate(single,['상','하','상'],'recreate').probability,1-(1-.115*.68)**3);
-assert.equal(equipmentEstimate(item,['상','상','최상'],1).text,'옵션 충족');
-assert.equal(equipmentEstimate(item,['상','중','최상'],1).text,'옵션 필요');
-assert.equal(equipmentEstimate({phase:11},null,'next').attempts,0);
-assert.ok(equipmentEstimate({phase:0},null,'next').reason);
-assert.ok(equipmentEstimate(item,[],'recreate').reason);
-assert.ok(equipmentEstimate(item,['최하','최하','최하'],'recreate').reason);
-assert.throws(()=>equipmentEstimate(item,ranks,4,4));
+near(optionEstimate(single,['상','중','상'],'recreate').probability,1-(1-.115*.4)**3);
+near(optionEstimate(single,['상','하','상'],'recreate').probability,1-(1-.115*.68)**3);
+assert.equal(optionEstimate(item,['상','상','최상'],1).attempts,0);
+assert.ok(optionEstimate(item,['상','중','최상'],1).attempts>0);
+assert.equal(phaseEstimate(11).attempts,0);
+assert.ok(phaseEstimate(0).reason);
+assert.equal(phaseEstimate(9,5).attempts,0);
+assert.equal(phaseEstimate(1,'recreate').attempts,0);
+assert.equal(phaseEstimate(1,3).cap,56+62);
+near(phaseEstimate(4,6).attempts,phaseCost(4,false).attempts+phaseCost(5,false).attempts);
+assert.deepEqual(phaseEstimate(11,'recreate'),phaseEstimate(1,11));
+assert.throws(()=>phaseEstimate(1,12));
+assert.ok(optionEstimate(item,[],'recreate').reason);
+assert.ok(optionEstimate(item,['최하','최하','최하'],'recreate').reason);
+assert.throws(()=>optionEstimate(item,ranks,4,4));
+// Compare identical minimum goals using unrounded unit costs.
+const plan=phaseEstimate(5,11);
+const unit=3510;
+const quotes=[9900000,160000,100000,12000,4000];
+const best=phaseComparison(plan,unit,quotes);
+assert.equal(best.rank,2);
+near(best.extra,unit*phaseEstimate(8,11).attempts);
+near(best.total,160000+best.extra);
+near(best.difference,phaseEstimate(5,8).attempts*unit-160000);
+const skip=phaseComparison(phaseEstimate(5,6),unit,quotes);
+assert.equal(skip.rank,3);
+assert.equal(skip.extra,0);
+near(skip.difference,phaseCost(5,false).attempts*unit-100000);
+const lower=phaseComparison(plan,unit,quotes,5);
+near(lower.difference,-4000-phaseEstimate(3,5).attempts*unit);
+near(phaseComparison(plan,unit,quotes,4).difference,-12000);
+assert.ok(phaseComparison(phaseEstimate(9,11),unit,quotes).reason);
+assert.ok(phaseComparison(phaseEstimate(11),unit,quotes).reason);
+assert.ok(phaseComparison(plan,null,quotes).reason);
+assert.ok(phaseComparison(plan,unit,[0,NaN,null]).reason);
 console.log('Infusion: 10 phase rules, 5 grades, joint forward XP and equipped rolls passed');

@@ -8,6 +8,7 @@ const gold = n => fmt(Math.round(n))+' G';
 const times = n => n.toLocaleString('ko-KR',{maximumFractionDigits:1})+'회';
 const icons = {
   polish: '<path d="m4 17 9-9m-5-2 4-4 9 9-4 4-3-3-9 9-3-3 9-9z"/>',
+  phase: '<path d="m4 11 8-7 8 7M4 19l8-7 8 7"/>',
   infusion: '<path d="m12 2 8 9-8 11-8-11zm-8 9h16M12 2l-3 9 3 11 3-11z"/>',
 };
 function choice(key,label) {
@@ -18,7 +19,7 @@ function choice(key,label) {
 export function mountExpectations(root,data) {
   root.innerHTML = `
     <div class="evTabs" role="group" aria-label="기댓값 종류">
-      ${choice('polish','연마 옵션')}${choice('infusion','마력 주입')}
+      ${choice('polish','연마 옵션')}${choice('infusion','마력 주입')}${choice('phase','위상')}
     </div>
     <div id="ev-polish">
       <div class="infHeader">
@@ -40,15 +41,20 @@ export function mountExpectations(root,data) {
         <a href="https://lostark.game.onstove.com/Probability/장비,%20장신구%20연마" target="_blank" rel="noopener">공식 연마 확률표 ↗</a>
       </details>
     </div>
-    <div id="ev-infusion" class="xpInfusion" hidden></div>`;
+    <div id="ev-infusion" class="xpInfusion" hidden></div>
+    <div id="ev-phase" class="xpPhase" hidden></div>`;
   const buttons = root.querySelectorAll('.evTabs button');
   const infusion = root.querySelector('#ev-infusion');
+  const phase = root.querySelector('#ev-phase');
+  let showPhase;
   for (const button of buttons) button.onclick = () => {
     for (const tab of buttons) {
       tab.setAttribute('aria-pressed',String(button===tab));
       root.querySelector('#'+tab.getAttribute('aria-controls')).hidden = tab!==button;
     }
-    if (!infusion.hidden && !infusion.childElementCount) mountInfusion(infusion,data);
+    if ((!infusion.hidden || !phase.hidden) && !infusion.childElementCount)
+      showPhase=mountInfusion(infusion,phase,data);
+    if (!phase.hidden) showPhase();
   };
   root.addEventListener('error',event=>{
     if (event.target.matches?.('.evArt img')) event.target.remove();

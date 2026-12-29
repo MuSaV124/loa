@@ -141,9 +141,8 @@ async function verifyPart2(width) {
     assert.equal(await panel.locator('.xpPiece').count(),16);
     assert.equal(await panel.locator('.xpInfusion').count(),0);
     await page.locator('#characterExpectationsLink').click();
-    await panel.locator('[aria-controls="ev-infusion"]').click();
-    await panel.locator('.infMode').selectOption('next');
-    assert.match(await panel.locator('.infTotal').innerText(), /1 \/ 8칸 부분 합계/);
+    await panel.locator('[aria-controls="ev-phase"]').click();
+    assert.match(await panel.locator('#ev-phase .infTotal').innerText(), /1 \/ 8칸 부분 합계/);
     await page.locator('#characterOverviewLink').click();
     await panel.locator('.xpEquipment').waitFor();
     const passive = panel.locator('.xpPassiveIcons button');
@@ -386,6 +385,12 @@ async function verifyUpgradeTable(width) {
     await page.route('**/api/**',route=>{
       const url=new URL(route.request().url());
       if(url.pathname==='/api/character') return route.fulfill({json:reference});
+      if(url.searchParams.get('kind')==='scroll') return route.fulfill({json:{ok:true,apiVersion:reference.apiVersion,items:[
+        {name:'3등급 목걸이 마력 주입 주문서',price:100000,bundleCount:1},
+        {name:'2등급 목걸이 마력 주입 주문서',price:160000,bundleCount:1},
+        {name:'5등급 목걸이 마력 주입 주문서',price:30000,bundleCount:1},
+        {name:'3등급 귀걸이 마력 주입 주문서',price:900000,bundleCount:1},
+      ]}});
       const name=url.searchParams.get('name'),price=referencePrices[name];
       return route.fulfill({json:{ok:true,apiVersion:reference.apiVersion,name,item:price?{price,bundleCount:1}:null}});
     });
@@ -413,8 +418,8 @@ async function verifyUpgradeTable(width) {
     await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
     const slots = infusion.locator('.infRows .infGrid');
     assert.deepEqual(await slots.locator('b').allTextContents(),['목걸이','귀걸이 1','귀걸이 2','반지 1','반지 2','팔찌','인장','성물']);
-    assert.match(await slots.first().innerText(),/2,334회/);
-    assert.match(await slots.first().innerText(),/8,192,374 G/);
+    assert.match(await slots.first().innerText(),/2,330\.5회/);
+    assert.match(await slots.first().innerText(),/8,179,991 G/);
     assert.match(await infusion.locator('.infTotal').innerText(),/전체 합계/);
     if(process.env.INF_PREVIEW) await page.screenshot({path:join(process.env.INF_PREVIEW,'tab-'+width+'.png')});
     if(process.env.INF_PREVIEW) await infusion.screenshot({
@@ -422,7 +427,7 @@ async function verifyUpgradeTable(width) {
       style:'#characterNav,#toTop{visibility:hidden}'
     });
     await infusion.locator('.infRoll').selectOption('3');
-    assert.match(await slots.first().innerText(),/220\.8회/);
+    assert.match(await slots.first().innerText(),/193\.4회/);
     assert.match(await slots.first().innerText(),/248\.9개/);
     await page.locator('#characterOverviewLink').click();
     await page.locator('.xpEquipment').waitFor();
@@ -431,15 +436,40 @@ async function verifyUpgradeTable(width) {
     assert.equal(await infusion.locator('.infRoll').inputValue(),'3');
     await infusion.locator('.infMode').selectOption('4');
     assert.match(await slots.first().innerText(),/달성 완료/);
-    await infusion.locator('.infMode').selectOption('next');
-    assert.match(await slots.first().innerText(),/46\.5회/);
-    assert.match(await slots.last().innerText(),/32회/);
+    assert.doesNotMatch(await infusion.innerText(),/위상/);
+    assert.deepEqual(await page.locator('.evTabs button').allInnerTexts(),['연마 옵션','마력 주입','위상']);
+    await page.locator('[aria-controls="ev-phase"]').click();
+    const phase=page.locator('#ev-phase');
+    const phaseRows=phase.locator('.infRows .phGrid');
+    await phaseRows.first().locator('.phSave').waitFor({timeout:5000});
+    assert.match(await phaseRows.first().innerText(),/목표 초과/);
+    assert.match(await phaseRows.nth(1).innerText(),/추가/);
+    assert.match(await phaseRows.nth(3).innerText(),/매물 없음/);
+    assert.match(await phaseRows.last().innerText(),/비교 대상 외/);
+    assert.match(await phaseRows.first().innerText(),/46\.5회/);
+    assert.match(await phaseRows.last().innerText(),/32회/);
+    assert.equal(await phase.locator('.infRoll').count(),0);
+    await phase.locator('.infMode').selectOption('recreate');
+    assert.match(await phaseRows.first().innerText(),/1 → 5위상/);
+    await phase.locator('.infMode').selectOption('5');
+    assert.match(await phaseRows.first().innerText(),/달성 완료/);
+    assert.match(await phaseRows.last().innerText(),/4 → 5위상/);
+    await phase.locator('.infMode').selectOption('11');
+    assert.match(await phaseRows.first().innerText(),/5 → 11위상/);
+    assert.match(await phaseRows.first().innerText(),/2등급 · 8위상/);
+    await phase.locator('.phRank').selectOption('5');
+    assert.match(await phaseRows.first().innerText(),/위상 하락/);
+    await phase.locator('.phRank').selectOption('3');
+    assert.match(await phaseRows.first().innerText(),/7 → 11위상/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    await page.route('**/api/market-prices?*',route=>route.fulfill({status:503,json:{}}),{times:2});
-    await infusion.locator('.infQuote button').click();
-    await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
+    await page.route('**/api/market-prices?*',route=>route.fulfill({status:503,json:{}}),{times:3});
+    await phase.locator('.infQuote button').click();
+    await phase.locator('.infQuote button:enabled').waitFor({timeout:5000});
     assert.match(await infusion.locator('.infTotal').innerText(),/시세 미확인/);
-    assert.match(await slots.first().innerText(),/46\.5회/);
+    assert.match(await phase.locator('.infTotal').innerText(),/시세 미확인/);
+    await page.locator('[aria-controls="ev-infusion"]').click();
+    assert.equal(await infusion.locator('.infMode').inputValue(),'4');
+    assert.equal(await infusion.locator('.infRoll').inputValue(),'3');
     await page.goto(routingOrigin+'/simulator?character=효율표본');
     await page.locator('#upFetch:enabled').waitFor({state:'attached',timeout:5000});
     assert.equal(await page.locator('#upList, #upCount').count(),0);

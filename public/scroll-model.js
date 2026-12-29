@@ -108,12 +108,17 @@ export function scrollEstimate(rank, start=1, rerolls=0) {
   return jointEstimate(dist, start, scrollTargets[rank-1].phase, rerolls);
 }
 
-function jointEstimate(dist, start, goal, rerolls) {
+function optionStats(dist) {
   const probability = dist[0]+dist[1]+dist[2]+dist[3];
   // E[total rerolls] = E[rerolls on this injection] + P(failure) * E[total rerolls].
   // Once a match is saved we inject without additional rerolls until the phase is met.
   const conversions = dist.reduce((sum,v,i)=>sum+v*(i%4),0)/probability;
-  const missing = Array(4).fill(1/probability);
+  return {probability, conversions, attempts:1/probability};
+}
+
+function jointEstimate(dist, start, goal, rerolls) {
+  const {probability, conversions, attempts:optionOnly} = optionStats(dist);
+  const missing = Array(4).fill(optionOnly);
   const saved = Array(4).fill(0);
   for (let level=goal-1;level>=start;level--) {
     const {p,rerollP,units} = phaseRule(level);
@@ -140,30 +145,58 @@ function jointEstimate(dist, start, goal, rerolls) {
       missing[k] = fail[k][0];
     }
   }
-  return {probability, conversions, attempts:missing[0], phaseOnly:saved[0], optionOnly:1/probability};
+  return {probability, conversions, attempts:missing[0], phaseOnly:saved[0], optionOnly};
 }
 
-// "recreate" starts empty at phase 1. Other modes measure remaining work,
-// preserving the equipped roll when it already qualifies for the target.
-export function equipmentEstimate(item, ranks, mode, rerolls=0) {
-  const start = item?.phase;
-  if (!Number.isInteger(start) || start < 1 || start > 11) return {reason:'위상 미확인'};
+// A character's saved option grade and the slot's phase are independent
+// targets. Only the scroll market asks for both in the same run.
+export function optionEstimate(item, ranks, mode, rerolls=0) {
   if (![0,1,2,3].includes(rerolls)) throw RangeError();
-  const phaseOnly = goal => {
-    let attempts = 0;
-    for (let i=start;i<goal;i++) attempts += phaseCost(i,false).attempts;
-    return {attempts, conversions:0, goal:Math.max(start,goal)};
-  };
-  if (mode === 'next') return phaseOnly(Math.min(start+1,11));
-  const current = skillLines(item.infusionEffects, ranks);
+  const current = skillLines(item?.infusionEffects, ranks);
   if (!current) return {reason:'옵션 등급 미확인'};
-  if (mode === 'recreate') {
+  const text = current.map(x=>(x>=10?'위력 ':'피해 ')+gradeNames[x%5]).join(' · ');
+  if (mode==='recreate') {
     if (!current.length) return {reason:'대상 옵션 없음'};
-    const text = current.map(x=>(x>=10?'위력 ':'피해 ')+gradeNames[x%5]).join(' · ');
-    return { ...jointEstimate(distributionFor(current,rerolls),1,start,rerolls), goal:start, text };
+    return {...optionStats(distributionFor(current,rerolls)), text};
   }
-  if (!Number.isInteger(mode) || mode<1 || mode>5) throw RangeError();
-  const {required,phase} = scrollTargets[mode-1];
-  if (matches(required,current)) return {...phaseOnly(phase), text:'옵션 충족'};
-  return {...scrollEstimate(mode,start,rerolls), goal:Math.max(start,phase), text:'옵션 필요'};
+  if (!Number.isInteger(mode) || mode<1 || mode>scrollTargets.length) throw RangeError();
+  if (matches(scrollTargets[mode-1].required,current))
+    return {attempts:0, conversions:0, text};
+  return {...optionStats(outcomes(mode,rerolls)), text:text || '대상 옵션 없음'};
+}
+
+export function phaseEstimate(phase, mode='next') {
+  if (!Number.isInteger(phase) || phase<1 || phase>11) return {reason:'위상 미확인'};
+  const start = mode==='recreate' ? 1 : phase;
+  const target = mode==='recreate' ? phase : mode==='next' ? Math.min(phase+1,11) : mode;
+  if (!Number.isInteger(target) || target<1 || target>11) throw RangeError();
+  const goal = Math.max(start,target);
+  let attempts=0, cap=0;
+  for (let level=start;level<goal;level++) {
+    attempts+=phaseCost(level,false).attempts;
+    cap+=phaseRule(level).cap;
+  }
+  return {start,goal,attempts,cap};
+}
+
+// A scroll sets an absolute phase. The goal is a minimum, so overshooting
+// needs no further injections. Auto mode only considers an actual upgrade.
+export function phaseComparison(plan, unit, prices, rank=0) {
+  const {start,goal,attempts} = plan;
+  if (start===goal) return {reason:'목표 달성'};
+  if (!Number.isFinite(unit) || unit<=0) return {reason:'마력핵 시세 미확인'};
+  const direct=attempts*unit;
+  let best;
+  for (const [i,{phase}] of scrollTargets.entries()) {
+    if (rank ? rank!==i+1 : phase<=start) continue;
+    const price=prices[i];
+    if (!Number.isFinite(price) || price<=0) continue;
+    const remaining=phaseEstimate(phase,goal);
+    const extra=remaining.attempts*unit;
+    const total=price+extra;
+    if (!best || total<best.total) {
+      best={rank:i+1,phase,price,remaining,extra,total,difference:direct-total};
+    }
+  }
+  return best ?? {reason:rank ? '매물 없음' : start>=9 ? '상승 주문서 없음' : '상승 매물 없음'};
 }
