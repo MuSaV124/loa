@@ -1104,28 +1104,28 @@ html {
   margin-right: 6px;
   background: var(--pick-card);
 }
-.xpItem[data-grade='일반'] img {
+:is(.xpItem,.xpCore)[data-grade='일반'] img {
   background: linear-gradient(135deg, #1e1e1e, #585858);
 }
-.xpItem[data-grade='고급'] img {
+:is(.xpItem,.xpCore)[data-grade='고급'] img {
   background: linear-gradient(135deg, #161e0c, #3a5a11);
 }
-.xpItem[data-grade='희귀'] img {
+:is(.xpItem,.xpCore)[data-grade='희귀'] img {
   background: linear-gradient(135deg, #111b27, #113f5f);
 }
-.xpItem[data-grade='영웅'] img {
+:is(.xpItem,.xpCore)[data-grade='영웅'] img {
   background: linear-gradient(135deg, #21142c, #520f68);
 }
-.xpItem[data-grade='전설'] img {
+:is(.xpItem,.xpCore)[data-grade='전설'] img {
   background: linear-gradient(135deg, #311d01, #b16800);
 }
-.xpItem[data-grade='유물'] img {
+:is(.xpItem,.xpCore)[data-grade='유물'] img {
   background: linear-gradient(135deg, #2e1708, #ab4102);
 }
-.xpItem[data-grade='고대'] img {
+:is(.xpItem,.xpCore)[data-grade='고대'] img {
   background: linear-gradient(135deg, #433829, #f5dfab);
 }
-.xpItem[data-grade='에스더'] img {
+:is(.xpItem,.xpCore)[data-grade='에스더'] img {
   background: linear-gradient(135deg, #0c2e2c, #2faba8);
 }
 .xpItem b {
@@ -1265,3 +1265,12 @@ html {
   color: var(--pick-purple-text);
   font-weight: 700;
 }
+
+.xpPhase {display:block;color:var(--pick-purple-text);margin-top:4px}
+.xpEffect {display:flex;align-items:baseline;gap:4px;margin:3px 0}
+.xpRank {flex:none;min-width:26px;text-align:center;border-radius:4px;font-size:11px;line-height:16px;color:white;font-weight:700}
+.xpRank[data-rank="최상"] {background:#ba4b00}
+.xpRank[data-rank="상"] {background:#8338c9}
+.xpRank[data-rank="중"] {background:#076aa8}
+.xpRank[data-rank="하"] {background:#467809}
+.xpRank[data-rank="최하"] {background:var(--pick-card);border:1px solid var(--line);color:var(--pick-muted)}

@@ -21,6 +21,41 @@ export function characterCard({ profile: p, part2: m, arkPassive }, links) {
     ${links.map(([name, desc, url]) => `<a data-route href="${esc(url)}"><b>${name} ↗</b><span>${desc}</span></a>`).join('')}</aside>`;
 }
 
+const ranks = new Map([
+  ['fe9600', '최상'], ['ce43fc', '상'], ['00b5ff', '중'], ['91fe02', '하'], ['ffffff', '최하'],
+]);
+
+function effectRanks(tooltip) {
+  const result = {};
+  let entries;
+  try {
+    entries = typeof tooltip === 'string' ? JSON.parse(tooltip) : tooltip;
+  } catch {
+    return result;
+  }
+  for (const entry of Object.values(entries || {})) {
+    if (entry?.type !== 'ItemPartBox') continue;
+    const { Element_000: title, Element_001: body } = entry.value || {};
+    const heading = String(title).replace(/<[^>]+>/g, '').trim();
+    const key = heading.startsWith('[연마]') ? 'polish' : heading === '마력 주입 효과' ? 'infusion' : null;
+    if (!key || typeof body !== 'string') continue;
+    result[key] = body.split(/<br\s*\/?>/i)
+      .filter(line => line.replace(/<[^>]+>/g, '').trim())
+      .map(line => ranks.get(line.match(/<font\b[^>]*\bcolor=['"]#?([\da-f]{6})['"]/i)?.[1]?.toLowerCase()));
+  }
+  return result;
+}
+
+function effectLines(values, label, grades = []) {
+  if (!values?.length) return '';
+  const lines = values.map((text, i) => {
+    const rank = grades.length === values.length && grades[i];
+    const badge = rank ? `<span class="xpRank" data-rank="${rank}">${rank}</span>` : '';
+    return `<div class="xpEffect">${badge}<span>${esc(text)}</span></div>`;
+  });
+  return `<div><small>${label}</small>${lines.join('')}</div>`;
+}
+
 export function loadout({ part2: m, equipment, arkGrid, skills }) {
   const iconsBySkill = new Map((skills || []).map((skill) => [skill.Name, skill]));
   const gemPicture = (g) => {
@@ -41,7 +76,7 @@ export function loadout({ part2: m, equipment, arkGrid, skills }) {
   const grid = m.grid
     .map((name) => {
       const core = arkGrid?.Slots?.find((x) => x.Name === name);
-      return `<div class="xpCore">${picture(core?.Icon)}<div><small>${esc(name.split(' : ')[0])}</small><b>${esc(name.split(' : ')[1] || name)}</b></div>${core?.Point != null ? fmt(core.Point) + 'P' : ''}</div>`;
+      return `<div class="xpCore" data-grade="${esc(core?.Grade)}">${picture(core?.Icon)}<div><small>${core?.Grade ? esc(core.Grade)+" · " : ""}${esc(name.split(' : ')[0])}</small><b>${esc(name.split(' : ')[1] || name)}</b></div>${core?.Point != null ? fmt(core.Point) + 'P' : ''}</div>`;
     })
     .join('');
   const gems = m.gems
@@ -57,14 +92,16 @@ export function loadout({ part2: m, equipment, arkGrid, skills }) {
     if (i < 0) return `<div class="xpPiece">${type} · 미확인</div>`;
     const item = pending.splice(i, 1)[0],
       j = icons.findIndex((x) => x.Type === type);
-    const icon = j < 0 ? null : icons.splice(j, 1)[0].Icon;
-    const lines = (a, label) =>
-      a?.length
-        ? `<div><small>${label}</small>${a.map((v) => '<div>' + esc(v) + '</div>').join('')}</div>`
-        : '';
-    return `<div class="xpPiece"><div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">${picture(icon)}<b>${type}</b><small>${esc(item.grade)} ${fmt(item.itemLevel)}</small>
-      <small>${INFUSION_SLOTS.includes(type) ? '위상 ' + fmt(item.phase) : '재련 +' + fmt(item.enhanceLevel)} · 연마 ${fmt(item.polishLevel)}</small></div>
-      <div>${lines(item.phaseEffects, '위상')}${lines(item.infusionEffects, '마력 주입')}${lines(item.polishEffects, '연마') || (!item.infusionEffects?.length ? '연마 미확인' : '')}</div></div>`;
+    const raw = j < 0 ? null : icons.splice(j, 1)[0];
+    const grades = effectRanks(raw?.Tooltip);
+    const phase = Number.isInteger(item.phase) ? '위상 ' + fmt(item.phase) + '단계' : '위상 미확인';
+    const infusion = INFUSION_SLOTS.includes(type);
+    const polish = Number.isInteger(item.polishLevel) ? '연마 ' + fmt(item.polishLevel) + '단계' : '연마 미확인';
+    return `<div class="xpPiece"><div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">${picture(raw?.Icon)}<b>${type}</b>
+      ${infusion ? '<strong class="xpPhase">'+phase+'</strong>' : ''}
+      <small>${esc(item.grade)} ${fmt(item.itemLevel)}</small>
+      <small>${infusion ? '' : '재련 +' + fmt(item.enhanceLevel) + ' · '}${polish}</small></div>
+      <div>${effectLines(item.phaseEffects, '위상 기본 효과')}${effectLines(item.infusionEffects, '마력 주입', grades.infusion)}${effectLines(item.polishEffects, '연마', grades.polish) || (!item.infusionEffects?.length ? '연마 미확인' : '')}</div></div>`;
   }
   return `<div class="xpBoard"><div class="xpStack">${box('각인', books)}${box('아크 그리드', grid)}
   ${box('아크 패시브', m.combatStats.map((s) => '<div class="xpPoint">' + esc(s.name) + '<b>' + fmt(s.point) + 'P</b></div>').join('') + tags(m.enlightenment))}</div>
