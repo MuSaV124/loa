@@ -258,3 +258,60 @@ assert.ok(Math.abs(scrollEstimate(5,2).attempts-joint)<1e-6);
 assert.throws(()=>scrollEstimate(6));
 assert.throws(()=>scrollEstimate(1,0));
 }
+
+// Independent check with ordered slots and all five grades. Use the three
+// distinct pairings to match the two required power lines.
+{
+  const {scrollEstimate} = await import('../public/scroll-model.js');
+  const weights = [.885,.07,.045], grades = [.32,.28,.24,.105,.055];
+  const mass = weights.flatMap(w => grades.map(g => w*g));
+  for (let rank=1; rank<=5; rank++) {
+    const initial = [];
+    const states = [];
+    for(let id=0;id<15**3;id++) {
+      const roll = [id%15,Math.floor(id/15)%15,Math.floor(id/225)];
+      const ok = roll.some((x,i)=>{
+        if(x < ([1,2,4].includes(rank) ? 14 : 13)) return false;
+        const rest = roll.filter((_,j)=>i!==j);
+        if(rank===1 || rank===3) return rest.every(v=>v>=5 && v%5>=3);
+        return rest.some(v=>v>=(rank===2?14:11));
+      });
+      initial.push(+ok);
+      states.push(roll);
+    }
+    let win = initial;
+    let uses = initial.map(()=>0);
+    for(let k=1;k<=3;k++) {
+      const nextWin=[], nextUses=[];
+      states.forEach((roll,id)=>{
+        let best=initial[id], moves=0;
+        if(!best) roll.forEach((x,i)=>{
+          for(const odds of [weights,grades]) {
+            let success=0, cost=1;
+            odds.forEach((w,n)=>{
+              const y = odds===weights ? n*5+x%5 : x-x%5+n;
+              const to = id+(y-x)*15**i;
+              success+=w*win[to];
+              cost+=w*uses[to];
+            });
+            if(success>best+1e-14 || (Math.abs(success-best)<=1e-14 && cost<moves)) {
+              best=success;
+              moves=cost;
+            }
+          }
+        });
+        nextWin.push(best);
+        nextUses.push(moves);
+      });
+      win=nextWin;
+      uses=nextUses;
+      const avg = values=>values.reduce((sum,v,id)=>{
+        const [a,b,c] = states[id];
+        return sum+mass[a]*mass[b]*mass[c]*v;
+      },0);
+      const result=scrollEstimate(rank,1,k);
+      assert.ok(Math.abs(result.probability-avg(win))<1e-12);
+      assert.ok(Math.abs(result.conversions-avg(uses)/avg(win))<1e-6);
+    }
+  }
+}

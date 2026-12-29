@@ -328,7 +328,11 @@ async function verifyPart2(width) {
     assert.match(await scrolls.nth(1).innerText(),/매물 없음/);
     await page.locator('#scrollMarket button').click();
     await scrolls.first().getByText(/2,222 G/).first().waitFor({timeout:5000});
+    assert.match(await scrolls.first().locator('.scControllers').innerText(),/0개/);
     await page.locator('#scReroll').selectOption('3');
+    assert.match(await page.innerText('#scrollMarket [role=status]'),/골드 환산 제외/);
+    for (const [i,value] of ['301.7','679.4','163.2','248.9','119.6'].entries())
+      assert.ok((await scrolls.nth(i).locator('.scControllers').innerText()).includes(value+'개'));
     await scrolls.first().locator('summary').click();
     assert.match(await scrolls.first().innerText(),/평균 변성/);
     await page.locator('#scSlot').selectOption({index:await page.locator('#scSlot option').count()-1});

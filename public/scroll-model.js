@@ -42,7 +42,7 @@ export function outcomes(rank, rerolls) {
     roll.sort((a,b)=>a-b);
     const id = roll.reduce((id,x)=>id*12+x,left);
     if (memo.has(id)) return memo.get(id);
-    let best = new Float64Array(8), chance = 0;
+    let best = new Float64Array(8), chance = 0, controllers = 0;
     if (matches(rank,roll)) best[0] = 1;
     else {
       best[4] = 1;
@@ -60,7 +60,13 @@ export function outcomes(rank, rerolls) {
             }
           });
           const p = distribution[1]+distribution[2]+distribution[3];
-          if (p > chance) { best = distribution; chance = p; }
+          // Equal success odds can require different numbers of rerolls.
+          const uses = distribution.reduce((sum,v,n)=>sum+v*(n%4),0);
+          if (p > chance + 1e-14 || (Math.abs(p-chance) <= 1e-14 && uses < controllers)) {
+            best = distribution;
+            chance = p;
+            controllers = uses;
+          }
         }
       }
     }
@@ -82,6 +88,8 @@ export function scrollEstimate(rank, start=1, rerolls=0) {
   if (!Number.isInteger(start) || start<1 || start>11) throw RangeError();
   const dist = outcomes(rank,rerolls);
   const probability = dist[0]+dist[1]+dist[2]+dist[3];
+  // E[total rerolls] = E[rerolls on this injection] + P(failure) * E[total rerolls].
+  // Once a match is saved we inject without additional rerolls until the phase is met.
   const conversions = dist.reduce((sum,v,i)=>sum+v*(i%4),0)/probability;
   const missing = Array(4).fill(1/probability);
   const saved = Array(4).fill(0);
@@ -110,5 +118,5 @@ export function scrollEstimate(rank, start=1, rerolls=0) {
       missing[k] = fail[k][0];
     }
   }
-  return {probability, conversions, attempts:missing[0], phaseOnly:saved[0]};
+  return {probability, conversions, attempts:missing[0], phaseOnly:saved[0], optionOnly:1/probability};
 }
