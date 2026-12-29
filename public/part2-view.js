@@ -352,6 +352,16 @@ export function renderPart2(root, data, route) {
     return;
   }
   if (root.hidden) return root.replaceChildren();
+  if (page === 'expectations') {
+    root.innerHTML = profileHeader(data, true);
+    if (!m.legacy) {
+      const panel = document.createElement('section');
+      panel.className = 'xpBox xpInfusion';
+      root.append(panel);
+      mountInfusion(panel, data);
+    }
+    return;
+  }
 
   root.innerHTML =
     (m && (page !== 'character' || m.legacy) ? profileHeader(data, page === 'simulator') : '') +
@@ -379,8 +389,6 @@ export function renderPart2(root, data, route) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();
   }
-  const infusion = root.querySelector('.xpInfusion');
-  if (infusion) mountInfusion(infusion, data);
   if (page === 'combat') mountSkillCopy(root, data.profile.CharacterName);
   if (page === 'simulator' && m) mountUpgrades(root.querySelector('#upgrades'), data);
   const optimizer = root.querySelector('#statOptimizer');

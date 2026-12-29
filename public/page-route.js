@@ -1,4 +1,4 @@
-const characterPages = new Set(['character', 'nodes', 'combat']);
+const characterPages = new Set(['character', 'nodes', 'combat', 'expectations']);
 const supportOptions = new Set(['none', 'bard', 'artist', 'paladin', 'valkyrie']);
 const recommendationModes = new Set(['auto', 'estimate', 'theory', 'shortage', 'unverified']);
 const marketCategories = new Set(['accessory', 'avatar', 'engraving', 'gem', 'material', 'scroll', 'crystal']);
@@ -25,7 +25,7 @@ export function readPageRoute({ pathname, search }) {
     const category = query.get('category');
     return { page: 'market', category: marketCategories.has(category) ? category : 'accessory' };
   }
-  const match = path.match(/^\/character\/([^/]+)(?:\/(nodes|combat))?$/);
+  const match = path.match(/^\/character\/([^/]+)(?:\/(nodes|combat|expectations))?$/);
   if (match) {
     try {
       const name = validCharacterName(decodeURIComponent(match[1]));

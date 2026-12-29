@@ -169,7 +169,6 @@ export function loadout({ part2: m, equipment, arkGrid, arkPassive, skills, raw 
         <div><h2>장신구</h2>${accessoryOrder.map(piece).join('')}</div>
       </div>${orbRow}
     </section>
-    <div class="xpBox xpInfusion"></div>
     ${gems ? '<section class="xpBox xpGemBar"><label><input type="checkbox"> 스킬명</label><h2>보석<small>현재 → 다음 레벨</small></h2><div class="xpGems">' + gems + '</div></section>' : ''}
     <div class="xpBottom">
       <div class="xpStack">${box('기본 능력치', basic)}${box('전투 특성', passive)}</div>

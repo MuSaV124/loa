@@ -1,6 +1,6 @@
 import { mountScrollMarket } from './scroll-view.js';
 import { mountRanking } from './home-ranking.js';
-import { pagePath, readPageRoute, validCharacterName } from './page-route.js';
+import { isCharacterPage, pagePath, readPageRoute, validCharacterName } from './page-route.js';
 import { characterCard, mountProfileRecords } from './character-view.js';
 import { renderPart2, initPart2Market } from './part2-view.js';
 import { VERSION, RULESET } from './part2-rules.js';
@@ -122,6 +122,7 @@ function openSearch(page, name) {
     ? '2부 캐릭터를 검색해 장비와 보석을 바꿔 보세요.'
     : '2부 캐릭터를 검색해 장비별 전투력 변화와 1점당 비용을 비교하세요.';
   $('searchHeading').textContent = {
+    expectations: '기댓값 · 캐릭터 검색',
     nodes: '전투 효율 계산기 · 캐릭터 검색',
     simulator: '스펙업 가이드',
     build: '시뮬레이터',
@@ -138,8 +139,10 @@ async function character(name, force) {
     cached?.data?.apiVersion === VERSION &&
     cached.data.ruleset === RULESET &&
     Date.now() - cached.time < 300000
-  )
+  ) {
+    memory.set(key, cached);
     return cached.data;
+  }
   const params = new URLSearchParams({ name, v: VERSION });
   if (force) params.set('force', '1');
   const response = await fetch('/api/character?' + params);
@@ -215,6 +218,7 @@ async function render(force = false) {
       ['Overview', 'character'],
       ['Nodes', 'nodes'],
       ['Combat', 'combat'],
+      ['Expectations', 'expectations'],
     ]) {
       const link = $('character' + key + 'Link');
       link.href = pagePath({ page: target, name });
@@ -275,7 +279,7 @@ $('searchForm').onsubmit = (e) => {
   if (!name) return message('캐릭터명을 확인하세요.');
   navigate(
     pagePath({
-      page: ['nodes', 'combat', 'simulator', 'build'].includes(destination) ? destination : 'character',
+      page: isCharacterPage(destination) || ['simulator', 'build'].includes(destination) ? destination : 'character',
       name,
     }),
   );

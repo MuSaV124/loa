@@ -139,8 +139,12 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('.xpBio > small img').count(), 0);
     assert.deepEqual(await page.locator('.xpStats span').allTextContents(),['치명','특화','신속','기량']);
     assert.equal(await panel.locator('.xpPiece').count(),16);
+    assert.equal(await panel.locator('.xpInfusion').count(),0);
+    await page.locator('#characterExpectationsLink').click();
     await panel.locator('.infMode').selectOption('next');
     assert.match(await panel.locator('.infTotal').innerText(), /1 \/ 8칸 부분 합계/);
+    await page.locator('#characterOverviewLink').click();
+    await panel.locator('.xpEquipment').waitFor();
     const passive = panel.locator('.xpPassiveIcons button');
     assert.equal(await passive.count(),1);
     assert.equal(await passive.getAttribute('aria-label'),'절실한 구원');
@@ -385,6 +389,13 @@ async function verifyUpgradeTable(width) {
       return route.fulfill({json:{ok:true,apiVersion:reference.apiVersion,name,item:price?{price,bundleCount:1}:null}});
     });
     await page.goto(routingOrigin+pagePath({page:'character',name:'효율표본'}));
+    const tab = page.locator('#characterExpectationsLink');
+    await tab.click();
+    const expectationsUrl = routingOrigin+'/character/'+encodeURIComponent('효율표본')+'/expectations';
+    await page.waitForURL(expectationsUrl);
+    await page.reload();
+    await page.locator('#characterExpectationsLink[aria-current="page"]').waitFor({timeout:4000});
+    assert.equal(await page.locator('.xpEquipment').count(),0);
     const infusion = page.locator('.xpInfusion');
     await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
     const slots = infusion.locator('.infRows .infGrid');
@@ -392,6 +403,7 @@ async function verifyUpgradeTable(width) {
     assert.match(await slots.first().innerText(),/2,334회/);
     assert.match(await slots.first().innerText(),/8,192,374 G/);
     assert.match(await infusion.locator('.infTotal').innerText(),/전체 합계/);
+    if(process.env.INF_PREVIEW) await page.screenshot({path:join(process.env.INF_PREVIEW,'tab-'+width+'.png')});
     if(process.env.INF_PREVIEW) await infusion.screenshot({
       path:join(process.env.INF_PREVIEW,'inf-'+width+'.png'),
       style:'#characterNav,#toTop{visibility:hidden}'
@@ -399,6 +411,11 @@ async function verifyUpgradeTable(width) {
     await infusion.locator('.infRoll').selectOption('3');
     assert.match(await slots.first().innerText(),/220\.8회/);
     assert.match(await slots.first().innerText(),/248\.9개/);
+    await page.locator('#characterOverviewLink').click();
+    await page.locator('.xpEquipment').waitFor();
+    await page.goBack();
+    await page.waitForURL(expectationsUrl);
+    assert.equal(await infusion.locator('.infRoll').inputValue(),'3');
     await infusion.locator('.infMode').selectOption('4');
     assert.match(await slots.first().innerText(),/달성 완료/);
     await infusion.locator('.infMode').selectOption('next');
@@ -425,7 +442,7 @@ async function verifyUpgradeTable(width) {
     await method.selectOption('fusion');
     await page.locator('#upFilter').selectOption('');
     await page.locator('[aria-controls="upRecommendations"]').click();
-    assert.deepEqual(await page.locator('#characterNav a').allTextContents(),['캐릭터 분석','특성 최적화','스킬']);
+    assert.deepEqual(await page.locator('#characterNav a').allTextContents(),['캐릭터 분석','특성 최적화','스킬','기댓값']);
     assert.equal(await page.locator('#upSettings').isVisible(),false);
     assert.equal(await page.locator('#upCustom').isVisible(),false);
     assert.equal(await page.locator('.scrollLink').getAttribute('href'),'/market?category=scroll');
