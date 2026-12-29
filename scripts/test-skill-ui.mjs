@@ -122,6 +122,25 @@ async function verifyPart2(width) {
         localStorage.setItem('loa-character-cache-v2', JSON.stringify({[key]:entry}));
       }
     },name);
+    const dealer=structuredClone(fixture);
+    dealer.profile.CharacterName='딜러표본';
+    dealer.arkPassive.Title='진실된 용맹';
+    dealer.part2.books=[{name:'아드레날린',description:'치명타 적중률이 추가로 20.00% 증가한다.'}];
+    dealer.profile.Stats.find(s=>s.Type==='특화').Tooltip=['각성 스킬의 피해량이 33% 증가합니다.'];
+    await page.route('**/api/character?*',route=>route.fulfill({json:dealer}),{times:1});
+    await page.goto(routingOrigin+pagePath({page:'nodes',name:'딜러표본'}));
+    await page.locator('#opt-dealer summary').click({timeout:5000});
+    assert.match(await page.locator('#opt-results').innerText(),/공통 치적 22\.7%/);
+    await page.locator('#opt-uptime').fill('0');
+    assert.match(await page.locator('#opt-results').innerText(),/공통 치적 2\.7%/);
+    await page.locator('#opt-effect').selectOption('0');
+    assert.equal(await page.locator('#opt-best strong').count(),0);
+    await page.locator('#opt-share').fill('25');
+    assert.match(await page.locator('#opt-results').innerText(),/3,281개/);
+    await page.locator('#opt-reset').click();
+    assert.equal(await page.locator('#opt-share').isDisabled(),true);
+    assert.equal(await page.locator('#opt-uptime').inputValue(),'100');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.goto(routingOrigin);
     const homeOrder = await page.locator('#lostarkNoticeCardTop, #homeHeading, #searchForm, #homeRanking')
       .evaluateAll(nodes => nodes.map(node => node.id));
@@ -402,24 +421,24 @@ async function verifyUpgradeTable(width) {
     await page.reload();
     await page.locator('#characterExpectationsLink[aria-current="page"]').waitFor({timeout:4000});
     assert.equal(await page.locator('.xpEquipment').count(),0);
-    const summary = page.locator('.evSummary');
-    assert.match(await summary.innerText(), /170,372 G/);
-    assert.equal(await page.locator('.evPiece').count(),6);
-    assert.equal(await page.locator('#ev-infusion').isVisible(),false);
-    await page.locator('.evGroup').selectOption('gear');
-    assert.equal(await page.locator('.evPiece').count(),3);
-    assert.match(await summary.innerText(), /111,615 G/);
-    await page.locator('.evMode').selectOption('recommended');
-    assert.match(await summary.innerText(),/137,000 G/);
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    await page.locator('[aria-controls="ev-infusion"]').click();
-    assert.equal(await summary.isVisible(),false);
+    await page.locator('[aria-controls="ev-infusion"][aria-pressed="true"]').waitFor({timeout:5000});
+    assert.deepEqual(await page.locator('.evTabs button').allInnerTexts(),['마력 주입','위상']);
+    assert.equal(await page.locator('#ev-polish').count(),0);
+    assert.equal(await page.locator('#ev-phase').isVisible(),false);
     const infusion = page.locator('.xpInfusion');
     await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
     const slots = infusion.locator('.infRows .infGrid');
     assert.deepEqual(await slots.locator('b').allTextContents(),['목걸이','귀걸이 1','귀걸이 2','반지 1','반지 2','팔찌','인장','성물']);
     assert.match(await slots.first().innerText(),/2,330\.5회/);
     assert.match(await slots.first().innerText(),/8,179,991 G/);
+    const current = slots.first().locator('.infOptions .xpEffect');
+    assert.deepEqual(await current.allTextContents(),['위력 최상','위력 하']);
+    assert.deepEqual(await current.evaluateAll(nodes=>nodes.map(el=>el.dataset.rank)),['최상','하']);
+    assert.notEqual(...await current.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).color)));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert.equal(await slots.first().locator('.evGold').getAttribute('data-cost-grade'),'최하');
+    assert.equal(await infusion.locator('.infTotal .evGold').getAttribute('data-cost-grade'),'상');
+    assert.equal(await page.locator('.evLegend > span').count(),5);
     assert.match(await infusion.locator('.infTotal').innerText(),/전체 합계/);
     if(process.env.INF_PREVIEW) await page.screenshot({path:join(process.env.INF_PREVIEW,'tab-'+width+'.png')});
     if(process.env.INF_PREVIEW) await infusion.screenshot({
@@ -428,6 +447,7 @@ async function verifyUpgradeTable(width) {
     });
     await infusion.locator('.infRoll').selectOption('3');
     assert.match(await slots.first().innerText(),/193\.4회/);
+    assert.equal(await infusion.locator('.infTotal .evGold').getAttribute('data-cost-grade'),'최하');
     assert.match(await slots.first().innerText(),/248\.9개/);
     await page.locator('#characterOverviewLink').click();
     await page.locator('.xpEquipment').waitFor();
@@ -437,7 +457,6 @@ async function verifyUpgradeTable(width) {
     await infusion.locator('.infMode').selectOption('4');
     assert.match(await slots.first().innerText(),/달성 완료/);
     assert.doesNotMatch(await infusion.innerText(),/위상/);
-    assert.deepEqual(await page.locator('.evTabs button').allInnerTexts(),['연마 옵션','마력 주입','위상']);
     await page.locator('[aria-controls="ev-phase"]').click();
     const phase=page.locator('#ev-phase');
     const phaseRows=phase.locator('.infRows .phGrid');

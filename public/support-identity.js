@@ -17,7 +17,10 @@ export function identityRule(job,styles=[]) {
     .map(x=>String(x.Tooltip??'').replace(/<[^>]*>|\s/g,''));
   const refund = job==='도화가' && learned.some(t=>/조화게이지의5(?:\.0+)?%를돌려받/.test(t));
   const major = job==='바드' && learned.some(t=>/메이저코드.*용맹의세레나데기본효과의20(?:\.0+)?%/.test(t));
-  return { job,name,resource,unit,seconds,damage,major,refund,
+  const moon = job==='도화가' && learned.map(t=>t.match(/저무는달효과가([\d.]+)%,지속시간이([\d.]+)%증가/)).find(Boolean);
+  const boost = (values,pct)=>values.map(v=>Math.round(v*(100+Number(pct)))/100);
+  return { job,name,resource,unit,major,refund,
+    seconds:moon?boost(seconds,moon[2]):seconds, damage:moon?boost(damage,moon[1]):damage,
     power:table[name+(job==='홀리나이트'?' 효율':' 버프')],gain:table[resource+' 게이지 획득'],heal:table[healKey] };
 }
 

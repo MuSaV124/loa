@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
+import { expectedGold } from '../public/view-helpers.js';
 import { optionEstimate, phaseEstimate, phaseComparison, outcomes, scrollEstimate } from '../public/scroll-model.js';
 import { phaseCost, cost, injectionCost } from '../public/upgrade.js';
+
+for (const [amount,grade] of [
+  [0,'최하'],[50_000_000,'최하'],[50_000_001,'중'],[100_000_000,'중'],
+  [100_000_001,'상'],[1_000_000_000,'상'],[1_000_000_001,'최상'],
+  [4_999_999_999,'최상'],[5_000_000_000,'에스더'],[5_000_000_001,'에스더'],
+]) assert.ok(expectedGold(amount).includes('data-cost-grade="'+grade+'"'));
+assert.equal(expectedGold(null),'시세 미확인');
 
 function near(a,b) {
   assert.ok(Math.abs(a-b) < 1e-9*Math.max(1,b), a+' vs '+b);

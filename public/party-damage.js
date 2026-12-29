@@ -56,7 +56,7 @@ export function partyProfile(data,job) {
   }
   for(const s of skills) {
     const {cd,haste,tripod}=parse(s);
-    const mark=tripod.match(/(?:([\d.]+)\s*초\s*간.{0,20}(?:낙인|빛의 흔적)|(?:낙인|빛의 흔적).{0,25}?([\d.]+)\s*초\s*간).{0,65}?주는 피해(?:량)?가\s*([\d.]+)%/);
+    const mark=tripod.match(/(?:([\d.]+)\s*초\s*간.{0,20}(?:낙인|빛의 흔적)|(?:낙인|빛의 흔적).{0,25}?([\d.]+)\s*초\s*간).{0,65}?(?:주는|받는) 피해(?:량)?가\s*([\d.]+)%\s*증가/);
     if (mark&&cd>0) {
       party.brandBase=Number(mark[3]);
       party.skills.push({name:s.Name,cd,haste,time:Number(mark[1]||mark[2])});

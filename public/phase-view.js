@@ -1,9 +1,8 @@
 import { phaseEstimate, phaseComparison, scrollTargets } from './scroll-model.js';
 import { scrollParts, scrollPrice } from './scroll-quotes.js';
 import { injectionCost, cost } from './upgrade.js';
-import { fmt } from './view-helpers.js';
+import { expectedGold as gold } from './view-helpers.js';
 
-const gold = n => n==null ? '시세 미확인' : fmt(Math.round(n))+' G';
 const number = n => n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 
 export const phaseControls = `

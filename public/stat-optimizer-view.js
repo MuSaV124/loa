@@ -1,3 +1,4 @@
+import { dealerSettings } from './dealer-stats.js';
 import { STAT_NAMES, optimizerProfile, rankStats, rankSupport } from './stat-optimizer.js';
 
 import { specRate, supportProjection, castMix } from './support-identity.js';
@@ -334,6 +335,52 @@ function readIdentity(m, get, num) {
   return { counts, shares, major, targetLevel: Number(get('targetCast').value) };
 }
 
+function dealerInputs(m) {
+  const d=m.dealer, c=dealerSettings(m);
+  const notes=[
+    d.adrenaline && '아드레날린 최대 중첩 치적 +'+fmt(d.adrenaline)+'%p',
+    d.keen && '예리한 둔기 치피 +'+fmt(d.keen)+'%p',
+    d.passive.crit && '습득 패시브 치적 +'+fmt(d.passive.crit)+'%p',
+    d.captain && '돌격대장 이속 증가량의 '+fmt(d.captain)+'%',
+    d.passive.speed && '투기 이속 +'+fmt(d.passive.speed)+'%p',
+    ...d.buffs.map(b=>esc(b.name)+(b.kind==='crit'?' 치적':' 치피')+' +'+fmt(b.value)+'%p · '+b.duration+'초'),
+  ].filter(Boolean);
+  const knob=(key,label,max=100,min=0)=>field(key,label,c[key],max,min);
+  const options=m.damage.map((x,i)=>'<option value="'+i+'">'+esc(x.text)+'</option>').join('');
+  return '<details class="optIdentity" id="opt-dealer"><summary>각인 · 스킬 · 특화 계산 설정</summary>'+
+    '<button type="button" id="opt-reset">초기화</button><h3>전투 조건</h3>'+
+    (notes.length?'<p class="hint">툴팁 기준 · '+notes.join(' / ')+'</p>':'')+
+    group(knob('extra','추가 치적 (패시브 포함 %p)',1000)+knob('critical','치피 (예둔 포함 %)',2000,100)+
+      knob('rotation','쿨타임 활용률 (%)')+
+      (d.adrenaline?knob('uptime','아드레날린 풀중첩 비율 (%)'):'')+
+      (d.captain?knob('moveExtra','신속 외 이속 증가 (%p)',200)+knob('moveCap','이속 증가 상한 (%p)',200):'')+
+      (d.stream?knob('stream','스트림 평균 치적 (최대 '+fmt(d.stream)+'%p)',d.stream):'')+
+      d.buffs.map((b,i)=>field('buff'+i,esc(b.name)+(b.kind==='crit'?' 치적':' 치피')+' 활용률 (%)',100)).join(''))+
+    '<p class="hint">추가 치적은 아드레날린과 자동 감지한 스킬 효과를 제외한 값입니다. 쿨타임 활용률 0%는 단발, 100%는 쿨마다 사용하는 경우입니다.</p>'+
+    (d.buffs.length?'<p class="hint">시간제 버프는 지속시간과 예상 쿨타임으로 구한 가동률에 활용률을 곱합니다. 같은 치적 시너지는 가장 높은 값 한 개만 적용합니다.</p>':'')+
+    (d.skills.length?'<h3>스킬별 현재 피해 비중 (%)</h3><p class="hint">전투 기록에 맞춰 입력하세요. 미입력분에는 공통 효과만 적용합니다.</p>'+
+      group(d.skills.map((s,i)=>field('skill'+i,esc(s.name)+' · '+(s.perCrit?'치적 비례':[
+        s.crit&&'치적 +'+fmt(s.crit),s.damage&&'치피 +'+fmt(s.damage)].filter(Boolean).join(' / ')),0)).join('')):'')+
+    (options?'<h3>특화 비교</h3>'+group('<label>적용 대상<select id="opt-effect"><option value="-1">현재 포인트 고정</option>'+options+'</select></label>'+
+      knob('share','대상의 현재 피해 비중 (%)'))+
+      '<p class="hint">대상과 비중을 지정하면 특화도 재배분합니다. 선택한 효과만 비례 환산하며 게이지·변신 주기 변화는 제외합니다.</p>':'')+
+    '<p class="hint">인식한 효과만 적용한 이론 비교입니다. 스킬 비중과 특화 효과는 독립으로 가정하며, 마나와 시전 충돌, 별도로 설정하지 않은 조건부 효과는 제외합니다.</p></details>';
+}
+
+function dealerValues(m,get,num) {
+  const c=dealerSettings(m);
+  for (const key of ['extra','critical','rotation','uptime','moveExtra','moveCap','stream','share'])
+    if(get(key)) c[key]=num(key);
+  c.shares=c.shares.map((_,i)=>num('skill'+i));
+  c.buffRates=c.buffRates.map((_,i)=>num('buff'+i));
+  const target=get('effect');
+  if (target) {
+    c.effect=Number(target.value);
+    get('share').disabled=c.effect===-1;
+  }
+  return c;
+}
+
 export function mountOptimizer(root, data) {
   const m = optimizerProfile(data);
   if (!m) {
@@ -362,7 +409,7 @@ export function mountOptimizer(root, data) {
       )
       .join('') +
     '</div>' +
-    (m.role === 'support' ? supportInputs(m) : '') +
+    (m.role === 'support' ? supportInputs(m) : dealerInputs(m)) +
     '<div class="optOutput"><div id="opt-best"></div><div id="opt-results" aria-live="polite"></div></div>';
   const get = (id) => root.querySelector('#opt-' + id);
   const num = (id) => get(id).valueAsNumber;
@@ -431,15 +478,22 @@ export function mountOptimizer(root, data) {
         '</div>';
       return;
     }
-    const result = rankStats(m, {
-      ...common, role: 'dealer', effect: -1, extra: 0, critical: 200, rotation: 100,
-    });
+    const c=dealerValues(m,get,num);
+    const result = rankStats(m, {...common, role:'dealer', ...c});
     best(result, '이론');
     if (result.reason) {
       out.textContent = result.reason;
       return;
     }
-    const labels = ['치명·기량', '특화 지분', '쿨타임'];
+    const labels = ['치명·기량', '특화 지분', '쿨타임','돌격대장'];
+    const a=result.applied;
+    const assumptions=[
+      c.effect<0?'특화 고정':'특화 대상 '+fmt(c.share)+'%',
+      '쿨타임 활용 '+fmt(c.rotation)+'%',
+      m.dealer.adrenaline && '아드레날린 풀중첩 '+fmt(c.uptime)+'%',
+      m.dealer.stream && '스트림 치적 +'+fmt(c.stream)+'%p',
+      m.dealer.skills.length && '스킬별 비중 입력 '+fmt(c.shares.reduce((x,y)=>x+y,0))+'%',
+    ].filter(Boolean);
     out.innerHTML =
       '<h3>이론 TOP ' +
       result.rows.length +
@@ -448,13 +502,15 @@ export function mountOptimizer(root, data) {
       fmt(result.count) +
       '개 비교 · ' +
       (result.rank ? '현재 ' + fmt(result.rank) + '위' : '현재 배분은 조건 밖') +
-      ' · 특화 고정 · 치피 200% · 쿨타임 활용률 100%</p>' +
+      '</p><p class="hint">현재 공통 치적 '+fmt(a.crit)+'% · 치피 '+fmt(a.critical)+'%'+
+      (m.dealer.captain?' · 돌격대장 피해 +'+fmt((a.captain-1)*100)+'%':'')+
+      '</p><p class="hint">'+assumptions.join(' · ')+'</p>' +
       rankingTable(result, icons) +
       '<details><summary>효과별 기여도</summary><div class="p2Tags">' +
-      result.rows[0].parts.map((p, i) => '<span>' + labels[i] + ' ' + delta(p) + '</span>').join('') +
+      result.rows[0].parts.slice(0,m.dealer.captain?4:3).map((p, i) => '<span>' + labels[i] + ' ' + delta(p) + '</span>').join('') +
       '</div></details>';
   };
-  root.oninput = m.role === 'support' ? draw : null;
+  root.oninput = draw;
   if (get('reset')) get('reset').onclick = () => {
     for (const input of root.querySelectorAll('input')) {
       if (input.type === 'checkbox') input.checked = input.defaultChecked;

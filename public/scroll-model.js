@@ -154,15 +154,15 @@ export function optionEstimate(item, ranks, mode, rerolls=0) {
   if (![0,1,2,3].includes(rerolls)) throw RangeError();
   const current = skillLines(item?.infusionEffects, ranks);
   if (!current) return {reason:'옵션 등급 미확인'};
-  const text = current.map(x=>(x>=10?'위력 ':'피해 ')+gradeNames[x%5]).join(' · ');
+  const options = current.map(x=>({type:x>=10?'위력':'피해', rank:gradeNames[x%5]}));
   if (mode==='recreate') {
     if (!current.length) return {reason:'대상 옵션 없음'};
-    return {...optionStats(distributionFor(current,rerolls)), text};
+    return {...optionStats(distributionFor(current,rerolls)), options};
   }
   if (!Number.isInteger(mode) || mode<1 || mode>scrollTargets.length) throw RangeError();
   if (matches(scrollTargets[mode-1].required,current))
-    return {attempts:0, conversions:0, text};
-  return {...optionStats(outcomes(mode,rerolls)), text:text || '대상 옵션 없음'};
+    return {attempts:0, conversions:0, options};
+  return {...optionStats(outcomes(mode,rerolls)), options};
 }
 
 export function phaseEstimate(phase, mode='next') {

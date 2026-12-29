@@ -15,6 +15,19 @@ const fixture={
     {Name:'소나티네',Tripods:[{IsSelected:true,Tooltip:'18.0 초간 음표 낙인이 생겨 자신 및 파티원이 주는 피해가 10.0% 증가한다.'}]}]
 };
 const auto=partyProfile(fixture,'바드');
+const paint = {
+  ...fixture,part2:{skills:[{name:'묵법 : 난치기',api:24}]},
+  skills:[{Name:'묵법 : 난치기',Tripods:[{IsSelected:true,Tooltip:'먹물 낙인을 남겨 18.0초 간 자신 및 파티원에게 받는 피해가 10.0% 증가한다.'}]}]
+};
+assert.deepEqual(partyProfile(paint,'도화가').skills[2],{name:'묵법 : 난치기',cd:24,time:18,haste:0});
+paint.skills[0].Tripods[0].IsSelected=false;
+assert.equal(partyProfile(paint,'도화가').skills[2].assumed,true);
+const moon={IsLearned:true,Tooltip:'저무는 달 효과가 20.0%, 지속 시간이 20.0% 증가한다.'};
+const enhancedMoon=identityRule('도화가',[moon]);
+assert.deepEqual(enhancedMoon.damage,[12,12]);
+assert.deepEqual(enhancedMoon.seconds,[6,12]);
+assert.deepEqual(identityRule('도화가',[{...moon,IsLearned:false}]).damage,[10,10]);
+assert.deepEqual(identityRule('바드',[moon]).damage,[5,10,15]);
 assert.equal(auto.base,100);
 assert.equal(auto.brand,4);
 assert.equal(auto.damage,0);

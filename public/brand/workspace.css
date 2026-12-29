@@ -1682,6 +1682,11 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 
 .labPromotion { grid-column: 1/-1; }
 
+#opt-dealer .p2Inputs { align-items:end; }
+#opt-dealer .p2Inputs > label { min-width:0; overflow-wrap:anywhere; }
+#opt-dealer .p2Inputs :is(select,input) { width:100%; min-width:0; }
+#opt-dealer h3 { margin:16px 0 8px; }
+#opt-dealer .hint { line-height:1.65; }
 #statOptimizer #opt-reset { float:right; margin-left:8px; font-size:12px; padding:5px 10px; color:var(--ink); background:var(--pick-card); border:1px solid var(--line); }
 #statOptimizer .optRanking { padding:0; border:0; }
 #statOptimizer #opt-support > .p2Inputs { clear:both; gap:8px; }
@@ -1846,8 +1851,8 @@ body.part2Mode #searchHeading.intro {
 }
 
 .evPanel { font-variant-numeric: tabular-nums; word-break: keep-all; }
-.evTabs,.infPiece,.evGroupTitle,.evHead { display:flex; align-items:center; gap:10px; }
-.evTabs { border-bottom:1px solid var(--line); margin-bottom:16px; }
+.evTabs,.infPiece { display:flex; align-items:center; gap:10px; }
+.evTabs { border-bottom:1px solid var(--line); }
 .evTabs button {
   display:inline-flex; justify-content:center; align-items:center; gap:7px;
   padding:8px 18px 13px; background:none; color:var(--pick-muted);
@@ -1856,48 +1861,11 @@ body.part2Mode #searchHeading.intro {
 .evTabs button[aria-pressed=true] { color:var(--pick-purple-text); border-color:var(--pick-purple); }
 .evTabs button:hover { color:var(--ink); }
 .evTabs svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linejoin:round; }
-.evHint { color:var(--pick-muted); margin:10px 0 14px; }
-.evSummary {
-  background:linear-gradient(110deg,var(--pick-card),var(--panel2));
-  border-radius:12px; border:1px solid var(--line);
-  display:grid; grid-template-columns:1.3fr 1fr 1fr; padding:16px 0;
-}
-.evSummary > div { padding:0 22px; }
-.evSummary > div + div { border-left:1px solid var(--line); }
-.evSummary small,.evHead small { display:block; }
-.evSummary b,.evSummary strong { font-size:20px; letter-spacing:-.02em; }
-.evSummary strong,.evCost strong { color:var(--gold); }
-.evGroupTitle { margin:20px 0 10px; }
-#part2Panel .evGroupTitle h3 { margin:0; font-size:15px; }
-.evGroupTitle b { margin-left:auto; color:var(--pick-blue); font-size:14px; }
-.evCards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
-.evPiece { padding:12px 14px 9px; border-radius:12px; border:1px solid var(--line); background:var(--panel2); }
-.evHead { border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:5px; }
-.evHead > div:nth-child(2) { min-width:0; }
-.evHead b,.evCost strong { font-size:15px; }
-.evCost { margin-left:auto; text-align:right; white-space:nowrap; }
-.evHead small { max-width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.infOptions .xpEffect { white-space:nowrap; font-weight:600; }
 .evArt { width:40px; height:40px; display:grid; place-items:center; flex:none; background:var(--pick-card); border-radius:8px; color:var(--pick-muted); }
 .evArt > * { grid-area:1/1; }
 .evArt:has(img) > span { visibility:hidden; }
 .evArt img { box-shadow:inset 0 0 0 1px #ffffff26; }
-.evLine {
-  display:grid; grid-template-columns:21px minmax(0,1fr) auto minmax(78px,auto);
-  align-items:center; gap:9px; padding:5px 0;
-}
-.evLine small { display:block; }
-.evLine > :last-child { text-align:right; font-weight:650; }
-.evIndex { font-size:11px; text-align:center; background:var(--pick-card); color:var(--pick-muted); line-height:20px; border-radius:6px; }
-.evFlash { color:var(--gold); }
-#part2Panel .evSkipped { padding:0; border:none; color:var(--pick-muted); margin:12px 0; }
-.evSkipped span { display:inline-block; margin:6px 16px 0 0; }
-.evRules a { color:var(--pick-purple-text); }
-@media (min-width:1150px) {
-  .evCards:has(> :nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); }
-}
-@media (max-width:900px) {
-  .evCards { grid-template-columns:1fr; }
-}
 @media (max-width:600px) {
   .evPanel .infHeader { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.28fr); }
   .evPanel .infHeader h2 { grid-column:1/-1; }
@@ -1906,16 +1874,6 @@ body.part2Mode #searchHeading.intro {
   .evTabs button { flex:1; gap:4px; padding-inline:0; font-size:clamp(12px,3.5vw,14px); white-space:nowrap; }
   .evTabs svg { width:16px; height:16px; }
   .xpPhase .infHeader label { grid-column:1/-1; }
-  .evSummary { grid-template-columns:1fr 1fr; gap:10px 0; padding:12px 0; }
-  .evSummary > div { padding:0 14px; }
-  .evSummary > div:first-child { grid-column:1/-1; }
-  .evSummary > div:nth-child(2) { border-left:0; }
-  .evSummary b { font-size:15px; }
-  .evLine { gap:6px; grid-template-columns:17px minmax(0,1fr) auto minmax(60px,auto); font-size:12px; }
-  .evPiece { padding:10px; }
-  .evHead { gap:7px; }
-  .evHead b,.evCost strong { font-size:14px; }
-  .evHead small,.evLine small { font-size:11px; }
   .infPiece { gap:7px; }
 }
 
@@ -1953,4 +1911,32 @@ body.part2Mode #searchHeading.intro {
   .xpPhase .infTotal > div { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-basis:100%; }
   .xpPhase .infTotal b { font-size:13px; text-align:right; }
   .xpPhase .infHeader label { grid-column:auto; }
+}
+
+.evLegend {
+  display:flex; flex-wrap:wrap; gap:5px 16px; align-items:center;
+  margin:12px 0; font-size:12px; color:var(--pick-muted);
+}
+.evLegend > span { display:inline-flex; align-items:center; gap:5px; }
+.evLegend i {
+  width:9px; height:9px; border-radius:50%; background:var(--cost-color);
+  box-shadow:0 0 0 1px #8088a766;
+}
+[data-cost-grade="최하"] { --cost-color:#fff; }
+[data-cost-grade="중"] { --cost-color:#66ccff; }
+[data-cost-grade="상"] { --cost-color:#d69aff; }
+[data-cost-grade="최상"] { --cost-color:#ffac58; }
+[data-cost-grade="에스더"] { --cost-color:#40ebd4; }
+.evGold { color:var(--cost-color); white-space:nowrap; }
+[data-theme="light"] .evGold[data-cost-grade="최하"] {
+  background:#3b4664; padding:1px 4px; border-radius:4px;
+}
+[data-theme="light"] .evGold[data-cost-grade="중"] { --cost-color:#006aa5; }
+[data-theme="light"] .evGold[data-cost-grade="상"] { --cost-color:#8134b6; }
+[data-theme="light"] .evGold[data-cost-grade="최상"] { --cost-color:#aa4700; }
+[data-theme="light"] .evGold[data-cost-grade="에스더"] { --cost-color:#00766b; }
+@media (max-width:600px) {
+  .evLegend { justify-content:space-between; gap:3px; font-size:clamp(10px, 2.9vw, 12px); }
+  .evLegend > span { flex-direction:column; gap:4px; }
+  .evLegend i { width:7px; height:7px; }
 }

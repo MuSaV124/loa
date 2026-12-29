@@ -106,4 +106,58 @@ for(const invalid of [{minimum:[-1,0,0,0]},{minimum:[0,16,16,1]},{step:[0,100,10
 }
 assert.ok(rankStats(m,{...dealer,share:NaN}).reason);
 assert.ok(rankStats({...m,cdr:undefined},dealer).reason);
+// Percentage inputs below are percentage points. Skill weights are current damage shares.
+const arcana={
+  profile:{CharacterClassName:'아르카나',Stats:[
+    {Type:'치명',Value:632,Tooltip:['치명타 적중률이 22.61% 증가합니다.']},
+    {Type:'특화',Value:32,Tooltip:['루인 스킬 피해량이 1.60% 증가합니다.']},
+    {Type:'신속',Value:1792,Tooltip:['이동 속도가 30.78% 증가합니다.','스킬 재사용 대기시간이 38.48% 감소합니다.']},
+    {Type:'기량',Value:1036}]},
+  arkPassive:{Title:'황제의 칙령',Stats:STAT_NAMES.map((Name,i)=>({Name,Point:[6,0,16,10][i]})),
+    Styles:[{Name:'황제의 칙령',IsLearned:true,Tooltip:'각성기를 제외한 스킬의 재사용 대기시간이 10.0% 감소한다.'}]},
+  part2:{books:[{name:'아드레날린',description:'최대 중첩 도달 시 치명타 적중률이 추가로 20.00% 증가한다.'},
+    {name:'돌격대장',description:'이동속도 증가량의 48.00% 만큼 피해가 증가한다.'}],skills:[{name:'리턴',api:12}]},
+  skills:[{Name:'리턴',HasteGem:{Tooltip:'재사용 대기시간 24% 감소'},Tripods:[
+    {IsSelected:true,Tooltip:'대상의 치명타 저항률이 18.0초간 9.0% 감소한다.'},
+    {IsSelected:true,Tooltip:'치명타 적중률이 40.0% 증가하고, 적중 시 7.0초간 적에게 주는 치명타 피해가 77.5% 증가한다.'},
+    {IsSelected:false,Tooltip:'치명타 피해량이 100.0% 증가한다.'}]}]
+};
+const ar=optimizerProfile(arcana);
+const options={...cfg,role:'dealer'};
+const optimize=overrides=>rankStats(ar,{...options,...overrides});
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,a+' != '+b);
+const theory=optimize({});
+assert.equal(theory.count,153);
+assert.deepEqual(theory.rows[0].allocation,[14,0,16,2]);
+near(theory.applied.crit,51.61);
+near(theory.applied.critical,277.5);
+near(theory.applied.captain,1+0.48*0.3078);
+near(theory.rows[0].score,(1+(22.61*1432/632+29)*.01775)/(1+.5161*1.775)*(1+236*.000286)/(1+1036*.000286));
+assert.equal(optimize({minimum:ar.points,shares:[30]}).rows[0].score,1);
+near(optimize({minimum:[16,0,0,16]}).applied.critical,277.5);
+const slow=optimize({minimum:[16,0,0,16],shares:[100]}).rows[0];
+const timed=77.5*7/(12*.76*.9*(1-.3848*192/1792));
+near(slow.parts[0],(1+(22.61*1632/632+69)*(100+timed)/10000)/(1+.9161*1.775)*(1+1636*.000286)/(1+1036*.000286));
+near(slow.parts[3],(1+.48*.3078*192/1792)/theory.applied.captain);
+near(optimize({minimum:[16,0,0,16],moveExtra:40}).rows[0].parts[3],1);
+near(optimize({buffRates:[0,0]}).rows[0].score,1.004088530389212);
+assert.equal(optimize({effect:0,share:30}).count,3281);
+for(const invalid of [{effect:0,share:0},{shares:[101]},{uptime:-1},{buffRates:[100,NaN]},{stream:1}])
+  assert.ok(optimize(invalid).reason);
+const breaker=structuredClone(arcana);
+breaker.profile.CharacterClassName='브레이커';
+breaker.arkPassive.Styles=[
+  {Name:'전면전',IsLearned:true,Tooltip:'치명타 적중률이 15% 증가한다.'},
+  {Name:'치명적인 주먹',IsLearned:true,Tooltip:'수라결 기본 공격은 모든 치명타 발생 확률 1.0% 당 적에게 주는 피해량이 2.0% 증가한다. 피해량 증가 효과는 최대 200.0%까지 적용된다.'}
+];
+breaker.skills=[];
+breaker.part2.books.push({name:'예리한 둔기',description:'치명타 피해량이 52.00% 증가한다.'});
+const sura=optimizerProfile(breaker);
+const punch=rankStats(sura,{...options,shares:[100],extra:90});
+near(punch.applied.skills[0],(1+1.3261*1.52)*3);
+assert.equal(sura.dealer.passive.crit,15);
+breaker.arkPassive.Styles[0].IsLearned=false;
+assert.equal(optimizerProfile(breaker).dealer.passive.crit,0);
+breaker.profile.CharacterClassName='아르카나';
+assert.equal(optimizerProfile(breaker).dealer.skills.length,0);
 console.log('32P combinations, profile tooltips, role selection, contribution, cooldown and error handling passed');

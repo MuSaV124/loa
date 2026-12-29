@@ -1,5 +1,5 @@
 import { partyProfile,partyCalculator } from './party-damage.js';
-import { expectedCriticalDamage } from './damage-math.js';
+import { dealerProfile, dealerSettings, dealerCalculator } from './dealer-stats.js';
 const supportStyles = new Set(['절실한 구원','만개','축복의 오라','해방자','빛의 수호자']);
 import { identityRule,identityPlan } from './support-identity.js';
 import { proficiency } from './part2-rules.js';
@@ -32,11 +32,13 @@ export function optimizerProfile(data) {
   const spec = percentages(find('특화')).filter(x=>/증가/.test(x.text));
   const crit = percentages(find('치명')).find(x=>/치명타\s*적중률/.test(x.text))?.value;
   const cdr = percentages(find('신속')).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
+  const move = percentages(find('신속')).find(x=>/이동\s*속도.*증가/.test(x.text))?.value;
+  const dealer=dealerProfile(data,move);
   const identity=identityRule(job,arkPassive.Styles);
   const buff = identity && spec.find(x=>x.text.includes(identity.name)&&x.text.includes('효율'));
   const gauge = identity && spec.find(x=>x.text.includes(identity.resource)&&/게이지.*획득/.test(x.text));
   const damage = spec.filter(x=>/피해(량)?[이가]?\s*[\d.]+\s*%\s*증가/.test(x.text) && !/받는 피해|아군|파티원/.test(x.text));
-  return {party:partyProfile(data,job),job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage};
+  return {dealer,party:partyProfile(data,job),job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage};
 }
 
 export function* allocations(minimum = [0,0,0,0]) {
@@ -57,6 +59,7 @@ function supportInputs(config) {
 
 // Compare indices against the same character. No cross-class ratios or assumed skill weights.
 export function rankStats(model, config) {
+  if (config.role==='dealer' && model?.dealer) config={...dealerSettings(model),...config};
   const {role,minimum,step} = config;
   const fail = reason => ({reason,rows:[]});
   if (!model || !['dealer','support'].includes(role)) return fail('캐릭터의 특성 정보가 부족합니다.');
@@ -75,12 +78,15 @@ export function rankStats(model, config) {
   const selected = dealer ? damage[config.effect] : buff;
   const weight = config.share;
   const fixedSpec = dealer ? config.effect===-1 : !buff || !values[1];
-  if (dealer && !fixedSpec && (!inRange(weight,0,100) || !selected || !values[1])) return fail('특화 적용 대상과 현재 기여 비중을 확인하세요.');
+  if (dealer && !fixedSpec && (!inRange(weight,0,100) || weight===0 || !selected || !values[1])) return fail('특화 적용 대상과 현재 기여 비중을 확인하세요.');
   if ((!inRange(cdr,0,99.99) || !values[2])) return fail('신속 재사용 대기시간 툴팁을 확인할 수 없습니다.');
   if (dealer && (!inRange(crit,0,1000) || !values[0] || !inRange(config.extra,0,1000) || !inRange(config.critical,100,2000) ||
       !inRange(config.rotation,0,100))) return fail('치명 툴팁과 추가 치적, 치피, 쿨타임 활용률을 확인하세요.');
-  const critValue = stat => expectedCriticalDamage({critRate:config.extra+crit*stat/values[0],critDamage:config.critical}).multiplier;
-  const baseCrit = dealer ? critValue(values[0]) : 1;
+  if (dealer && !model.dealer) return fail('딜러 특성 정보를 확인할 수 없습니다.');
+  if (dealer && model.dealer.captain && !Number.isFinite(model.dealer.move))
+    return fail('돌격대장에 필요한 신속 이동속도 툴팁을 확인할 수 없습니다.');
+  const effects=dealer?dealerCalculator(model,config):null;
+  if (dealer && !effects) return fail('버프 설정과 스킬별 피해 비중을 확인하세요. 스킬 비중 합계는 100% 이하여야 합니다.');
   const base = proficiency(values[3]);
   const party=dealer?null:partyCalculator(model,config,plan,rates);
   if (!dealer&&!party) return fail('공격력과 버프 수치, 스킬 시간을 확인하세요. 아덴 지속·주기는 모두 0 또는 지속 ≤ 주기로 입력하세요.');
@@ -96,11 +102,12 @@ export function rankStats(model, config) {
     const prof = proficiency(stats[3]);
     let score,parts,projection;
     if (dealer) {
-      const hit = critValue(stats[0])/baseCrit*(100+prof.damage)/(100+base.damage);
+      const applied=effects.evaluate(stats,reduction);
+      const hit = applied.hit*(100+prof.damage)/(100+base.damage);
       const skill = fixedSpec ? 1 : 1+(specFactor(selected)-1)*weight/100;
       const cycle = 1+(frequency-1)*config.rotation/100;
-      score = hit*skill*cycle;
-      parts = [hit,skill,cycle];
+      parts = [hit,skill,cycle,applied.captain];
+      score = parts.reduce((a,b)=>a*b,1);
     } else {
       projection = party.evaluate(stats,reduction,frequency);
       score = projection.score;
@@ -111,7 +118,7 @@ export function rankStats(model, config) {
   if (!rows.length) return fail('현재 특화 고정 조건과 최소 포인트를 동시에 만족하는 조합이 없습니다.');
   rows.sort((a,b)=>b.score-a.score || (dealer ? 0 : a.allocation[0]-b.allocation[0]) || a.distance-b.distance);
   const rank = rows.findIndex(row=>row.distance===0)+1;
-  if (dealer) return {count:rows.length,rows:rows.slice(0,5),rank};
+  if (dealer) return {count:rows.length,rows:rows.slice(0,5),rank,applied:effects?.current};
   // At identical specialization and prowess, haste weakly dominates crit for these effects.
   const seen = new Set();
   const distinct = [];

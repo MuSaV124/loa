@@ -5,10 +5,9 @@ import { optionEstimate, scrollTargets } from './scroll-model.js';
 import { injectionCost, cost } from './upgrade.js';
 import { phaseControls, phaseLabels, drawPhase } from './phase-view.js';
 import { scrollQuotes } from './scroll-quotes.js';
-import { fmt } from './view-helpers.js';
+import { fmt, expectedGold as gold } from './view-helpers.js';
 
 const number = n => n.toLocaleString('ko-KR',{maximumFractionDigits:1});
-const gold = n => n == null ? '시세 미확인' : fmt(Math.round(n))+' G';
 const cores = [MATERIALS[6], MATERIALS[5]];
 
 export function mountInfusion(root, phasePanel, data) {
@@ -61,22 +60,25 @@ export function mountInfusion(root, phasePanel, data) {
       get('Rows').innerHTML = slots.map(({label,item,ranks,relic,art})=>{
         const piece='<div class="infPiece">'+art+'<b>'+label+'</b></div>';
         const result=optionEstimate(item,ranks,choice,rerolls);
-        const {reason,text,attempts:n,conversions}=result;
+        const {reason,options,attempts:n,conversions}=result;
         if (reason) return '<div class="infGrid">'+piece+'<small class="infUnknown">'+reason+'</small></div>';
+        const current = options.map(({type,rank})=>
+          '<span class="xpEffect" data-rank="'+rank+'">'+type+' '+rank+'</span>'
+        ).join(' · ');
         const value=n===0 ? 0 : cost(injectionCost(n,relic),prices);
         count++;
         attempts+=n;
         if (value==null) total=null;
         else if (total!=null) total+=value;
         return `<div class="infGrid">
-          ${piece}<span>${text}</span>
+          ${piece}<span class="infOptions">${current || '대상 옵션 없음'}</span>
           <span>${number(n)}회</span>
           <span><small>마력핵 </small>${number(n*10)}개</span>
           <span><small>제어기 </small>${number(conversions)}개</span>
           <strong>${n ? gold(value) : '달성 완료'}</strong>
         </div>`;
       }).join('');
-      get('Total').textContent = count
+      get('Total').innerHTML = count
         ? (count===slots.length ? '전체 합계' : count+' / '+slots.length+'칸 부분 합계')+' · 평균 '+number(attempts)+'회 · '+gold(total)
         : '계산 가능한 옵션이 없습니다.';
     }
