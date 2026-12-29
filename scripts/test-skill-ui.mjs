@@ -73,8 +73,11 @@ async function verifyPart2(width) {
     ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true, Tooltip:'메이저 코드 : 용맹의 세레나데 기본 효과의 20.0%' }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
     ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
   }, { combatSkills:{ data:[{ Name:'아리아', Level:1, Type:'드로우', SkillType:1,
-    DamageGem:{Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Name:'10레벨 광휘의 보석',Level:10},
+    DamageGem:{Icon:'https://cdn-lostark.game.onstove.com/test/damage.png',Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Icon:'https://cdn-lostark.game.onstove.com/test/haste.png',Name:'10레벨 광휘의 보석',Level:10},
     Tooltip:JSON.stringify({ Element_004:{ value:'마나 400 소모' }, Element_005:{value:'공격 타입 : 백 어택'} }) }] } });
+  await page.route('https://cdn-lostark.game.onstove.com/**', route => route.fulfill({
+    contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'
+  }));
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
@@ -96,12 +99,27 @@ async function verifyPart2(width) {
     await page.waitForURL(routingOrigin+pagePath({page:'character',name}),{timeout:4000});
     await page.goto(routingOrigin + pagePath({ page:'character', name, mode:'estimate', support:'bard' }));
     const panel = page.locator('#part2Panel');
-    await panel.getByText('절실한 구원',{exact:true}).first().waitFor({ timeout:5000 });
+    await page.locator('#xpSummary').getByText('절실한 구원',{exact:true}).first().waitFor({ timeout:5000 });
+    assert.deepEqual(await page.locator('.xpStats span').allTextContents(),['치명','특화','신속','기량']);
+    assert.equal(await panel.locator('.xpPiece').count(),16);
+    assert.equal(await panel.locator('.xpSeal img').getAttribute('src'),'https://cdn-lostark.game.onstove.com/EFUI_IconAtlas/Buff/Buff_113.png');
+    for (const [slot,file] of [['피해','damage'],['가속','haste']]) {
+      const img = panel.locator('.xpGem').filter({hasText:slot}).locator('img');
+      assert.equal(await img.getAttribute('src'),'https://cdn-lostark.game.onstove.com/test/'+file+'.png');
+      await img.evaluate(node=>node.decode());
+    }
+    const toggle = panel.locator('.xpToggle input');
+    const effects = panel.locator('.xpPiece > div + div').first();
+    await toggle.uncheck();
+    assert.equal(await effects.isVisible(),false);
+    await toggle.check();
+    assert.ok(await effects.isVisible());
+    await panel.getByText('장비 상세 표와 계산 기준',{exact:true}).click();
     await panel.getByText(/^장착 정보 ·/).click({timeout:3000});
     const gearRow = panel.locator('tr').filter({hasText:'운명의 성물'});
     assert.deepEqual((await gearRow.locator('td').allTextContents()).slice(-4),['—','—','2','4']);
     await panel.getByText('부위별 연마 · 마력 주입 효과',{exact:true}).click({timeout:3000});
-    assert.ok(await panel.getByText('기본 공격력 +1080',{exact:true}).isVisible());
+    assert.ok(await panel.locator('table').getByText('기본 공격력 +1080',{exact:true}).isVisible());
     for (const label of ['신속 16P','슬롯 +6','11레벨 성휘의 보석','10레벨 광휘의 보석']) {
       assert.ok((await panel.textContent()).includes(label),label);
     }

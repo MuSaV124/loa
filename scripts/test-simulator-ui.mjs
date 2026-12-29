@@ -10,7 +10,7 @@ const browser = await chromium.launch({
   args: ['--disable-gpu'],
   ...(chromePath ? { executablePath: chromePath } : {})
 });
-const css = await readFile(new URL('../public/style.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('./fixtures/legacy-simulator/style.css', import.meta.url), 'utf8');
 
 function simulatorMarkup({ mobile }) {
   return `<!doctype html>
