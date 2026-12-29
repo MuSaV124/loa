@@ -99,6 +99,7 @@ async function verifyPart2(width) {
   }));
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/skill-code') return route.fulfill({ json:{ code:'AB'.repeat(64) } });
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
       ok:true, apiVersion:'8.2.0', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
@@ -223,6 +224,17 @@ async function verifyPart2(width) {
     assert.match(await panel.locator('.skGems').innerText(),/Lv.11 피해/);
     assert.match(await panel.locator('.skGems').innerText(),/Lv.10 가속/);
     assert.equal(await panel.locator('.skNone').innerText(),'트라이포드 없음');
+    const copy = panel.getByRole('button',{name:'스킬 코드 복사'});
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:null, configurable:true}));
+    await copy.click();
+    const manual = panel.locator('.skCopy textarea');
+    await manual.waitFor({state:'visible',timeout:3500});
+    assert.equal(await manual.inputValue(),'AB'.repeat(64));
+    await page.route('**/api/skill-code?*', route=>route.fulfill({status:502,json:{error:'조회 실패'}}));
+    await copy.click();
+    await panel.locator('.skCopy a').waitFor({state:'visible',timeout:3500});
+    assert.equal(await manual.isVisible(),false);
+    assert.equal(await copy.isEnabled(),true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),true);
     if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/part2-combat-'+width+'.png', fullPage:true });
     await page.locator('#siteSimulatorLink').click();

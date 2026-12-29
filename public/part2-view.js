@@ -1,4 +1,4 @@
-import { skillTable } from './skill-view.js';
+import { skillTable, mountSkillCopy } from './skill-view.js';
 import { loadout } from './character-view.js';
 import { esc, fmt, tags, note } from './view-helpers.js';
 import { mountUpgrades } from './upgrade-view.js';
@@ -408,6 +408,7 @@ export function renderPart2(root, data, route) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();
   }
+  if (page === 'combat') mountSkillCopy(root, data.profile.CharacterName);
   if (page === 'simulator') mountUpgrades(root.querySelector('#upgrades'), data);
   const optimizer = root.querySelector('#statOptimizer');
   if (optimizer) mountOptimizer(optimizer, data);

@@ -67,3 +67,50 @@ export function skillTable({ skills, part2 }) {
       })
       .join('')}</div>`;
 }
+
+export function mountSkillCopy(root, name) {
+  const table = root.querySelector('.skTable');
+  if (!table || !name) return;
+  const bar = document.createElement('div');
+  bar.className = 'skCopy';
+  bar.innerHTML = `<span role="status" aria-live="polite"></span>
+    <a hidden target="_blank" rel="noopener">공식 전투정보실 ↗</a>
+    <button type="button">스킬 코드 복사</button>
+    <textarea hidden readonly rows="3" aria-label="스킬 코드"></textarea>`;
+  table.before(bar);
+  const [status, link, button, manual] = bar.children;
+  link.href = 'https://lostark.game.onstove.com/Profile/Character/' + encodeURIComponent(name);
+  button.onclick = async () => {
+    button.disabled = true;
+    status.textContent = '공식 스킬 코드 조회 중…';
+    manual.hidden = link.hidden = true;
+    manual.value = '';
+    try {
+      const response = await fetch('/api/skill-code?name=' + encodeURIComponent(name), {
+        signal: AbortSignal.timeout(16000),
+      });
+      if (!response.ok) throw Error();
+      const { code } = await response.json();
+      if (typeof code !== 'string' || !/^[a-f0-9]{128}$/i.test(code)) throw Error();
+      if (!bar.isConnected) {
+        status.textContent = '';
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(code);
+        status.textContent = '스킬 코드를 복사했습니다.';
+      } catch {
+        status.textContent = '아래 코드를 직접 복사해 주세요.';
+        manual.hidden = false;
+        manual.value = code;
+        manual.focus();
+        manual.select();
+      }
+    } catch {
+      status.textContent = '코드 조회 실패. 다시 시도해 주세요.';
+      link.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
