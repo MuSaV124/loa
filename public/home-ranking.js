@@ -1,0 +1,48 @@
+import { compilation, engravings, rankingDate } from './home-ranking-data.js';
+
+export function rankEngravings(entries) {
+  const rows = entries.filter(entry => entry.samples.length).map(entry => ({
+    ...entry,
+    min: Math.min(...entry.samples.map(([, , low]) => low)),
+    max: Math.max(...entry.samples.map(([, , low, high = low]) => high)),
+  })).sort((a, b) => b.max - a.max || a.name.localeCompare(b.name, 'ko'));
+  let rank = 0;
+  return rows.map((entry, index) => {
+    if (entry.max !== rows[index - 1]?.max) rank = index + 1;
+    return { ...entry, rank };
+  });
+}
+
+const number = value => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+const range = (min, max = min) => min === max ? number(min) : number(min) + ' ~ ' + number(max);
+
+export function mountRanking(panel) {
+  const rows = rankEngravings(engravings);
+  panel.innerHTML = `
+    <header><h2>직업각인 허수 배율</h2><span>최대 배율순 ↓</span><button type="button" aria-controls="rankList" aria-expanded="false">전체 보기</button></header>
+    <div id="rankList" class="rankList" role="region" aria-label="직업각인 순위" tabindex="0">
+      ${rows.map(({ name, job, icon, samples, rank, min, max }) => {
+        const secondary = samples.some(([, id, low, high = low]) => id === compilation && high === max);
+        return `<details>
+          <summary>
+            <b class="rankNo" data-rank="${rank}">${rank}</b>
+            <img width="34" height="34" alt="" loading="lazy" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${icon}">
+            <span class="rankName">${name}<small>${job}</small></span>
+            <strong>${range(min, max)}${secondary ? '<sup aria-label="종합표 포함">*</sup>' : ''}</strong>
+          </summary>
+          <div class="rankSources">${samples.map(([build, id, low, high]) =>
+            `<a href="https://www.inven.co.kr/board/lostark/${id}" target="_blank" rel="noopener noreferrer">
+              <span>${build}</span><b>${range(low, high)}</b><span>${id === compilation ? '종합표' : '인벤'} ↗</span>
+            </a>`).join('')}</div>
+        </details>`;
+      }).join('')}
+    </div>
+    <footer><span>${rankingDate} · 인벤 제보 ${rows.length}종</span><span>* 최고값에 종합표 포함</span></footer>
+    <p>세팅과 측정 시간이 다릅니다. 직각을 눌러 세팅별 기록과 출처를 확인하세요.</p>`;
+  const toggle = panel.querySelector("button");
+  toggle.addEventListener("click", () => {
+    const expanded = panel.classList.toggle("expanded");
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.textContent = expanded ? "접기" : "전체 보기";
+  });
+}

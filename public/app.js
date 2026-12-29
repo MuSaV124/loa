@@ -1,3 +1,4 @@
+import { mountRanking } from './home-ranking.js';
 import { pagePath, readPageRoute, validCharacterName } from './page-route.js';
 import { characterCard } from './character-view.js';
 import { renderPart2, initPart2Market, initClassPanel } from './part2-view.js';
@@ -158,6 +159,7 @@ async function render(force = false) {
     history.replaceState(null, '', pagePath({ page, name }));
   const home = page === 'home';
   document.body.dataset.sitePage = page;
+  if (page === 'home' && !$('homeRanking').childElementCount) mountRanking($('homeRanking'));
   document.body.classList.toggle('part2Mode', !home);
   message('');
   openSearch(home ? '' : page);
