@@ -143,8 +143,11 @@ try {
     if (url.endsWith('/markets/options')) return Response.json({Categories:[{Code:50000,CodeName:'재련 재료'},{Code:99,CodeName:'보석'},{Code:77,CodeName:'마력 주입 주문서'}]});
     if (url.endsWith('/markets/items') && JSON.parse(opts.body).CategoryCode === 77) {
       const page = JSON.parse(opts.body).PageNo;
-      return Response.json({PageSize:1,TotalCount:2,Items:[
-        {Id:page,Name:'반지 마력 주입 주문서 '+page+'등급',CurrentMinPrice:300,BundleCount:1}]});
+      return Response.json({PageSize:4,TotalCount:8,Items:[
+        {Id:50,Name:'1등급 반지 마력 주입 주문서',CurrentMinPrice:400,BundleCount:1},
+        {Id:51,Name:'6등급 귀걸이 마력 주입 주문서',CurrentMinPrice:40,BundleCount:1},
+        {Id:52,Name:'2등급 목걸이 마력 주입 주문서',CurrentMinPrice:0,BundleCount:1},
+        {Id:page,Name:page+'등급 반지 마력 주입 주문서',CurrentMinPrice:300,BundleCount:1}]});
     }
     if (url.endsWith('/markets/items')) return Response.json({Items:JSON.parse(opts.body).CategoryCode === 99 ? [
       {Id:3,Name:gemName(11),CurrentMinPrice:10,BundleCount:1},

@@ -105,6 +105,12 @@ async function verifyPart2(width) {
       route.fulfill({json:{achievement:{score:'10,000',grade:'표본'},titles:[{name:'크로체',date:'2026.12.25'}],roster:[{name:'다른표본',job:'바드',server:'루페온'}]}});
     if (url.pathname === '/api/skill-code') return route.fulfill({ json:{ code:'AB'.repeat(64) } });
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
+    if (url.searchParams.get('kind') === 'scroll') return route.fulfill({json:{
+      ok:true,apiVersion:'8.2.0',updatedAt:new Date().toISOString(),items:[
+        {name:'1등급 목걸이 마력 주입 주문서',price:9999,bundleCount:1},
+        {name:'1등급 목걸이 마력 주입 주문서',price:url.searchParams.has('force')?2222:1111,bundleCount:1},
+        {name:'2등급 반지 마력 주입 주문서',price:900000000,bundleCount:1},
+      ]}});
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
       ok:true, apiVersion:'8.2.0', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.get('kind')==='gem'?1:10, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
@@ -313,6 +319,24 @@ async function verifyPart2(width) {
     assert.equal(await materials.locator('img').count(),10);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(process.env.UPGRADE_PREVIEW) await page.locator('#marketPanel').screenshot({path:'tmp/market-'+width+'.png'});
+    await page.locator('[data-market-tab="scroll"]').click();
+    await page.locator('#scrollMarket button:enabled').waitFor({timeout:5000});
+    const scrolls = page.locator('.scRow');
+    assert.equal(await scrolls.count(),5);
+    await page.locator('#scPhase').selectOption('1');
+    assert.match(await scrolls.first().innerText(),/1,111 G[\s\S]*주문서 구매/);
+    assert.match(await scrolls.nth(1).innerText(),/매물 없음/);
+    await page.locator('#scrollMarket button').click();
+    await scrolls.first().getByText(/2,222 G/).first().waitFor({timeout:5000});
+    await page.locator('#scReroll').selectOption('3');
+    await scrolls.first().locator('summary').click();
+    assert.match(await scrolls.first().innerText(),/평균 변성/);
+    await page.locator('#scSlot').selectOption({index:await page.locator('#scSlot option').count()-1});
+    await page.locator('#scPhase').selectOption('1');
+    assert.match(await scrolls.nth(1).locator('.scDecision').innerText(),/직접 주입/);
+    await page.locator('#scPhase').selectOption('9');
+    assert.match(await scrolls.nth(1).innerText(),/위상 하락/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.locator('[data-market-tab="gem"]').click();
     assert.equal(await page.locator('#part2GemMarket .priceCell').count(),12);
     await page.locator('#part2GemMarket').getByText(/12,345 G/).last().waitFor({timeout:5000});

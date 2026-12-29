@@ -30,7 +30,7 @@
     <link rel="manifest" href="/brand/site.webmanifest" />
     <link rel="stylesheet" href="/brand/part2.css?v=8.2.0" />
     <link rel="stylesheet" href="/brand/upgrade.css?v=8.2.0" />
-    <link rel="stylesheet" href="/brand/workspace.css?v=22" />
+    <link rel="stylesheet" href="/brand/workspace.css?v=23" />
   </head>
   <body data-site-page="home">
     <main id="siteContent" class="wrap">
@@ -123,8 +123,12 @@
       </div>
       <section class="panel p2" id="marketPanel" hidden>
         <h2>거래소 시세</h2>
+        <div class="scTabs">
         <button type="button" data-market-tab="material">성장 재료</button>
         <button type="button" data-market-tab="gem">보석</button>
+        <button type="button" data-market-tab="scroll">마력 주입 주문서</button>
+        </div>
+        <div id="scrollMarket" hidden></div>
         <div id="part2MaterialMarket"></div>
         <div id="part2GemMarket" hidden></div>
       </section>
@@ -135,6 +139,6 @@
       </footer>
     </main>
 
-    <script type="module" src="/app.js?v=8.2.0-ui15"></script>
+    <script type="module" src="/app.js?v=8.2.0-ui16"></script>
   </body>
 </html>

@@ -5,11 +5,19 @@ export const thresholds = [0,1100,2200,4750,6100,7500,9600,12700,16100];
 export const stage = power => thresholds.filter(n=>power>=n).length;
 // Per active gem, in percentage points. Derived from 11 identical gems.
 const gemEffects = {8:4.77,9:5.42,10:6.1,11:6.82,12:7.19};
-const caps = [null,56,62,67,73,100,108,115,170,180,190];
-export function phaseCost(level, relic) {
-  if (!Number.isInteger(level) || !caps[level]) return null;
+export function phaseRule(level) {
+  if (!Number.isInteger(level) || level < 1 || level > 10) return null;
   const p = level<5 ? .027 : level<8 ? .018 : .01;
-  const attempts = (1-(1-p)**caps[level])/p;
+  const xp = level < 5 ? 180 : level < 8 ? 140 : 100;
+  const required = 9000+1000*level;
+  const rerollP = level < 5 ? .0065 : level < 8 ? .0045 : .0025;
+  return {p, cap: Math.ceil(required/xp), rerollP, units: Math.ceil(required/(xp/4))};
+}
+export function phaseCost(level, relic) {
+  const rule = phaseRule(level);
+  if (!rule) return null;
+  const {p, cap} = rule;
+  const attempts = (1-(1-p)**cap)/p;
   return { attempts, gold:attempts*(relic?3000:1000), needs:[[MATERIALS[relic?5:6],attempts*10]] };
 }
 

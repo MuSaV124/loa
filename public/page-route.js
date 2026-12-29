@@ -1,7 +1,7 @@
 const characterPages = new Set(['character', 'nodes', 'combat']);
 const supportOptions = new Set(['none', 'bard', 'artist', 'paladin', 'valkyrie']);
 const recommendationModes = new Set(['auto', 'estimate', 'theory', 'shortage', 'unverified']);
-const marketCategories = new Set(['accessory', 'avatar', 'engraving', 'gem', 'material', 'crystal']);
+const marketCategories = new Set(['accessory', 'avatar', 'engraving', 'gem', 'material', 'scroll', 'crystal']);
 
 export function validCharacterName(value) {
   const name = typeof value === 'string' ? value.trim() : '';

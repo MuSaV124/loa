@@ -226,3 +226,35 @@ for (const bad of [makeOrb('뇌운의 보주',4,1),makeOrb('뇌운의 보주',5,
   makeOrb('뇌운의 보주',5,-1),makeOrb('미등록 보주',4,1000)]) {
   assert.ok(Number.isNaN(orbEffect(bad).points));
 }
+
+{
+const {outcomes,scrollEstimate} = await import('../public/scroll-model.js');
+// Independent binomial checks: at least one qualifying power plus
+// two damage-or-power lines, or two distinct power lines.
+const a=.045*.055, b=.045*.16, c=.115*.16, d=.045*.68;
+const expected=[c**3-(c-a)**3,3*a*a-2*a**3,c**3-(c-b)**3,
+  1-(1-a)**3-3*a*(1-d)**2,1-(1-b)**3-3*b*(1-d)**2];
+for (let i=0;i<5;i++) {
+  const p=expected[i], rank=i+1;
+  assert.ok(Math.abs(outcomes(rank,0)[0]-p)<1e-14);
+  const direct=scrollEstimate(rank,1);
+  assert.ok(Math.abs(scrollEstimate(rank,11).attempts-1/p)<1e-5);
+  assert.ok(direct.attempts>=direct.phaseOnly && direct.attempts>=1/p-1e-5);
+  for (let k=0;k<=3;k++) {
+    const dist=outcomes(rank,k);
+    assert.ok(Math.abs(dist.reduce((sum,x)=>sum+x,0)-1)<1e-12);
+    assert.ok(scrollEstimate(rank,1,k).attempts<=direct.attempts);
+  }
+}
+// For one phase left, sum the capped geometric distribution of phase
+// completion times and the expected residual wait for the option.
+const prob=expected[4];
+let joint=0;
+for(let n=1;n<=62;n++){
+  const weight=.973**(n-1)*(n===62?1:.027);
+  joint+=weight*(n+(1-prob)**n/prob);
+}
+assert.ok(Math.abs(scrollEstimate(5,2).attempts-joint)<1e-6);
+assert.throws(()=>scrollEstimate(6));
+assert.throws(()=>scrollEstimate(1,0));
+}

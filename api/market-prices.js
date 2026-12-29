@@ -18,19 +18,23 @@ async function scrollPrices(apiKey) {
     list.find(x => /마력주입/.test(normalized(x.CodeName))) ||
     list.find(x => x.Code === 50000);
   if (!category) throw Error('주문서 분류 미확인');
-  const items = [];
-  for (let page = 1; page <= 4; page++) {
+  const quotes = new Map();
+  for (let page = 1; page <= 10; page++) {
     const result = await requestLostArk(apiKey, HOST+'items', {method:'POST',body:{
       Sort:'CURRENT_MIN_PRICE',SortCondition:'ASC',CategoryCode:category.Code,ItemName:'마력 주입 주문서',PageNo:page
     }});
     for (const row of result.Items ?? []) {
       const name = normalized(row.Name);
-      if (!/목걸이|반지|귀걸이/.test(name) || !name.includes('주문서')) continue;
-      items.push({name:row.Name,id:row.Id,icon:row.Icon,grade:row.Grade,
+      if (!/^[1-5]등급(목걸이|반지|귀걸이)마력주입주문서$/.test(name) ||
+          !Number.isFinite(row.CurrentMinPrice) || row.CurrentMinPrice <= 0 || row.BundleCount !== 1) continue;
+      if ((quotes.get(name)?.price ?? Infinity) <= row.CurrentMinPrice) continue;
+      quotes.set(name,{name:row.Name,id:row.Id,icon:row.Icon,grade:row.Grade,
         price:row.CurrentMinPrice, bundleCount:row.BundleCount});
     }
     if (!result.Items?.length || page * (result.PageSize || 10) >= result.TotalCount) break;
+    if (page === 10) throw Error('주문서 목록 조회 미완료');
   }
+  const items = [...quotes.values()];
   return {ok:true,apiVersion:API_VERSION,mode:'part2',category:category.CodeName,items,updatedAt:new Date().toISOString()};
 }
 export async function part2Market(apiKey,query) {

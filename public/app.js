@@ -1,3 +1,4 @@
+import { mountScrollMarket } from './scroll-view.js';
 import { mountRanking } from './home-ranking.js';
 import { pagePath, readPageRoute, validCharacterName } from './page-route.js';
 import { characterCard, mountProfileRecords } from './character-view.js';
@@ -238,17 +239,15 @@ async function render(force = false) {
   }
 }
 function market(kind) {
-  const gem = kind === 'gem';
-  const panel = $(gem ? 'part2GemMarket' : 'part2MaterialMarket');
-  if (!panel.childElementCount) initPart2Market(panel, gem ? 'gem' : 'material');
+  const panels = {gem:'part2GemMarket', material:'part2MaterialMarket', scroll:'scrollMarket'};
+  if (!Object.hasOwn(panels, kind)) kind = 'material';
+  for (const [key,id] of Object.entries(panels)) $(id).hidden = kind !== key;
+  const panel = $(panels[kind]);
+  if (kind === 'scroll') mountScrollMarket(panel,currentData);
+  else if (!panel.childElementCount) initPart2Market(panel, kind);
   else panel.dispatchEvent(new Event('market-resume'));
-  $('part2GemMarket').hidden = kind !== 'gem';
-  $('part2MaterialMarket').hidden = kind === 'gem';
-  document
-    .querySelectorAll('[data-market-tab]')
-    .forEach((el) =>
-      el.setAttribute('aria-pressed', String(el.dataset.marketTab === (kind === 'gem' ? 'gem' : 'material'))),
-    );
+  document.querySelectorAll('[data-market-tab]').forEach(el =>
+    el.setAttribute('aria-pressed', String(el.dataset.marketTab === kind)));
 }
 document.addEventListener('click', (event) => {
   const link = event.target.closest('a[data-route]');

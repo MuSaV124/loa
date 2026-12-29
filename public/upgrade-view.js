@@ -111,6 +111,7 @@ export function mountUpgrades(root, data) {
       <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option value="${k}">${categoryName(k)}</option>`).join('')}</select></label>
     </div>
     <details id="upPaths" open><summary>부위별 추천 순서</summary><div id="upPathRows"></div></details>
+    <a data-route href="/market?category=scroll" class="scrollLink">위상 직접 주입 vs 주문서 최저가 비교 ↗</a>
     <details id="upCustom"><summary>직접 비교·수정</summary>
       <div class="upActions"><label>대상<select id="upItem"></select></label>
       <button id="upApply" type="button">선택</button><button id="upModify" type="button">수정</button>

@@ -1706,3 +1706,41 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 #upgrades #upCustom label {max-width:100%;flex:1 1 300px}
 #upgrades #upCustom select {width:100%;min-width:0}
 @media(max-width:780px){ #upTop {grid-template-columns:1fr} }
+
+.scrollLink {display:inline-block;margin:10px 0;color:var(--pick-purple-text);font-weight:700}
+.scHead,.scFields {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.scHead {justify-content:space-between;margin:20px 0 14px}
+.scHead h3 {margin:0}
+.scFields label {flex:1 1 100px;max-width:230px}
+.scFields label:last-child {flex-basis:185px}
+.scGrid {display:grid;grid-template-columns: 1.6fr 1fr 1fr 1fr;align-items:center;gap:10px;text-align:right;font-variant-numeric:tabular-nums}
+.scGrid span:first-child {text-align:left}
+.scLabels,.scNote {font-size:13px;color:var(--pick-muted);padding:12px 0}
+#marketPanel .scRow {padding:0;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+#marketPanel .scRow summary {display:grid;padding:15px 0;font-size:15px;font-weight:700;cursor:pointer;color:var(--ink)}
+.scRow summary:hover,.scRow[open] summary {background:var(--panel2)}
+.scTarget strong:after {content:' ⌄';color:var(--pick-muted)}
+.scRow[open] .scTarget strong:after {content:' ⌃'}
+.scGrid small {display:block;font-weight:500;margin-top:4px;font-size:12px;line-height:1.45}
+.scGrid span:nth-child(2) small,.scGrid span:nth-child(3) small {display:none}
+.scDecision b {display:inline-block;padding:5px 9px;background:var(--panel2);border-radius:7px;font-size:14px}
+.scDecision.buy b {color:var(--pick-purple-text);background:var(--pick-card)}
+.scDecision.roll b {color:var(--mint)}
+.scNote {line-height:1.8}
+@media(max-width:800px) {
+  .scLabels {display:none}
+  #marketPanel .scRow summary {grid-template-columns:1fr 1fr;font-size:14px}
+  .scGrid span:nth-child(2) small,.scGrid span:nth-child(3) small {display:block}
+  .scGrid span:nth-child(2) {text-align:left}
+  .scDecision {grid-column:2;grid-row:1}
+  .scDecision small {font-size:11px}
+  .scFields label {max-width:none}
+  .scTarget small {word-break:keep-all}
+}
+
+#marketPanel .scTabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#marketPanel .scTabs [data-market-tab] {width:100%;min-width:0;padding-inline:3px}
+@media(max-width:520px) {
+  #marketPanel .scTabs [data-market-tab] {font-size:12px;white-space:normal}
+  .scTarget small {font-size:11px}
+}
