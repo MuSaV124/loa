@@ -1,6 +1,6 @@
 import { mountRanking } from './home-ranking.js';
 import { pagePath, readPageRoute, validCharacterName } from './page-route.js';
-import { characterCard } from './character-view.js';
+import { characterCard, mountProfileRecords } from './character-view.js';
 import { renderPart2, initPart2Market, initClassPanel } from './part2-view.js';
 import { VERSION, RULESET } from './part2-rules.js';
 
@@ -95,7 +95,7 @@ window.addEventListener(
   { passive: true },
 );
 drawRecent();
-const cacheKey = 'xxapick-v2-' + VERSION;
+const cacheKey = 'xxapick-v3-' + VERSION;
 function message(text, retry = false) {
   $('message').textContent = text;
   show('message', !!text);
@@ -214,11 +214,8 @@ async function render(force = false) {
       else link.removeAttribute('aria-current');
     }
     if (page === 'character' && !data.part2.legacy) {
-      $('xpSummary').innerHTML = characterCard(data, [
-        ['스펙업 효율표', '예상 전투력과 비용 비교', $('characterUpgradeLink').href],
-        ['특성 최적화', '추천 분배와 현재 세팅 비교', $('characterNodesLink').href],
-        ['스킬', '보석과 트라이포드 확인', $('characterCombatLink').href],
-      ]);
+      $('xpSummary').innerHTML = characterCard(data);
+      mountProfileRecords($('xpSummary'), data.profile.CharacterName);
       $('xpSummary').hidden = false;
     }
     if (data !== currentData) {

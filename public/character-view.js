@@ -1,26 +1,57 @@
+import { pagePath } from './page-route.js';
 import { engravingIcon } from './engraving-icons.js';
 import { INFUSION_SLOTS, WEAPON_SLOTS, ARMOR_SLOTS, proficiency } from './part2-rules.js';
 import { esc, fmt, tags } from './view-helpers.js';
 
-const picture = (url, fallback = '') =>
-  /^https:\/\//i.test(url || '') ? `<img alt="" src="${esc(url)}">` : esc(fallback);
+const picture = (url) =>
+  /^https:\/\//i.test(url || '') ? `<img alt="" src="${esc(url)}">` : '';
 const traits = ['치명', '특화', '신속', '기량'];
-export function characterCard({ profile: p, part2: m, arkPassive }, links) {
-  const pair = (label, value) => `<div><span>${label}</span><b>${esc(value || '—')}</b></div>`;
-  // The API may prefix the title with an in-game emoticon tag.
-  const title = String(p.Title ?? '').replace(/<[^>]*>/g, '').trim();
-  const bonus = proficiency(m.proficiency);
-  return `<div class="xpHero"><div class="xpPicture">${picture(p.CharacterImage, p.CharacterClassName)}</div>
-    <div class="xpBio"><div class="xpBadges">${[p.ServerName, p.CharacterClassName, arkPassive?.Title]
-      .filter(Boolean)
-      .map((v) => '<span>' + esc(v) + '</span>')
-      .join('')}</div>
-    ${title ? '<small>' + esc(title) + '</small>' : ''}<h1>${esc(p.CharacterName)}</h1>
-    <div class="xpPower">${pair('공식 전투력', p.CombatPower)}${pair('아이템 레벨', p.ItemAvgLevel)}</div>
-    <div class="xpStats">${traits.map((k) => pair(k, m.stats.find((s) => s.name === k)?.value ?? (k === '기량' ? fmt(m.proficiency) : null))).join('')}</div>
-    <div class="xpMeta">${pair('원정대', fmt(p.ExpeditionLevel))}${pair('전투 레벨', fmt(m.level))}${pair('길드', p.GuildName)}${pair('영지', p.TownName)}</div></div></div>
-    <aside class="xpBox xpActions"><h2>성장 분석</h2>${pair('기량 피해 증가', bonus ? '+' + fmt(bonus.damage) + '%' : '미확인')}
-    ${links.map(([name, desc, url]) => `<a data-route href="${esc(url)}"><b>${name} ↗</b><span>${desc}</span></a>`).join('')}</aside>`;
+const pair = (label, value) => `<div><span>${label}</span><b>${esc(value ?? '—')}</b></div>`;
+const clean = value => String(value ?? '').replace(/<[^>]*>/g, '').trim();
+const box = (label, content) => content ? `<section class="xpBox"><h2>${label}</h2>${content}</section>` : '';
+
+export function characterCard({ profile: p, part2: m, arkPassive, arkGrid }) {
+  const title = clean(p.Title);
+  const emblems = (p.Decorations?.Emblems || []).map(icon => picture(icon)).join('');
+  const cores = m.grid.map(text => {
+    const [name, ...notes] = text.split(' · ');
+    const core = arkGrid?.Slots?.find(x => x.Name === name);
+    const label = name.split(' : ')[1] || name;
+    return `<div class="xpCore" data-grade="${esc(core?.Grade)}" title="${esc([core?.Grade, name, ...notes].filter(Boolean).join(' · '))}">
+      ${picture(core?.Icon)}<b>${core?.Point != null ? fmt(core.Point) + 'P' : ''}</b><span>${esc(label)}</span></div>`;
+  }).join('');
+  const stat = k => m.stats.find(s => s.name === k)?.value;
+  return `<section class="xpHero">
+    <div class="xpPicture">${picture(p.CharacterImage)}</div>
+    <div class="xpBio">
+      <div class="xpBadges">Lv. ${fmt(m.level)} · ${esc(p.CharacterClassName)} ${arkPassive?.Title ? '<span>' + esc(arkPassive.Title) + '</span>' : ''}</div>
+      ${title ? '<small>' + esc(title) + '</small>' : ''}<h1>${esc(p.CharacterName)}</h1>
+      <div class="xpPower">${pair('아이템 레벨', p.ItemAvgLevel)}${pair('공식 전투력', p.CombatPower)}</div>
+      <div class="xpMeta">${pair('서버', p.ServerName)}${pair('원정대', fmt(p.ExpeditionLevel))}${p.HonorPoint != null ? pair('명예', p.HonorPoint) : ''}${pair('길드', p.GuildName)}${pair('영지', p.TownName)}</div>
+    </div><div class="xpMedals">${emblems}</div>
+  </section>
+  ${cores ? '<section class="xpBox xpCores" aria-label="아크 그리드">' + cores + '</section>' : ''}
+  <section class="xpBox xpStats" aria-label="전투 특성">${traits.map(k => pair(k, stat(k) ?? (k === '기량' ? fmt(m.proficiency) : null))).join('')}</section>
+  <div class="xpRecords" hidden></div>`;
+}
+
+export async function mountProfileRecords(container, name) {
+  const slot = container.querySelector('.xpRecords');
+  try {
+    const response = await fetch('/api/profile-records?name=' + encodeURIComponent(name));
+    if (!response.ok) return;
+    const { achievement, titles = [], roster = [] } = await response.json();
+    if (!slot.isConnected || (!achievement && !titles.length && !roster.length)) return;
+    const records = titles.map(t => `<li><b>${esc(t.name)}</b><small>${esc(t.raid)}</small><time>${esc(t.date)}</time></li>`).join('');
+    const characters = roster.map(c => `<li><a data-route href="${esc(pagePath({page: 'character', name: c.name}))}"><b>${esc(c.name)}</b> <small>${esc(c.job)} · ${esc(c.server)}</small></a></li>`).join('');
+    slot.innerHTML = (achievement ? `<div class="xpAchievement"><span>업적</span><b>${esc(achievement.grade)}</b>${esc(achievement.score)}</div>` : '') +
+      (records ? `<details><summary>칭호 획득 기록 <b>${titles.length}</b></summary><ul>${records}</ul></details>` : '') +
+      (characters ? `<details><summary>다른 보유 캐릭터 <b>${roster.length}</b></summary><ul>${characters}</ul></details>` : '');
+    slot.classList.add('xpBox');
+    slot.hidden = false;
+  } catch {
+    // Supplemental records must not block equipment or character navigation.
+  }
 }
 
 const ranks = new Map([
@@ -58,15 +89,13 @@ function effectLines(values, label, grades = []) {
   return `<div><small>${label}</small>${lines.join('')}</div>`;
 }
 
-export function loadout({ part2: m, equipment, arkGrid, skills }) {
+export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
   const iconsBySkill = new Map((skills || []).map((skill) => [skill.Name, skill]));
   const gemPicture = (g) => {
     const skill = iconsBySkill.get(g.skill);
     const gem = g.slot === '피해' ? skill?.DamageGem : g.slot === '가속' ? skill?.HasteGem : null;
     return picture(gem?.Icon);
   };
-  const box = (label, body) =>
-    `<div class="xpBox"><h2>${label}</h2>${body || '확인된 항목이 없습니다.'}</div>`;
   const books = m.books
     .map(
       (
@@ -75,16 +104,10 @@ export function loadout({ part2: m, equipment, arkGrid, skills }) {
     <small>${esc(b.grade)} · Lv. ${fmt(b.level)}</small><i>${Array.from({ length: 7 }, (_, i) => '<em class="' + (i < b.enhanceLevel ? 'on' : '') + '"></em>').join('')}</i></summary>${esc(b.description)}</details>`,
     )
     .join('');
-  const grid = m.grid
-    .map((name) => {
-      const core = arkGrid?.Slots?.find((x) => x.Name === name);
-      return `<div class="xpCore" data-grade="${esc(core?.Grade)}">${picture(core?.Icon)}<div><small>${core?.Grade ? esc(core.Grade)+" · " : ""}${esc(name.split(' : ')[0])}</small><b>${esc(name.split(' : ')[1] || name)}</b></div>${core?.Point != null ? fmt(core.Point) + 'P' : ''}</div>`;
-    })
-    .join('');
   const gems = m.gems
     .map(
       (g) =>
-        `<div class="xpGem ${g.slot === '피해' ? 'hit' : ''}" title="${esc(g.name)}"><div class="xpJewel">${gemPicture(g)}<b>${fmt(g.level)}</b></div><strong>${esc(g.slot)}</strong><span>${esc(g.skill)}</span></div>`,
+        `<div class="xpGem ${g.slot === '피해' ? 'hit' : ''}" title="${esc(g.skill)} · ${esc(g.name)}"><div class="xpJewel">${gemPicture(g)}<b>${fmt(g.level)}</b></div><strong>${esc(g.slot)}</strong><span>${esc(g.skill)}</span></div>`,
     )
     .join('');
   const pending = [...m.gear],
@@ -107,14 +130,45 @@ export function loadout({ part2: m, equipment, arkGrid, skills }) {
       : '';
     const polishColumn = effectLines(item.polishEffects, '연마 옵션', grades.polish)
       || '<div><small>연마 옵션</small><div>' + polishNotice + '</div></div>';
-    return `<div class="xpPiece${infusion ? ' xpAccessory' : ''}"><div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">${picture(raw?.Icon)}<b>${type}</b>
-      ${infusion ? '<strong class="xpPhase">'+phase+'</strong>' : ''}
-      <small>${esc(item.grade)} ${fmt(item.itemLevel)}</small>
-      <small>${infusion ? '' : '재련 +' + fmt(item.enhanceLevel) + ' · '}${polish}</small></div>
+    return `<div class="xpPiece${infusion ? ' xpAccessory' : ''}">
+      <div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">
+        <div class="xpSlot">${picture(raw?.Icon)}<small>${fmt(item.itemLevel)}</small></div>
+        <div><b>${esc(type)}</b><small>${esc(item.grade)}</small></div>
+        <div class="xpLevels"><b>${infusion ? phase : '재련 +' + fmt(item.enhanceLevel)}</b><small>${polish}</small></div>
+      </div>
       <div class="xpOptions">${infusionColumn}${polishColumn}</div></div>`;
   }
-  return `<div class="xpBoard"><div class="xpStack">${box('각인', books)}${box('아크 그리드', grid)}
-  ${box('아크 패시브', m.combatStats.map((s) => '<div class="xpPoint">' + esc(s.name) + '<b>' + fmt(s.point) + 'P</b></div>').join('') + tags(m.enlightenment))}</div>
-  <div class="xpStack">${box('보석', gems ? '<div class="xpGems">' + gems + '</div>' : '')}
-  <label class="xpToggle"><input type="checkbox" checked> 장비·장신구 옵션 표시</label><div class="xpColumns">${box('장비', [...ARMOR_SLOTS, ...WEAPON_SLOTS].map(piece).join(''))}${box('장신구', ['목걸이', '귀걸이', '귀걸이', '반지', '반지', '팔찌', '인장', '성물'].map(piece).join(''))}</div></div></div>`;
+  const orb = icons.find(x => x.Type === '보주');
+  const paradise = String(orb?.Tooltip || '').match(/달성 최대 낙원력\s*:\s*([\d,]+)/)?.[1];
+  const orbRow = orb ? `<div class="xpOrb xpItem" data-grade="${esc(orb.Grade)}">${picture(orb.Icon)}<b>${esc(orb.Name)}</b>${paradise ? '<small>낙원력 ' + fmt(Number(paradise.replaceAll(',', ''))) + '</small>' : ''}</div>` : '';
+  const stat = key => m.stats.find(x => x.name === key)?.value;
+  const bonus = proficiency(m.proficiency);
+  const basic = ['공격력', '최대 생명력'].filter(k => stat(k) != null)
+    .map(k => pair(k, fmt(Number(String(stat(k)).replaceAll(',', ''))))).join('') +
+    (bonus ? pair('기량 피해 증가', '+' + fmt(bonus.damage) + '%') : '');
+  const effects = (arkGrid?.Effects || []).map(e => {
+    const value = clean(e.Tooltip).match(/[+-][\d,.]+%?/g)?.at(-1);
+    return pair(e.Name + (e.Level == null ? '' : ' Lv.' + fmt(e.Level)), value);
+  }).join('');
+  const passive = m.combatStats.map(s => pair(s.name, fmt(s.point) + 'P')).join('');
+  const avatarList = (raw?.ArmoryAvatars || raw?.Avatars || []).map(a =>
+    `<div class="xpExtra xpItem" data-grade="${esc(a.Grade)}">${picture(a.Icon)}<div><small>${esc(a.Type)}</small><b>${esc(a.Name)}</b></div></div>`).join('');
+  const collectibles = (raw?.Collectibles || []).map(c =>
+    `<div class="xpExtra">${picture(c.Icon)}<div><b>${esc(c.Type)}</b><small>${fmt(c.Point)} / ${fmt(c.MaxPoint)}</small></div></div>`).join('');
+  const group = (label, items) => items ? `<details class="xpExtraGroup"><summary>${label}</summary><div>${items}</div></details>` : '';
+  return `<div class="xpBoard">
+    <section class="xpBox xpEquipment">
+      <label class="xpToggle"><input type="checkbox"> 옵션 상세</label>
+      <div class="xpColumns">
+        <div><h2>장비</h2>${[...ARMOR_SLOTS, ...WEAPON_SLOTS].map(piece).join('')}</div>
+        <div><h2>장신구</h2>${['목걸이', '귀걸이', '귀걸이', '반지', '반지', '팔찌', '인장', '성물'].map(piece).join('')}</div>
+      </div>${orbRow}
+    </section>
+    ${gems ? '<section class="xpBox xpGemBar"><label><input type="checkbox"> 스킬명</label><h2>보석</h2><div class="xpGems">' + gems + '</div></section>' : ''}
+    <div class="xpBottom">
+      <div class="xpStack">${box('기본 능력치', basic)}${box('전투 특성', passive)}${group('아크 패시브', m.enlightenment.length ? tags(m.enlightenment) : '')}</div>
+      <div class="xpStack">${box('각인', books)}${box('젬 효과', effects)}</div>
+    </div>
+    ${group('아바타', avatarList)}${group('수집형 포인트', collectibles)}
+  </div>`;
 }

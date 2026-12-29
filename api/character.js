@@ -50,7 +50,7 @@ function setCharacterCache(key, data) {
 }
 
 async function loadCharacterData(name, apiKey) {
-  const url = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}?filters=profiles+equipment+arkpassive+engravings+avatars`;
+  const url = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}?filters=profiles+equipment+arkpassive+engravings+avatars+collectibles`;
   const arkGridUrl = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}/arkgrid`;
   const combatSkillsUrl = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(name)}/combat-skills`;
 

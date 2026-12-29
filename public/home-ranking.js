@@ -24,15 +24,15 @@ export function mountRanking(panel) {
   const pending = engravings.filter(entry => !entry.samples.length)
     .sort((a, b) => a.job.localeCompare(b.job, 'ko') || a.name.localeCompare(b.name, 'ko'));
   panel.innerHTML = `
-    <header><h2>직업각인 허수 배율</h2><span>최대 배율순 ↓</span><button type="button" aria-controls="rankList" aria-expanded="false">전체 보기</button></header>
+    <header><h2>직업각인 배율 순위</h2><span>허수 최고값순 ↓</span><button type="button" aria-controls="rankList" aria-expanded="false">전체 보기</button></header>
     <div id="rankList" class="rankList" role="region" aria-label="직업각인 순위" tabindex="0">
-      ${rows.map(({ name, job, icon, samples, rank, min, max }) => {
+      ${rows.map(({ name, job, icon, samples, rank, min, max, approximate, estimated }) => {
         const secondary = samples.some(([, id, low, high = low]) => id === compilation && high === max);
         return `<details>
           <summary>
             <b class="rankNo" data-rank="${rank}">${rank}</b>
             ${identity(name, job, icon)}
-            <strong>${range(min, max)}${secondary ? '<sup aria-label="종합표 포함">*</sup>' : ''}</strong>
+            <strong><span>${estimated ? '추정 ' : approximate ? '약 ' : ''}${min === max ? '' : number(min) + ' ~ '}</span>${number(max)}${secondary ? '<sup aria-label="종합표 포함">*</sup>' : ''}</strong>
           </summary>
           <div class="rankSources">${samples.map(([build, id, low, high]) =>
             `<a href="https://www.inven.co.kr/board/lostark/${id}" target="_blank" rel="noopener noreferrer">
@@ -50,8 +50,7 @@ export function mountRanking(panel) {
           </div>`).join('')}
       </section>` : ''}
     </div>
-    <footer><span>${rankingDate} · 배율 ${rows.length} / ${engravings.length}종</span><span>* 최고값에 종합표 포함</span></footer>
-    <p>세팅과 측정 시간이 다릅니다. 직각을 눌러 세팅별 기록과 출처를 확인하세요.</p>`;
+    <footer><span>${rankingDate} · 인벤 ${rows.length} / ${engravings.length}종</span><span>* 인벤 종합표 포함</span></footer>`;
   const toggle = panel.querySelector("button");
   toggle.addEventListener("click", () => {
     const expanded = panel.classList.toggle("expanded");

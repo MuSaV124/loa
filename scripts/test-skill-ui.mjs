@@ -87,6 +87,8 @@ async function verifyPart2(width) {
       CombatPower:'5,432.10', Stats:[{ Type:'기량', Value:'100' },{Type:'신속',Value:'1650',Tooltip:['스킬 재사용 대기시간이 35.4% 감소합니다.']},
         {Type:'치명',Value:'75',Tooltip:['치명타 적중률이 2.7% 증가합니다.']},
         {Type:'특화',Value:'1550',Tooltip:['파티원에게 적용되는 용맹의 세레나데 스킬의 버프 효율이 28% 증가합니다.','세레나데 게이지 획득량이 25% 증가합니다.']}] },
+    Collectibles: [{ Type:'모코코 씨앗', Point:100, MaxPoint:200 }],
+    ArmoryAvatars: [{ Type:'머리 아바타', Name:'표본 모자' }],
     ArmoryEquipment: [{ Type:'성물', Name:'운명의 성물', EnchantLevel:4,
       Tooltip:JSON.stringify({a:{type:'ItemPartBox',value:{Element_000:'[연마] 2단계',Element_001:'기본 공격력 +1080'}}}) }],
     ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true, Tooltip:'메이저 코드 : 용맹의 세레나데 기본 효과의 20.0%' }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
@@ -99,6 +101,8 @@ async function verifyPart2(width) {
   }));
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/profile-records') return width < 600 ? route.fulfill({status:502,json:{}}) :
+      route.fulfill({json:{achievement:{score:'10,000',grade:'표본'},titles:[{name:'크로체',date:'2026.12.25'}],roster:[{name:'다른표본',job:'바드',server:'루페온'}]}});
     if (url.pathname === '/api/skill-code') return route.fulfill({ json:{ code:'AB'.repeat(64) } });
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
@@ -137,8 +141,17 @@ async function verifyPart2(width) {
     }
     const toggle = panel.locator('.xpToggle input');
     const effects = panel.locator('.xpPiece > div + div').first();
-    await toggle.uncheck();
+    assert.equal(await toggle.isChecked(), false);
     assert.equal(await effects.isVisible(),false);
+    await panel.getByText('수집형 포인트',{exact:true}).click();
+    assert.ok(await panel.getByText('100 / 200',{exact:true}).isVisible());
+    await panel.getByText('아바타',{exact:true}).first().click();
+    assert.ok(await panel.getByText('표본 모자',{exact:true}).isVisible());
+    if (width >= 600) {
+      await page.locator('.xpRecords summary').first().click();
+      assert.ok(await page.getByText('크로체',{exact:true}).isVisible());
+      assert.equal(await page.locator('.xpRecords a').getAttribute('href'),pagePath({page:'character',name:'다른표본'}));
+    } else assert.ok(await page.locator('.xpRecords').isHidden());
     await toggle.check();
     assert.ok(await effects.isVisible());
     await panel.getByText('장비 상세 표와 계산 기준',{exact:true}).click();
