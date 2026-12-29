@@ -1682,6 +1682,57 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 
 .labPromotion { grid-column: 1/-1; }
 
+.optLead > span { display:flex; align-items:center; gap:8px; color:var(--pick-muted); font-size:13px; }
+.optPoints { display:flex; align-items:baseline; justify-content:center; gap:6px; margin-block:4px; font-variant-numeric:tabular-nums; }
+.optPoints > span { color:var(--pick-muted); font-size:14px; }
+.optQuick { display:flex; align-items:center; flex-wrap:wrap; gap:12px 32px; padding:16px 0; }
+.optQuick label { display:flex; gap:12px; align-items:center; font-size:14px; font-weight:600; }
+.optQuick label > span { display:flex; align-items:center; gap:4px; color:var(--pick-muted); }
+#statOptimizer .optQuick input { margin:0; padding:6px; width:74px; text-align:center; font-weight:650; }
+#statOptimizer .optOutput > details, #statOptimizer #opt-support > .optIdentity { margin:0; padding:0; }
+#statOptimizer .optOutput > details > summary, #statOptimizer #opt-support > .optIdentity > summary {
+  display:flex; align-items:center; min-height:46px; padding:10px 2px; margin:0; gap:8px;
+  color:var(--ink); font-size:14px; list-style:none;
+}
+#statOptimizer .optOutput > details > summary::after, #statOptimizer #opt-support > .optIdentity > summary::after {
+  content:''; width:7px; height:7px; margin:-4px 6px 0 auto; border:solid var(--pick-muted);
+  border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+#statOptimizer .optOutput > details[open] > summary::after, #statOptimizer #opt-support > .optIdentity[open] > summary::after { transform:rotate(225deg); margin-top:4px; }
+#statOptimizer .optOutput > details[open] { padding-bottom:12px; }
+#opt-rankInfo { color:var(--pick-muted); font-weight:400; font-size:12px; }
+#opt-warning:not([hidden]) { color:var(--pick-purple-text); }
+@media(max-width:600px) {
+  .optQuick { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:12px; padding:12px 0; }
+  .optQuick label { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-end; gap:5px; font-size:12px; }
+  .optQuick label > span { position:relative; display:block; }
+  .optQuick label > span i { position:absolute; right:10px; top:50%; transform:translateY(-50%); pointer-events:none; }
+  #statOptimizer .optQuick input { width:100%; height:36px; text-align:left; padding-inline:10px 24px; font-size:16px; }
+  .optLead > span { font-size:12px; }
+  .optLead b { font-size:19px; }
+  .optPoints { gap:3px; }
+  .optPoints > span { font-size:11px; }
+  .optDiff small { font-size:11px; }
+}
+@media(max-width:365px) {
+  .optPoints { gap:2px; }
+  .optPoints strong { font-size:13px; }
+  .optPoints > span { font-size:10px; }
+}
+.optQuick i { font-style:normal; }
+.optQuick em { font-size:12px; font-style:normal; color:var(--pick-muted); }
+#statOptimizer .optQuick label > span:first-child { color:var(--ink); }
+#statOptimizer .optCases tr:not(.optSelected) td { color:var(--ink); background:var(--panel); font-weight:500; }
+#statOptimizer .optCases .optSelected td { background:var(--pick-card); font-weight:750; color:var(--pick-blue); }
+#statOptimizer .optCases button { min-width:56px; padding:5px 9px; font-size:13px; background:var(--panel2); color:var(--pick-purple-text); border:1px solid var(--line); }
+#statOptimizer .optCases button[aria-pressed=true] { color:white; background:var(--pick-purple); }
+#statOptimizer .optCases td { padding-block:5px; }
+#statOptimizer .optCases .hint { line-height:1.6; }
+@media(max-width:600px) {
+  #statOptimizer .optCases :is(th,td) { padding-inline:3px; font-size:12px; }
+  #statOptimizer .optCases button { min-width:45px; padding-inline:4px; }
+  #statOptimizer .optLead strong { font-size:13px; }
+}
 #opt-dealer .p2Inputs { align-items:end; }
 #opt-dealer .p2Inputs > label { min-width:0; overflow-wrap:anywhere; }
 #opt-dealer .p2Inputs :is(select,input) { width:100%; min-width:0; }
@@ -1692,7 +1743,7 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 #statOptimizer #opt-support > .p2Inputs { clear:both; gap:8px; }
 #statOptimizer #opt-support > .p2Inputs label { min-width:0; }
 #statOptimizer #opt-support > .p2Inputs input { width:100%; }
-#statOptimizer .optOutput details, #statOptimizer .optIdentity { margin:12px 0 0; padding:10px 0 0; }
+#statOptimizer .optOutput details details { margin:12px 0 0; padding:10px 0 0; }
 #statOptimizer .optOutput summary, #statOptimizer .optIdentity > summary { font-size:13px; color:var(--pick-muted); }
 @media(max-width:540px) {
   #statOptimizer #opt-support > .p2Inputs label { font-size:11px; }

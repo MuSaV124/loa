@@ -1,4 +1,4 @@
-import { statClassEffects, statTripodEffects, tripodCritCoversPartialHits } from './class-damage-rules.js';
+import { statClassEffects, statScope, statTripodEffects, tripodCritCoversPartialHits } from './class-damage-rules.js';
 import { expectedCriticalDamage } from './damage-math.js';
 
 const clean = x=>String(x??'').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ').trim();
@@ -9,16 +9,17 @@ function passiveText(row) {
 }
 
 // Timed party and self buffs are separate from the critical bonuses of the casting skill.
-export function dealerProfile(data,move) {
+export function dealerProfile(data,move,attackSpeed,spec=[]) {
   const job=data.profile.CharacterClassName;
   const books=data.part2?.books??[];
   const book=(name,re)=>read(books.find(x=>x.name===name)?.description,re);
   const learned=(data.arkPassive.Styles??[]).filter(x=>x.IsLearned).map(x=>({name:x.Name,text:passiveText(x)}));
-  const passive=statClassEffects(job,learned);
+  const identity=(data.skills??[]).filter(s=>s.SkillType===102 && s.DamageGem).map(s=>s.Name);
+  const {trait:passive,scope,other}=statScope(job,data.arkPassive.Title,learned,identity,statClassEffects(job,learned),spec);
   const adrenaline=book('아드레날린',/치명타 적중률이 (?:추가로 )?([\d.]+)%/);
   const keen=book('예리한 둔기',/치명타 피해(?:량이|가) ([\d.]+)%/);
   const captain=book('돌격대장',/이동\s*속도 증가량의 ([\d.]+)%/);
-  const skills=passive.asura?[passive.asura]:[];
+  const skills=scope?[scope,...other]:other;
   const buffs=[];
   let stream=0;
   for(const s of data.skills??[]) {
@@ -40,14 +41,17 @@ export function dealerProfile(data,move) {
       skill.crit+=read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 적중률이 ([\d.]+)% 증가/);
       skill.damage+=read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 피해(?:량이|가) ([\d.]+)% 증가/);
     }
-    if (skill.crit || skill.damage) skills.push(skill);
+    if ((skill.crit || skill.damage) && s.SkillType!==101 && s.Name!==scope?.name) {
+      if (s.SkillType===102) skill.separate=true;
+      skills.push(skill);
+    }
   }
-  return {adrenaline,keen,captain,move,passive,skills,buffs,stream};
+  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,stream,scope};
 }
 
 export function dealerSettings(m) {
   const d=m.dealer;
-  return {effect:-1,share:0,extra:d.passive.crit,critical:200+d.keen,rotation:100,
+  return {effect:-1,share:0,extra:d.passive.crit,critical:200+d.keen+d.passive.damage,rotation:100,charge:0,fixed:0,
     uptime:100,moveExtra:d.passive.speed,moveCap:40,stream:0,
     shares:d.skills.map(()=>0),buffRates:d.buffs.map(()=>100)};
 }
@@ -55,11 +59,11 @@ export function dealerSettings(m) {
 const valid=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
 export function dealerCalculator(m,c) {
   const d=m.dealer;
-  if (!valid(c.uptime,100)||!valid(c.moveExtra,200)||!valid(c.moveCap,200)||!valid(c.stream,d.stream)||
+  if (!valid(c.charge,100)||!valid(c.fixed,100)||!valid(c.uptime,100)||!valid(c.moveExtra,200)||!valid(c.moveCap,200)||!valid(c.stream,d.stream)||
       !Array.isArray(c.shares)||c.shares.length!==d.skills.length||!c.shares.every(x=>valid(x,100))||
       !Array.isArray(c.buffRates)||c.buffRates.length!==d.buffs.length||!c.buffRates.every(x=>valid(x,100))) return null;
   const share=c.shares.reduce((a,b)=>a+b,0);
-  if (share>100+1e-8) return null;
+  if (share+c.fixed>100+1e-8) return null;
   const rate=m.crit/m.values[0], speed=(d.move??0)/m.values[2];
   function value(stats,reduction) {
     // Repeated applications of one critical resistance debuff do not stack.
@@ -69,27 +73,43 @@ export function dealerCalculator(m,c) {
       if(b.kind==='crit') synergy=Math.max(synergy,b.value*coverage);
       else bonus+=b.value*coverage;
     });
-    const crit=rate*stats[0]+c.extra+synergy+c.stream;
-    const critical=c.critical+bonus;
+    const movement=Math.min(c.moveCap,c.moveExtra+speed*stats[2]);
+    const attack=(d.attackSpeed??0)*stats[2]/m.values[2];
+    const crit=rate*stats[0]+c.extra+synergy+c.stream+speed*stats[2]*(d.passive.msToCrit||0)/100;
+    const critical=c.critical+bonus+attack*(d.passive.asToDamage||0)/100;
     const hit=(skill={})=>{
       function at(add) {
         const chance=crit+add+(skill.crit||0);
-        const factor=skill.perCrit?1+Math.min(skill.cap,skill.perCrit*chance)/100:1;
-        return factor*expectedCriticalDamage({critRate:chance,critDamage:critical+(skill.damage||0)}).multiplier;
+        const perCrit=skill.perCrit??d.passive.perCrit??0;
+        const factor=1+Math.min(skill.cap??d.passive.cap??Infinity,perCrit*chance)/100;
+        const critDamage=critical+(skill.damage||0)+chance*(skill.critDamageRate||0)+
+          (skill.specDamage||0)*(m.values[1]?stats[1]/m.values[1]:1);
+        return factor*expectedCriticalDamage({critRate:chance,critDamage,forcedCrit:!!skill.forced,
+          critHitMultiplier:1+((d.passive.onCrit||0)+(skill.onCrit||0))/100}).multiplier;
       }
       const plain=at(0);
       return plain+(at(d.adrenaline)-plain)*c.uptime/100;
     };
-    const movement=Math.min(c.moveCap,c.moveExtra+speed*stats[2]);
-    return {base:hit(),skills:d.skills.map(hit),captain:1+d.captain*movement/10000,
+    const captain=1+d.captain*movement/10000;
+    return {base:hit(),skills:d.skills.map(s=>hit(s)*(s.speed?
+        (1+d.captain*Math.min(c.moveCap,movement+s.speed)/10000)/captain:1)),captain,
       crit:crit+d.adrenaline*c.uptime/100,critical,movement,synergy,bonus};
   }
   const current=value(m.values,m.cdr);
-  return {current, evaluate(stats,reduction) {
+  return {current, evaluate(stats,reduction,frequency) {
     const next=value(stats,reduction);
     // Shares are observed damage fractions, not raw skill coefficients.
     const common=next.base/current.base;
-    const hit=common+c.shares.reduce((sum,w,i)=>sum+w/100*(next.skills[i]/current.skills[i]-common),0);
-    return {hit,captain:next.captain/current.captain};
+    const regular=1+(frequency-1)*c.rotation/100;
+    // Only the recharge portion of a gauge cycle can shrink with ordinary cooldowns.
+    const gated=1/(1-c.charge/100+c.charge/100/regular);
+    let hit=common*(1-share/100);
+    let weighted=common*((100-share-c.fixed)*regular+c.fixed)/100;
+    for(let i=0;i<c.shares.length;i++) {
+      const part=c.shares[i]/100*(next.skills[i]/current.skills[i]);
+      hit+=part;
+      weighted+=part*(d.skills[i].separate?gated:regular);
+    }
+    return {hit,cycle:weighted/hit,captain:next.captain/current.captain};
   }};
 }
