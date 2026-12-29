@@ -1339,23 +1339,7 @@ body[data-site-page='home'] #recent {
 #upSettings input {
   width: 100%;
 }
-.optSplit {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 22px;
-  align-items: start;
-}
-.optControls,
-.optOutput {
-  min-width: 0;
-}
-.optOutput {
-  position: sticky;
-  top: 65px;
-  max-height: calc(100dvh - 80px);
-  overflow: auto;
-  scrollbar-width: thin;
-}
+.optOutput { margin-top:16px; min-width:0; }
 #statOptimizer .optRankings {
   grid-template-columns: 1fr;
 }
@@ -1394,34 +1378,6 @@ body[data-site-page='home'] #recent {
 }
 .optDiff .less {
   color: var(--pick-purple-text);
-}
-#opt-dock {
-  display: none;
-}
-@media (max-width: 940px) {
-  .optSplit {
-    display: block;
-  }
-  .optOutput {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    margin-top: 18px;
-  }
-  #statOptimizer #opt-dock:not([hidden]) {
-    display: block;
-    position: sticky;
-    bottom: 10px;
-    z-index: 4;
-    width: 100%;
-    background: var(--accent);
-    color: white;
-    min-height: 44px;
-    font-size: 13px;
-  }
-  body:has(#opt-dock:not([hidden])) #toTop {
-    display: none;
-  }
 }
 @media (max-width: 680px) {
   #upTop {
@@ -1710,3 +1666,16 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 }
 
 .labPromotion { grid-column: 1/-1; }
+
+#statOptimizer #opt-reset { float:right; margin-left:8px; font-size:12px; padding:5px 10px; color:var(--ink); background:var(--pick-card); border:1px solid var(--line); }
+#statOptimizer .optRanking { padding:0; border:0; }
+#statOptimizer #opt-support > .p2Inputs { clear:both; gap:8px; }
+#statOptimizer #opt-support > .p2Inputs label { min-width:0; }
+#statOptimizer #opt-support > .p2Inputs input { width:100%; }
+#statOptimizer .optOutput details, #statOptimizer .optIdentity { margin:12px 0 0; padding:10px 0 0; }
+#statOptimizer .optOutput summary, #statOptimizer .optIdentity > summary { font-size:13px; color:var(--pick-muted); }
+@media(max-width:540px) {
+  #statOptimizer #opt-support > .p2Inputs label { font-size:11px; }
+  #statOptimizer #opt-support > .p2Inputs input { padding:7px; }
+  #statOptimizer #opt-best:not(:empty) { padding:10px 6px; }
+}

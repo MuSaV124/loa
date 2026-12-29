@@ -406,11 +406,11 @@ export function renderPart2(root, data, route) {
       : m.legacy
         ? ''
         : page === 'nodes'
-          ? '<section id="statOptimizer"></section>' + compare(m)
+          ? '<section id="statOptimizer"></section>'
           : page === 'combat'
             ? skillTable(data)
             : loadout(data) + detail('장비 상세 표와 계산 기준', overview(m))) +
-    (page === 'combat' ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
+    (['combat','nodes'].includes(page) ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
   for (const img of root.querySelectorAll('.xpSeal img,.xpJewel img,.skTable img')) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();

@@ -90,15 +90,12 @@ function supportPanel(result, theoretical, icons, party, major) {
   return (
     open +
     heading +
+    rankingTable(result, icons) +
+    '<details><summary>버프 강도와 가동률 상세</summary>' +
     '<p class="hint">' +
     caption +
     '</p>' +
-    '<div class="optSummary"><strong>' +
-    delta(top.score) +
-    '</strong><small>' +
-    status +
-    '</small></div>' +
-    rankingTable(result, icons) +
+    '<p class="hint">' + status + '</p>' +
     (result.specBonus
       ? '<p class="hint">특화로 인한 아덴 강화 · ' +
         fmt(result.specBonus[0]) +
@@ -123,7 +120,6 @@ function supportPanel(result, theoretical, icons, party, major) {
     ' / 동시 ' +
     floor(combined) +
     '</p>' +
-    '<details><summary>버프 강도와 가동률 상세</summary>' +
     '<p class="hint">버프 없는 파티 대비 · 현재 ' +
     delta(result.baseline) +
     ' → 1위 ' +
@@ -150,6 +146,7 @@ function partyForm(m) {
   const atk = (k, label) => [k, label, 1e9, 1];
   const missing = p.skills.filter((s) => s.assumed).map((s) => esc(s.name));
   return (
+    '<details><summary>파티 기본 공격력 · 버프 강도 · 스킬 주기 설정</summary>' +
     '<p class="hint">파티 딜 추정 · 기본은 딜러 3명의 기본 공격력이 서포터와 같고 각자 딜 지분이 ⅓인 조건입니다.</p>' +
     (missing.length || p.base === 1
       ? '<p class="hint">툴팁 부족 · ' +
@@ -161,7 +158,6 @@ function partyForm(m) {
         m.identity.name +
         ' 기본 피증은 10% 가정입니다. 게임 내 수치와 다르면 변경하세요.</p>'
       : '') +
-    '<details><summary>파티 기본 공격력 · 버프 강도 · 스킬 주기 설정</summary>' +
     inputs(p, '', [atk('base', '서포터'), ...['d1', 'd2', 'd3'].map((k, i) => atk(k, '딜러 ' + (i + 1)))]) +
     '<p class="hint">습득 패시브와 인식한 아크 그리드 상시 효과를 합산합니다. 누락된 장비 효과는 직접 더하세요.</p>' +
     inputs(p, '', [
@@ -366,59 +362,16 @@ export function mountOptimizer(root, data) {
       )
       .join('') +
     '</div>' +
-    '<div class="optSplit"><div class="optControls"><label>분석 역할<select id="opt-role"><option value="dealer">딜러 · 기대 피해</option><option value="support">서포터 · 공격 버프 기여</option></select></label>' +
-    '<div id="opt-dealer">' +
-    group(
-      field('extra', '추가 치적 (%p)', 0, 1000) +
-        field('critical', '치명타 피해 (%)', 200, 2000, 100) +
-        field('rotation', '쿨타임 활용률 (%)', 100),
-    ) +
-    '<label>특화 적용 효과<select id="opt-effect"><option value="-1">현재 특화 고정</option>' +
-    m.damage.map((x, i) => '<option value="' + i + '">' + esc(x.text) + '</option>').join('') +
-    '</select></label>' +
-    '<div id="opt-shareBox">' +
-    field('share', '해당 효과를 받는 현재 피해 지분 (%)', '') +
-    '</div>' +
-    '<details><summary>딜러 입력 가이드</summary><p class="hint">추가 치적은 특성 외 효과만 입력하세요. 쿨타임 활용률 100%는 대기시간마다 즉시 시전, 0%는 단발 피해 기준입니다. 특화 효과를 고르지 않으면 현재 특화 포인트를 유지합니다. 툴팁에는 다른 스타일의 효과도 포함될 수 있으므로 현재 사용하는 효과만 선택하세요.</p></details></div>' +
-    '<div id="opt-support"><p class="hint">전투 분석기에서 같은 전투의 유효율 세 가지를 입력하세요. 입력 전에도 이론 순위를 볼 수 있습니다.</p>' +
-    group(
-      field('attackEfficiency', '공증 유효율 (%)', '') +
-        field('identityEfficiency', '아덴 유효율 (%)', '') +
-        field('brandEfficiency', '낙인 유효율 (%)', ''),
-    ) +
-    identityForm(m) +
-    partyForm(m) +
-    '</div>' +
-    '<details><summary>최소 포인트와 1P당 증가량 설정</summary>' +
-    group(STAT_NAMES.map((name, i) => field('min' + i, name + ' 최소 P', 0, 16)).join('')) +
-    group(STAT_NAMES.map((name, i) => field('step' + i, name + ' 증가량', 100, 1000, 1)).join('')) +
-    '<p class="hint">기본 1P당 100입니다. 펫 등으로 변동 폭이 다르면 게임 내 1P 차이를 입력하세요.</p></details>' +
-    '<details><summary>캐릭터 특화 툴팁</summary>' +
-    (m.spec.map((s) => '<p class="hint">' + esc(s.text) + '</p>').join('') || '<p>확인된 효과 없음</p>') +
-    '</details>' +
-    '<details><summary>계산 가정과 한계</summary>' +
-    '<p class="hint">32P · 각 최대 16P. 현재 특성 외 수치는 유지하고 치명·신속·선택한 특화 효과는 현재 툴팁에 비례한다고 가정합니다. 기량은 공지 기준입니다. 마나, 시전 시간, 게이지 임계점과 직업별 연계는 포함하지 않은 이론 비교입니다.</p></details></div>' +
-    '<div class="optOutput"><div id="opt-best"></div><div id="opt-results" aria-live="polite"></div></div></div>' +
-    '<button type="button" id="opt-dock" hidden></button>';
+    (m.role === 'support' ? supportInputs(m) : '') +
+    '<div class="optOutput"><div id="opt-best"></div><div id="opt-results" aria-live="polite"></div></div>';
   const get = (id) => root.querySelector('#opt-' + id);
   const num = (id) => get(id).valueAsNumber;
-  get('role').value = m.role;
   const out = get('results');
-  const dock = get('dock');
-  dock.onclick = () => get('best').scrollIntoView({ block: 'start' });
   function best(result, label) {
     const first = result.rows[0];
-    dock.hidden = !first;
     const box = get('best');
     box.replaceChildren();
     if (!first) return;
-    dock.textContent =
-      label +
-      ' · ' +
-      first.allocation.map((value, i) => STAT_NAMES[i][0] + value).join(' ') +
-      ' · ' +
-      delta(first.score) +
-      ' ↑';
     box.innerHTML =
       '<div class="optLead"><strong>' +
       label +
@@ -445,17 +398,8 @@ export function mountOptimizer(root, data) {
       '</div>';
   }
   const draw = () => {
-    const role = get('role').value,
-      dealer = role === 'dealer',
-      effect = Number(get('effect').value);
-    get('dealer').hidden = !dealer;
-    get('support').hidden = dealer;
-    get('shareBox').hidden = effect < 0;
-    const common = {
-      minimum: STAT_NAMES.map((_, i) => num('min' + i)),
-      step: STAT_NAMES.map((_, i) => num('step' + i)),
-    };
-    if (!dealer) {
+    const common = { minimum: [0,0,0,0], step: [100,100,100,100] };
+    if (m.role === 'support') {
       const mix = readIdentity(m, get, num);
       const party = partyValues(m.party, num, get);
       const { measured, theoretical } = rankSupport(m, {
@@ -478,19 +422,17 @@ export function mountOptimizer(root, data) {
       out.innerHTML =
         (warning ? '<p class="hint">' + warning + '</p>' : '') +
         '<div class="optRankings">' +
-        supportPanel(measured, false, icons) +
+        (measured.rows.length || ['attackEfficiency', 'identityEfficiency', 'brandEfficiency'].some(k => get(k).value)
+          ? supportPanel(measured, false, icons)
+          : '<div id="opt-measured" hidden></div>') +
+        (measured.rows.length ? '<details><summary>이론 순위 비교</summary>' : '') +
         supportPanel(theoretical, true, icons, party, m.identity?.major) +
+        (measured.rows.length ? '</details>' : '') +
         '</div>';
       return;
     }
     const result = rankStats(m, {
-      ...common,
-      role,
-      effect,
-      share: num('share'),
-      extra: num('extra'),
-      critical: num('critical'),
-      rotation: num('rotation'),
+      ...common, role: 'dealer', effect: -1, extra: 0, critical: 200, rotation: 100,
     });
     best(result, '이론');
     if (result.reason) {
@@ -506,15 +448,32 @@ export function mountOptimizer(root, data) {
       fmt(result.count) +
       '개 비교 · ' +
       (result.rank ? '현재 ' + fmt(result.rank) + '위' : '현재 배분은 조건 밖') +
-      (effect < 0 ? ' · 특화 고정' : '') +
-      ' · 쿨타임 활용률 ' +
-      num('rotation') +
-      '%</p>' +
+      ' · 특화 고정 · 치피 200% · 쿨타임 활용률 100%</p>' +
       rankingTable(result, icons) +
-      '<div class="p2Tags">' +
+      '<details><summary>효과별 기여도</summary><div class="p2Tags">' +
       result.rows[0].parts.map((p, i) => '<span>' + labels[i] + ' ' + delta(p) + '</span>').join('') +
-      '</div>';
+      '</div></details>';
   };
-  root.oninput = draw;
+  root.oninput = m.role === 'support' ? draw : null;
+  if (get('reset')) get('reset').onclick = () => {
+    for (const input of root.querySelectorAll('input')) {
+      if (input.type === 'checkbox') input.checked = input.defaultChecked;
+      else input.value = input.defaultValue;
+    }
+    for (const select of root.querySelectorAll('select')) select.selectedIndex = 0;
+    draw();
+  };
   draw();
+}
+
+function supportInputs(m) {
+  return '<div id="opt-support"><button type="button" id="opt-reset">초기화</button>' +
+    '<p class="hint">같은 전투의 유효율을 입력하면 실측 순위가 나옵니다.</p>' +
+    group(
+      field('attackEfficiency', '공증 유효율 (%)', '') +
+      field('identityEfficiency', '아덴 유효율 (%)', '') +
+      field('brandEfficiency', '낙인 유효율 (%)', '')
+    ) +
+    '<details class="optIdentity"><summary>아덴 운용과 파티 설정</summary>' +
+    identityForm(m) + partyForm(m) + '</details></div>';
 }
