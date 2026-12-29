@@ -1104,28 +1104,28 @@ html {
   margin-right: 6px;
   background: var(--pick-card);
 }
-:is(.xpItem,.xpCore)[data-grade='일반'] img {
+:is(.xpItem, .xpCore)[data-grade='일반'] img {
   background: linear-gradient(135deg, #1e1e1e, #585858);
 }
-:is(.xpItem,.xpCore)[data-grade='고급'] img {
+:is(.xpItem, .xpCore)[data-grade='고급'] img {
   background: linear-gradient(135deg, #161e0c, #3a5a11);
 }
-:is(.xpItem,.xpCore)[data-grade='희귀'] img {
+:is(.xpItem, .xpCore)[data-grade='희귀'] img {
   background: linear-gradient(135deg, #111b27, #113f5f);
 }
-:is(.xpItem,.xpCore)[data-grade='영웅'] img {
+:is(.xpItem, .xpCore)[data-grade='영웅'] img {
   background: linear-gradient(135deg, #21142c, #520f68);
 }
-:is(.xpItem,.xpCore)[data-grade='전설'] img {
+:is(.xpItem, .xpCore)[data-grade='전설'] img {
   background: linear-gradient(135deg, #311d01, #b16800);
 }
-:is(.xpItem,.xpCore)[data-grade='유물'] img {
+:is(.xpItem, .xpCore)[data-grade='유물'] img {
   background: linear-gradient(135deg, #2e1708, #ab4102);
 }
-:is(.xpItem,.xpCore)[data-grade='고대'] img {
+:is(.xpItem, .xpCore)[data-grade='고대'] img {
   background: linear-gradient(135deg, #433829, #f5dfab);
 }
-:is(.xpItem,.xpCore)[data-grade='에스더'] img {
+:is(.xpItem, .xpCore)[data-grade='에스더'] img {
   background: linear-gradient(135deg, #0c2e2c, #2faba8);
 }
 .xpItem b {
@@ -1266,14 +1266,44 @@ html {
   font-weight: 700;
 }
 
-.xpPhase {display:block;color:var(--pick-purple-text);margin-top:4px}
-.xpEffect {display:flex;align-items:baseline;gap:4px;margin:3px 0}
-.xpRank {flex:none;min-width:26px;text-align:center;border-radius:4px;font-size:11px;line-height:16px;color:white;font-weight:700}
-.xpRank[data-rank="최상"] {background:#ba4b00}
-.xpRank[data-rank="상"] {background:#8338c9}
-.xpRank[data-rank="중"] {background:#076aa8}
-.xpRank[data-rank="하"] {background:#467809}
-.xpRank[data-rank="최하"] {background:var(--pick-card);border:1px solid var(--line);color:var(--pick-muted)}
+.xpPhase {
+  display: block;
+  color: var(--pick-purple-text);
+  margin-top: 4px;
+}
+.xpEffect {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 3px 0;
+}
+.xpRank {
+  flex: none;
+  min-width: 26px;
+  text-align: center;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: white;
+  font-weight: 700;
+}
+.xpRank[data-rank='최상'] {
+  background: #ba4b00;
+}
+.xpRank[data-rank='상'] {
+  background: #8338c9;
+}
+.xpRank[data-rank='중'] {
+  background: #076aa8;
+}
+.xpRank[data-rank='하'] {
+  background: #467809;
+}
+.xpRank[data-rank='최하'] {
+  background: var(--pick-card);
+  border: 1px solid var(--line);
+  color: var(--pick-muted);
+}
 
 .xpPiece.xpAccessory {
   grid-template-columns: minmax(0, 1fr);
@@ -1311,4 +1341,171 @@ html {
 .xpAccessory .xpEffect span:last-child {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.skTable {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  background: var(--pick-panel);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.skRow {
+  display: grid;
+  grid-template-columns: 24% 24% minmax(0, 1fr);
+  align-items: center;
+  padding: 14px 18px;
+  min-height: 86px;
+}
+.skRow + .skRow {
+  border-top: 1px solid var(--line);
+}
+.skRow:hover {
+  background: var(--panel2);
+}
+.skHeading {
+  min-height: 0;
+  padding-block: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--panel2);
+}
+.skHeading span:not(:first-child) {
+  text-align: center;
+}
+.skName,
+.skGems,
+.skGems span,
+.skTripods > div,
+.skTags {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.skName > img {
+  width: 41px;
+  height: 41px;
+  border-radius: 7px;
+}
+.skName b {
+  color: var(--pick-purple-text);
+  white-space: nowrap;
+}
+.skName small,
+.skNone {
+  display: block;
+  color: var(--pick-muted);
+  font-size: 12px;
+}
+.skTags {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--pick-purple-text);
+}
+.skTags span,
+.skGems span {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.skTags .counter {
+  color: var(--mint);
+}
+.skTags .break {
+  color: var(--gold);
+}
+.skGems {
+  justify-content: center;
+  gap: 6px;
+}
+.skGems span {
+  justify-content: center;
+  gap: 4px;
+  min-width: 86px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  color: var(--pick-blue);
+}
+.skGems img {
+  width: 17px;
+  height: 17px;
+}
+.skGems [data-slot='피해'] {
+  color: #ffad80;
+}
+[data-theme='light'] .skGems [data-slot='피해'] {
+  color: #b34110;
+}
+.skGems .skEmpty {
+  color: var(--pick-muted);
+  border-style: dashed;
+  font-weight: 400;
+}
+.skTripods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-left: 18px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.skRune {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.skRune img {
+  width: 100%;
+}
+.skRune b {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 17px;
+  text-align: center;
+  line-height: 17px;
+  background: var(--accent);
+  border-radius: 50%;
+  font-size: 11px;
+  color: white;
+}
+.skNone {
+  grid-column: 1/-1;
+  text-align: center;
+  font-weight: 400;
+}
+@media (max-width: 960px) {
+  .skRow {
+    grid-template-columns: 1fr auto;
+    gap: 14px;
+  }
+  .skHeading {
+    display: none;
+  }
+  .skTripods {
+    grid-column: 1/-1;
+    padding: 10px 0 0;
+    border-top: 1px dashed var(--line);
+  }
+}
+@media (max-width: 560px) {
+  .skRow {
+    grid-template-columns: 1fr;
+    padding: 13px;
+    gap: 10px;
+  }
+  .skGems {
+    justify-content: start;
+  }
+  .skTripods > div {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
 }

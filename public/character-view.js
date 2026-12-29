@@ -7,13 +7,15 @@ const picture = (url, fallback = '') =>
 const traits = ['치명', '특화', '신속', '기량'];
 export function characterCard({ profile: p, part2: m, arkPassive }, links) {
   const pair = (label, value) => `<div><span>${label}</span><b>${esc(value || '—')}</b></div>`;
+  // The API may prefix the title with an in-game emoticon tag.
+  const title = String(p.Title ?? '').replace(/<[^>]*>/g, '').trim();
   const bonus = proficiency(m.proficiency);
   return `<div class="xpHero"><div class="xpPicture">${picture(p.CharacterImage, p.CharacterClassName)}</div>
     <div class="xpBio"><div class="xpBadges">${[p.ServerName, p.CharacterClassName, arkPassive?.Title]
       .filter(Boolean)
       .map((v) => '<span>' + esc(v) + '</span>')
       .join('')}</div>
-    <small>${esc(p.Title)}</small><h1>${esc(p.CharacterName)}</h1>
+    ${title ? '<small>' + esc(title) + '</small>' : ''}<h1>${esc(p.CharacterName)}</h1>
     <div class="xpPower">${pair('공식 전투력', p.CombatPower)}${pair('아이템 레벨', p.ItemAvgLevel)}</div>
     <div class="xpStats">${traits.map((k) => pair(k, m.stats.find((s) => s.name === k)?.value ?? (k === '기량' ? fmt(m.proficiency) : null))).join('')}</div>
     <div class="xpMeta">${pair('원정대', fmt(p.ExpeditionLevel))}${pair('전투 레벨', fmt(m.level))}${pair('길드', p.GuildName)}${pair('영지', p.TownName)}</div></div></div>

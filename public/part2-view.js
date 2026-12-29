@@ -1,3 +1,4 @@
+import { skillTable } from './skill-view.js';
 import { loadout } from './character-view.js';
 import { esc, fmt, tags, note } from './view-helpers.js';
 import { mountUpgrades } from './upgrade-view.js';
@@ -12,11 +13,8 @@ import {
   VERSION,
   incomingElement,
   gemName,
-  ENGRAVINGS,
   gemFusion,
-  skillOpportunity,
   hitComparison,
-  manaBudget,
   slotHoning,
   proficiency,
 } from './part2-rules.js';
@@ -331,61 +329,6 @@ export function initClassPanel(root) {
   update();
 }
 
-function combat(m, job) {
-  const rows = m.skills.map((s, i) => [
-    `<strong>${esc(s.name)}</strong><small>${esc([s.type, s.change, ...s.tripods].filter(Boolean).join(' · '))}${s.fast ? ' · 속전속결 대상' : ''}</small>`,
-    s.attackDirections.join(' / ') || (s.attackDirection === false ? '일반' : '미확인'),
-    fmt(s.api),
-    fmt(s.patch),
-    fmt(s.mana),
-    `<span id="p2-opportunity${i}">—</span>`,
-    `<input aria-label="${esc(s.name)} 시전 횟수" type="number" min="0" step="1" id="p2-cast${i}" value="0">`,
-  ]);
-  const cd = Object.hasOwn(PATCH_COOLDOWNS, job) ? PATCH_COOLDOWNS[job] : {};
-  const changes = Object.entries({ 기상기: 22, ...cd }).map(([skill, sec]) => skill + ' ' + sec + '초');
-  return (
-    block(
-      '300초 마나 수지',
-      note(
-        '공식 기본 마나 ' +
-          fmt(m.baseMana?.max) +
-          ' · 초당 회복 ' +
-          fmt(m.baseMana?.recovery) +
-          ' · 레벨 55~70 표 기준. 최대 마나는 프로필 수치를 우선합니다.',
-      ) +
-        `<div class="p2Inputs">${field('시작 마나', 'mp', m.maxMana ?? m.baseMana?.max)}${field('초당 회복', 'regen', m.baseMana?.recovery)}${field('가정 쿨타임 감소 (%)', 'cdr', 0, 99.99)}</div>` +
-        (rows.length
-          ? table(['스킬', '방향', '툴팁(초)', '패치 기본(초)', '마나', '이론 횟수', '300초 횟수'], rows) +
-            '<div id="p2-mana" aria-live="polite"></div>'
-          : note('스킬 정보가 없어 소모량 계산을 보류합니다.')) +
-        note(
-          '이론 횟수는 0초에 시작해 300초 직전까지 대기시간마다 독립 시전하는 가정입니다. 툴팁을 우선하고 없으면 패치 기본값을 사용합니다. 실제 시전 횟수를 따로 입력하세요.',
-        ) +
-        note(
-          '입력한 시전 횟수와 일정한 초당 회복을 가정합니다. 최대 마나 초과 회복 손실과 시전 순서를 제외한 합계이므로 전투 중 고갈 여부와 다를 수 있습니다.',
-        ),
-    ) +
-    block(
-      '직업별 변경 사항',
-      tags(changes) +
-        note('기상기·이동기에는 신속 쿨타임 감소가 적용되지 않습니다.') +
-        jobNotes(job) +
-        note(
-          '초각성기 기본 피해 +80%, 초각성 스킬 +15%는 패치 전 대비 변경량입니다. 패치 후 툴팁에 중복 적용하지 않습니다.',
-        ) +
-        note(
-          '아드레날린 ' +
-            ENGRAVINGS.아드레날린.seconds +
-            '초 · 마나의 흐름 ' +
-            ENGRAVINGS['마나의 흐름'].seconds +
-            '초, 최대 ' +
-            ENGRAVINGS['마나의 흐름'].stacks +
-            '중첩(중첩당 회복 속도 효과 2배) · 속전속결은 홀딩·캐스팅·드로우에 적용됩니다.',
-        ),
-    )
-  );
-}
-
 function cardTools() {
   return detail(
     '카드 · 속성별 받는 피해 계산',
@@ -448,7 +391,7 @@ export function renderPart2(root, data, route) {
   root.hidden = !m && !(page === 'simulator' && !route.name);
   root.oninput = null;
   if (root.hidden) return root.replaceChildren();
-  const job = data?.profile.CharacterClassName;
+
   root.innerHTML =
     (m && (page !== 'character' || m.legacy) ? profileHeader(data, page === 'simulator') : '') +
     (page === 'simulator'
@@ -458,10 +401,10 @@ export function renderPart2(root, data, route) {
         : page === 'nodes'
           ? '<section id="statOptimizer"></section>' + compare(m)
           : page === 'combat'
-            ? combat(m, job)
+            ? skillTable(data)
             : loadout(data) + detail('장비 상세 표와 계산 기준', overview(m))) +
-    note('예상 전투력은 공식 수치와 다를 수 있습니다.');
-  for (const img of root.querySelectorAll('.xpSeal img,.xpJewel img')) {
+    (page === 'combat' ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
+  for (const img of root.querySelectorAll('.xpSeal img,.xpJewel img,.skTable img')) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();
   }
@@ -579,26 +522,6 @@ export function renderPart2(root, data, route) {
     if (el('element')) {
       const incoming = incomingElement(num('element'), num('allElements'));
       el('incoming').textContent = '최종 받는 피해 증감 ' + fmt(incoming) + '%';
-    }
-    if (el('mana')) {
-      m.skills.forEach((skill, i) => {
-        const count = skillOpportunity(skill.baseCooldownSeconds, num('cdr'), skill.skillType, skill.name);
-        el('opportunity' + i).textContent = count == null ? '—' : fmt(count);
-      });
-      const rows = m.skills.map((s, i) => ({ mana: s.mana, count: num('cast' + i) }));
-      const budget = manaBudget(rows, num('mp'), num('regen'));
-      display(
-        'mana',
-        !budget
-          ? note('마나 또는 시전 횟수를 확인하세요. 소모량 미확인 스킬은 합산할 수 없습니다.')
-          : !rows.some((r) => r.count)
-            ? note('사용할 스킬의 시전 횟수를 입력하세요.')
-            : tiles(
-                metric('총 소모', fmt(budget.cost)),
-                metric('최대 공급', fmt(budget.supply)),
-                metric('최소 부족량', fmt(budget.deficit)),
-              ),
-      );
     }
   }
   root.oninput = update;

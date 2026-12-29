@@ -1,3 +1,4 @@
+import { skillTable } from '../public/skill-view.js';
 import { gemName } from '../public/part2-rules.js';
 import {reference,referencePrices} from './upgrade-fixture.mjs';
 import assert from 'node:assert/strict';
@@ -58,13 +59,31 @@ const browser = await chromium.launch({
 const routingOrigin = 'http://127.0.0.1:'+port;
 import {parseCharacterArmory} from '../api/character.js';
 
+const skillSelection = skillTable({
+  part2: { skills: [] },
+  skills: [
+    { Name: '레벨만', Level: 14 },
+    { Name: '가속만', Level: 1, HasteGem: { Level: 8 } },
+    { Name: '레벨미달', Level: 0, DamageGem: { Level: 9 } },
+    { Name: '선택우선', Level: 0, Tripods: [{ IsSelected: true, Slot: 1, Name: '강화' }] },
+    { Name: '선택기준', Level: 1, Tripods: [{ IsSelected: true, Slot: 1, Name: '강화' }] },
+    { Name: '보석만', Level: 1, DamageGem: { Level: 9 } },
+    { Name: '미선택', Level: 1, Tripods: [{ IsSelected: false }] },
+  ],
+});
+assert.match(skillSelection, /보석만/);
+assert.match(skillSelection, /가속만/);
+assert.match(skillSelection, /선택우선/);
+assert.match(skillSelection, /선택기준/);
+assert.doesNotMatch(skillSelection, /레벨만|미선택|레벨미달/);
+
 async function verifyPart2(width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const name = '이부표본';
   const fixture = parseCharacterArmory({
-    ArmoryProfile: { CharacterName:name, CharacterClassName:'바드', CharacterLevel:70, ItemAvgLevel:'1,800.00',
+    ArmoryProfile: { CharacterName:name, Title:"<img src='emoticon_Kazeroth_firstevent_4' size='130' vspace='-7'></img>심연의 군주", CharacterClassName:'바드', CharacterLevel:70, ItemAvgLevel:'1,800.00',
       CombatPower:'5,432.10', Stats:[{ Type:'기량', Value:'100' },{Type:'신속',Value:'1650',Tooltip:['스킬 재사용 대기시간이 35.4% 감소합니다.']},
         {Type:'치명',Value:'75',Tooltip:['치명타 적중률이 2.7% 증가합니다.']},
         {Type:'특화',Value:'1550',Tooltip:['파티원에게 적용되는 용맹의 세레나데 스킬의 버프 효율이 28% 증가합니다.','세레나데 게이지 획득량이 25% 증가합니다.']}] },
@@ -72,7 +91,7 @@ async function verifyPart2(width) {
       Tooltip:JSON.stringify({a:{type:'ItemPartBox',value:{Element_000:'[연마] 2단계',Element_001:'기본 공격력 +1080'}}}) }],
     ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true, Tooltip:'메이저 코드 : 용맹의 세레나데 기본 효과의 20.0%' }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
     ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
-  }, { combatSkills:{ data:[{ Name:'아리아', Level:1, Type:'드로우', SkillType:1,
+  }, { combatSkills:{ data:[{ Name:'아리아', Level:2, Type:'드로우', SkillType:1,
     DamageGem:{Icon:'https://cdn-lostark.game.onstove.com/test/damage.png',Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Icon:'https://cdn-lostark.game.onstove.com/test/haste.png',Name:'10레벨 광휘의 보석',Level:10},
     Tooltip:JSON.stringify({ Element_004:{ value:'마나 400 소모' }, Element_005:{value:'공격 타입 : 백 어택'} }) }] } });
   await page.route('https://cdn-lostark.game.onstove.com/**', route => route.fulfill({
@@ -100,6 +119,8 @@ async function verifyPart2(width) {
     await page.goto(routingOrigin + pagePath({ page:'character', name, mode:'estimate', support:'bard' }));
     const panel = page.locator('#part2Panel');
     await page.locator('#xpSummary').getByText('절실한 구원',{exact:true}).first().waitFor({ timeout:5000 });
+    assert.equal(await page.locator('.xpBio > small').textContent(), '심연의 군주');
+    assert.equal(await page.locator('.xpBio > small img').count(), 0);
     assert.deepEqual(await page.locator('.xpStats span').allTextContents(),['치명','특화','신속','기량']);
     assert.equal(await panel.locator('.xpPiece').count(),16);
     assert.equal(await panel.locator('.xpSeal img').getAttribute('src'),'https://cdn-lostark.game.onstove.com/EFUI_IconAtlas/Buff/Buff_113.png');
@@ -197,9 +218,11 @@ async function verifyPart2(width) {
     await page.reload();
     await page.locator('#p2-current').waitFor({ timeout:5000 });
     await page.locator('#characterCombatLink').click();
-    await page.locator('#p2-cast0').fill('4');
+    assert.equal(await panel.locator('.skName').innerText().then(t=>t.includes('아리아')), true);
     assert.match(await panel.innerText(),/아리아/);
-    assert.match(await page.locator('#p2-mana').textContent(),/1,600/);
+    assert.match(await panel.locator('.skGems').innerText(),/Lv.11 피해/);
+    assert.match(await panel.locator('.skGems').innerText(),/Lv.10 가속/);
+    assert.equal(await panel.locator('.skNone').innerText(),'트라이포드 없음');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),true);
     if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/part2-combat-'+width+'.png', fullPage:true });
     await page.locator('#siteSimulatorLink').click();

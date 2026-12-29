@@ -215,7 +215,7 @@ async function render(force = false) {
       $('xpSummary').innerHTML = characterCard(data, [
         ['스펙업 효율표', '예상 전투력과 비용 비교', $('characterUpgradeLink').href],
         ['특성 최적화', '추천 분배와 현재 세팅 비교', $('characterNodesLink').href],
-        ['스킬·마나', '스킬별 지분과 마나 확인', $('characterCombatLink').href],
+        ['스킬', '보석과 트라이포드 확인', $('characterCombatLink').href],
       ]);
       $('xpSummary').hidden = false;
     }
