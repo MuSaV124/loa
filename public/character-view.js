@@ -60,6 +60,7 @@ export async function mountProfileRecords(container, name) {
   }
 }
 
+export const accessoryOrder = ['목걸이', '귀걸이', '귀걸이', '반지', '반지', '팔찌', '인장', '성물'];
 const ranks = new Map([
   ['fe9600', '최상'], ['ce43fc', '상'], ['00b5ff', '중'], ['91fe02', '하'], ['ffffff', '최하'],
 ]);
@@ -165,9 +166,10 @@ export function loadout({ part2: m, equipment, arkGrid, arkPassive, skills, raw 
     <section class="xpBox xpEquipment">
       <div class="xpColumns">
         <div><h2>장비</h2>${[...ARMOR_SLOTS, ...WEAPON_SLOTS].map(piece).join('')}</div>
-        <div><h2>장신구</h2>${['목걸이', '귀걸이', '귀걸이', '반지', '반지', '팔찌', '인장', '성물'].map(piece).join('')}</div>
+        <div><h2>장신구</h2>${accessoryOrder.map(piece).join('')}</div>
       </div>${orbRow}
     </section>
+    <div class="xpBox xpInfusion"></div>
     ${gems ? '<section class="xpBox xpGemBar"><label><input type="checkbox"> 스킬명</label><h2>보석<small>현재 → 다음 레벨</small></h2><div class="xpGems">' + gems + '</div></section>' : ''}
     <div class="xpBottom">
       <div class="xpStack">${box('기본 능력치', basic)}${box('전투 특성', passive)}</div>

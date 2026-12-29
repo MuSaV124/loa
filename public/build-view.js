@@ -30,8 +30,7 @@ function card(item) {
 
 export function mountBuild(root, data) {
   if (!data || data.part2.legacy) {
-    root.innerHTML = '<div class="labBox"><h2>시뮬레이터</h2><p>2부 캐릭터를 검색해 장비와 보석을 바꿔 보세요.</p><button type="button">캐릭터 검색</button></div>';
-    root.querySelector('button').onclick = () => document.getElementById('characterName').focus();
+    root.innerHTML = '<div class="labBox"><h2>시뮬레이터</h2><p>시뮬레이터는 2부 캐릭터만 지원합니다.</p></div>';
     return;
   }
   const base = baseline(data);

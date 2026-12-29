@@ -1347,6 +1347,7 @@ body[data-site-page='home'] #recent {
   color: var(--pick-purple-text);
   font-weight: 700;
 }
+#upSettings #upGap {color: var(--pick-blue)}
 #upSettings label {
   max-width: 280px;
 }
@@ -1655,7 +1656,7 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 }
 @media (max-width: 740px) {
   .tabButtonGroup .tabButton { font-size: clamp(11px,3.15vw,14px); padding-inline: 1px; }
-  body.part2Mode #siteContent #characterNav:not(.hidden) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; padding: 4px; text-align: center; }
+  body.part2Mode #siteContent #characterNav:not(.hidden) { display: grid; grid-template-columns: 1fr 1fr .6fr .85fr; gap: 2px; padding: 4px; text-align: center; }
   #characterNav a { padding: 7px 0; font-size: 12px; }
   #characterNav #copyCharacterLink { margin: 0; }
 }
@@ -1707,7 +1708,46 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 #upgrades #upCustom select {width:100%;min-width:0}
 @media(max-width:780px){ #upTop {grid-template-columns:1fr} }
 
-.scrollLink {display:inline-block;margin:10px 0;color:var(--pick-purple-text);font-weight:700}
+body.part2Mode #searchHeading.intro {
+  position: static;
+  clip-path: none;
+  width: auto;
+  height: auto;
+  margin: 6px 0;
+  font-size: 20px;
+}
+#searchHint {
+  color: var(--pick-muted);
+  margin: 0 0 14px;
+  word-break: keep-all;
+}
+.upSections {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 16px 0 12px;
+}
+#upgrades .upSections button {
+  padding: 10px 2px;
+  background: var(--pick-card);
+  color: var(--pick-muted);
+  font-size: clamp(12px, 3.4vw, 14px);
+}
+#upgrades .upSections button[aria-pressed=true] {
+  background: #6245cf;
+  color: white;
+}
+#upgrades .scrollLink {
+  display: inline-block;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--pick-card);
+  color: var(--pick-purple-text);
+  font-weight: 700;
+}
+#upgrades .scrollLink:hover {border-color: currentColor}
 .scHead,.scFields {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .scHead {justify-content:space-between;margin:20px 0 14px}
 .scHead h3 {margin:0}
@@ -1746,4 +1786,60 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 @media(max-width:520px) {
   #marketPanel .scTabs [data-market-tab] {font-size:12px;white-space:normal}
   .scTarget small {font-size:11px}
+}
+
+.infHeader, .infHeader label, .infQuote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#siteContent .infHeader h2 { margin: 0 auto 0 0; font-size: 16px; }
+.infHeader label, .infHint, .infLabels { color: var(--pick-muted); }
+#part2Panel .infHeader select, #part2Panel .infQuote button {
+  width: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.xpInfusion { font-variant-numeric: tabular-nums; word-break: keep-all; }
+.xpInfusion .infHint { margin: 10px 0; }
+.infTotal {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--pick-card);
+  color: var(--pick-purple-text);
+  font-weight: 750;
+}
+.infGrid {
+  display: grid;
+  grid-template-columns: 0.8fr 2.2fr 1fr 1fr 1fr 1.5fr;
+  gap: 8px;
+  padding: 10px 6px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.infNoRoll .infGrid > :nth-child(5) { display: none; }
+@media (min-width: 761px) {
+  .infNoRoll .infGrid { grid-template-columns: .8fr 2.3fr 1fr 1fr 1.5fr; }
+}
+.infGrid > :nth-child(-n+2) { text-align: left; }
+.infGrid > :nth-child(2) small { display: block; }
+.infGrid > :nth-child(n+3) small { display: none; }
+.infGrid strong { color: var(--pick-blue); }
+.infUnknown { grid-column: 2 / -1; }
+.infQuote { margin-top: 10px; justify-content: space-between; }
+@media (max-width: 760px) {
+  .infHeader h2 { width: 100%; }
+  .infHeader label { width: 100%; justify-content: space-between; }
+  .infLabels { display: none; }
+  .infRows .infGrid { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .infRows .infGrid > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .infRows .infGrid > :nth-child(2) small { display: inline; margin-left: 8px; }
+  .infRows .infGrid > :nth-child(3) { grid-column: 1 / -1; text-align: left; }
+  .infRows .infGrid > :nth-child(3)::before { content: '평균 주입 '; }
+  .infRows .infGrid > :nth-child(4) { text-align: left; }
+  .infRows .infGrid > :nth-child(n+3) small { display: inline; }
+  .infGrid strong { grid-column: 2; grid-row: 1; }
 }

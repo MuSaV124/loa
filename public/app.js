@@ -8,7 +8,6 @@ import { VERSION, RULESET } from './part2-rules.js';
 const $ = (id) => document.getElementById(id);
 const show = (id, visible) => $(id).classList.toggle('hidden', !visible);
 let request = 0,
-  selected = '',
   destination = 'character';
 const input = $('characterName');
 const memory = new Map();
@@ -107,7 +106,7 @@ function navigate(path) {
   window.scrollTo(0, 0);
   render();
 }
-function openSearch(page) {
+function openSearch(page, name) {
   destination = page;
   input.placeholder =
     page === 'nodes'
@@ -116,12 +115,17 @@ function openSearch(page) {
         ? '스펙업을 비교할 캐릭터명'
         : page === 'build' ? '시뮬레이션할 캐릭터명'
         : '캐릭터명을 입력하세요';
-  $('searchHeading').textContent =
-    page === 'nodes'
-      ? '전투 효율 계산기 · 캐릭터 검색'
-      : page === 'simulator'
-        ? '스펙업 가이드 · 캐릭터 검색'
-        : '캐릭터 검색';
+  const intro = !name && (page === 'build' || page === 'simulator');
+  $('searchHeading').classList.toggle('intro', intro);
+  $('searchHint').hidden = !intro;
+  $('searchHint').textContent = page === 'build'
+    ? '2부 캐릭터를 검색해 장비와 보석을 바꿔 보세요.'
+    : '2부 캐릭터를 검색해 장비별 전투력 변화와 1점당 비용을 비교하세요.';
+  $('searchHeading').textContent = {
+    nodes: '전투 효율 계산기 · 캐릭터 검색',
+    simulator: '스펙업 가이드',
+    build: '시뮬레이터',
+  }[page] || '캐릭터 검색';
 }
 async function character(name, force) {
   const key = name.toLowerCase();
@@ -140,7 +144,11 @@ async function character(name, force) {
   if (force) params.set('force', '1');
   const response = await fetch('/api/character?' + params);
   const data = await response.json();
-  if (!response.ok || !data.ok) throw Error(data.error || '캐릭터를 찾을 수 없습니다.');
+  if (!response.ok || !data.ok) {
+    const error = new Error(data.error || '캐릭터를 찾을 수 없습니다.');
+    error.status = response.status;
+    throw error;
+  }
   if (data.apiVersion !== VERSION || data.ruleset !== RULESET || !data.part2 || !data.profile)
     throw Error('2부 데이터를 확인할 수 없습니다. 페이지를 새로고침해 주세요.');
   const entry = { data, time: Date.now() };
@@ -164,11 +172,11 @@ async function render(force = false) {
   if (page === 'home' && !$('homeRanking').childElementCount) mountRanking($('homeRanking'));
   document.body.classList.toggle('part2Mode', !home);
   message('');
-  openSearch(home ? '' : page);
+  openSearch(home ? '' : page, name);
   input.value = name || '';
   show('characterNav', false);
   $('xpSummary').hidden = true;
-  show('characterRefreshButton', !!name);
+  show('characterRefreshButton', false);
   show('routeNotFound', page === 'notFound');
   show('searchWorkspace', page !== 'notFound');
   if (activeView) {
@@ -181,9 +189,6 @@ async function render(force = false) {
   $('part2Panel').replaceChildren();
   $('marketPanel').hidden = page !== 'market';
   if (page === 'market') market(route.category);
-  if (name) selected = name;
-  $('siteBuildLink').href = pagePath({ page: 'build', name: selected });
-  $('siteSimulatorLink').href = pagePath({ page: 'simulator', name: selected });
   $('recent').classList.toggle('compact', !home);
   for (const tab of document.querySelectorAll('[data-tab]')) {
     tab.classList.toggle(
@@ -193,7 +198,7 @@ async function render(force = false) {
     );
   }
   if (!name) {
-    if (page === 'simulator' || page === 'build') renderPart2($('part2Panel'), null, route);
+    if (page === 'simulator') renderPart2($('part2Panel'), null, route);
     return;
   }
   message('전투정보실에서 캐릭터를 불러오는 중입니다.');
@@ -202,13 +207,14 @@ async function render(force = false) {
     if (id !== request) return;
     message('');
     remember(data.profile.CharacterName || name);
+    $('siteBuildLink').href = pagePath({ page: 'build', name });
+    $('siteSimulatorLink').href = pagePath({ page: 'simulator', name });
     show('characterNav', true);
+    show('characterRefreshButton', true);
     for (const [key, target] of [
       ['Overview', 'character'],
       ['Nodes', 'nodes'],
       ['Combat', 'combat'],
-      ['Upgrade', 'simulator'],
-      ['Build', 'build'],
     ]) {
       const link = $('character' + key + 'Link');
       link.href = pagePath({ page: target, name });
@@ -235,7 +241,9 @@ async function render(force = false) {
       saved.querySelector('#upgrades')?.dispatchEvent(new Event('guide-resume'));
     } else renderPart2($('part2Panel'), data, route);
   } catch (error) {
-    if (id === request) message(error.message, true);
+    if (id !== request) return;
+    show('characterRefreshButton', false);
+    message(error.message, error.status !== 404);
   }
 }
 function market(kind) {
@@ -257,6 +265,9 @@ document.addEventListener('click', (event) => {
   }
   const tab = event.target.closest('[data-market-tab]');
   if (tab) navigate(pagePath({ page: 'market', category: tab.dataset.marketTab }));
+});
+input.addEventListener('input', () => {
+  if (!$('characterRetryButton').classList.contains('hidden')) message('');
 });
 $('searchForm').onsubmit = (e) => {
   e.preventDefault();

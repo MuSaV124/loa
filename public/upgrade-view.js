@@ -62,11 +62,7 @@ function guideRoute(rows, data, selected, power) {
 export function mountUpgrades(root, data) {
   root.innerHTML = '<h2>스펙업 가이드</h2>';
   if (!data || data.part2.legacy) {
-    root.insertAdjacentHTML(
-      'beforeend',
-      '<p class="hint">2부 캐릭터를 검색하면 장비별 전투력 변화와 1점당 비용을 비교할 수 있습니다.</p><button type="button">캐릭터 검색</button>',
-    );
-    root.querySelector('button').onclick = () => document.getElementById('characterName').focus();
+    root.insertAdjacentHTML('beforeend', '<p class="hint">장비별 추천은 2부 캐릭터만 지원합니다.</p>');
     return;
   }
   const base = baseline(data);
@@ -104,22 +100,28 @@ export function mountUpgrades(root, data) {
     `
     <div class="upGoal upOverview"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
     </div>
-    <div class="upTitle"><h3 id="upTopTitle">추천 스펙업 TOP 5</h3>
-      <button type="button" id="upPlan">목표·예산 설정 ↓</button></div>
-    <div id="upLoading" role="status"></div><div id="upTop"></div>
+    <div class="upSections" role="group" aria-label="스펙업 가이드 메뉴">
+      <button type="button" aria-controls="upRecommendations" aria-pressed="true">추천 스펙업</button>
+      <button type="button" aria-controls="upSettings" aria-pressed="false">목표와 예산</button>
+      <button type="button" aria-controls="upCustom" aria-pressed="false">직접 비교</button>
+    </div>
+    <div id="upLoading" role="status"></div>
     <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
       <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option value="${k}">${categoryName(k)}</option>`).join('')}</select></label>
     </div>
-    <details id="upPaths" open><summary>부위별 추천 순서</summary><div id="upPathRows"></div></details>
-    <a data-route href="/market?category=scroll" class="scrollLink">위상 직접 주입 vs 주문서 최저가 비교 ↗</a>
-    <details id="upCustom"><summary>직접 비교·수정</summary>
+    <div id="upRecommendations">
+      <div class="upTitle"><h3 id="upTopTitle">추천 스펙업 TOP 5</h3></div>
+      <div id="upTop"></div>
+      <details id="upPaths" open><summary>부위별 추천 순서</summary><div id="upPathRows"></div></details>
+      <a data-route href="/market?category=scroll" class="scrollLink">거래소에서 주문서 최저가 비교 →</a>
+    </div>
+    <div id="upCustom" hidden>
       <div class="upActions"><label>대상<select id="upItem"></select></label>
       <button id="upApply" type="button">선택</button><button id="upModify" type="button">수정</button>
       <button id="upAdd" type="button">직접 비교 추가</button></div>
       <p id="upItemValue"></p><div id="upEdit" hidden></div>
-    </details>
-    <div id="upSettings" class="planBox">
-      <div class="upTitle"><h3>목표와 예산</h3><button type="button" id="upReturn">추천으로 ↑</button></div>
+    </div>
+    <div id="upSettings" class="planBox" hidden>
       <label>보유 골드<input id="upBudget" type="number" min="0" placeholder="선택 비용과 비교"></label>
       <p id="upRemaining" role="status"></p>
       <div class="goalBar">
@@ -149,7 +151,7 @@ export function mountUpgrades(root, data) {
     <p class="hint">합성은 장착 보석 1개를 사용하며 귀속은 제외합니다. 매각은 거래 가능한 보석 시세의 95% 내림입니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
     <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1점당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
     <div id="upDock" hidden><button id="upBack" type="button">실행 취소</button><button id="upForward" type="button">다시 실행</button><button id="upJump" type="button"></button></div>
-    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 직접 비교·수정에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
+    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 직접 비교에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
   );
   const find = (id) => root.querySelector('#up' + id);
   find('PathRows').onclick = event => {
@@ -166,8 +168,16 @@ export function mountUpgrades(root, data) {
     draw();
     find('PathRows').querySelector('[data-piece="' + id + '"]')?.focus({preventScroll:true});
   };
-  find('Plan').onclick = () => find('Settings').scrollIntoView({ block: 'start' });
-  find('Return').onclick = () => find('Totals').scrollIntoView({ block: 'start' });
+  const sections = root.querySelectorAll('.upSections button');
+  for (const button of sections) {
+    button.onclick = () => {
+      for (const tab of sections) {
+        tab.setAttribute('aria-pressed', String(tab === button));
+        root.querySelector('#' + tab.getAttribute('aria-controls')).hidden = tab !== button;
+      }
+      draw();
+    };
+  }
   find('Top').onclick = (event) => {
     const button = event.target.closest('button[data-recommend]');
     if (!button) return;
@@ -314,7 +324,7 @@ export function mountUpgrades(root, data) {
         ? '선택 비용 미확인'
         : (paid > budget ? '부족 ' : '잔여 ') + fmt(Math.abs(budget - paid), 0) + ' G';
     find('Remaining').textContent = balance;
-    if (find('Custom').open) {
+    if (!find('Custom').hidden) {
       const menu = find('Item');
       const id = menu.value;
       menu.replaceChildren(...comparison.filter(r => !category || category === r.kind)
@@ -421,7 +431,6 @@ export function mountUpgrades(root, data) {
     draw();
   };
   find('GemMethod').onchange = () => { find('Edit').hidden = true; editing = null; draw(); };
-  find('Custom').ontoggle = draw;
   find('Item').onchange = draw;
   find('Filter').onchange = (e) => {
     category = e.target.value;

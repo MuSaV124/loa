@@ -139,6 +139,8 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('.xpBio > small img').count(), 0);
     assert.deepEqual(await page.locator('.xpStats span').allTextContents(),['치명','특화','신속','기량']);
     assert.equal(await panel.locator('.xpPiece').count(),16);
+    await panel.locator('.infMode').selectOption('next');
+    assert.match(await panel.locator('.infTotal').innerText(), /1 \/ 8칸 부분 합계/);
     const passive = panel.locator('.xpPassiveIcons button');
     assert.equal(await passive.count(),1);
     assert.equal(await passive.getAttribute('aria-label'),'절실한 구원');
@@ -282,12 +284,14 @@ async function verifyPart2(width) {
     await panel.locator('#upFilter').selectOption({label:'위상 상승'});
     await panel.getByText(/거래소 단가 ·/).click();
     await panel.locator('[data-key="price:보구 마력핵"]').fill('697');
-    await panel.locator('#upCustom summary').click();
+    await panel.locator('[aria-controls="upCustom"]').click();
     await panel.locator('#upModify').click();
     await panel.locator('#upEdit [data-key="skill"]').fill('1');
     await panel.locator('#upSave').click();
+    await panel.locator('[aria-controls="upRecommendations"]').click();
     assert.match(await panel.locator('#upTop').innerText(),/319,190/);
     await panel.locator('#upFilter').selectOption('');
+    await panel.locator('[aria-controls="upCustom"]').click();
     await panel.locator('#upAdd').click();
     await panel.locator('#upEdit [data-key="ratio"]').fill('1.01');
     await panel.locator('#upEdit [data-key="gold"]').fill('12345');
@@ -296,6 +300,7 @@ async function verifyPart2(width) {
     assert.match(await panel.locator('#upItemValue').innerText(), /12,345[\s\S]*\+54\.32점/);
     await panel.locator('#upApply').click();
     assert.match(await panel.locator('#upTotals').innerText(),/5,486.42/);
+    await panel.locator('[aria-controls="upSettings"]').click();
     await panel.locator('#upClear').click();
     assert.match(await panel.locator('#upTotals').innerText(),/선택 0개/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -306,6 +311,25 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('[data-tab="ratio"], #part2ClassPanel, a[href="/ratios"]').count(), 0);
     assert.deepEqual(await page.locator('.tabButtonGroup a').allTextContents().then(items => items.map(s => s.trim())),
       ['메인', '스펙업 가이드', '시뮬레이터', '거래소']);
+    await page.goto(routingOrigin+'/simulator');
+    assert.equal(await page.locator('#searchHint').isVisible(),true);
+    assert.equal(await page.locator('#upgrades').count(),0);
+    await page.locator('#siteBuildLink').click();
+    assert.equal(await page.locator('#searchHeading').innerText(),'시뮬레이터');
+    assert.equal(await page.locator('#part2Panel').isVisible(),false);
+    await page.keyboard.press('Control+k');
+    assert.ok(await page.locator('#characterName').evaluate(el=>el===document.activeElement));
+    await page.route('**/api/character?*',route=>route.fulfill({status:404,json:{error:'검색 결과가 없습니다.'}}),{times:1});
+    await page.locator('#characterName').fill('없는캐릭터');
+    await page.locator('#searchButton').click();
+    await page.getByText('검색 결과가 없습니다.',{exact:true}).waitFor({timeout:3000});
+    assert.equal(await page.locator('#characterRetryButton').isVisible(),false);
+    assert.equal(await page.locator('#siteSimulatorLink').getAttribute('href'),'/simulator');
+    await page.route('**/api/character?*',route=>route.fulfill({status:503,json:{error:'일시적 오류'}}),{times:1});
+    await page.locator('#searchButton').click();
+    await page.locator('#characterRetryButton').waitFor({timeout:3000});
+    assert.equal(await page.locator('#characterRefreshButton').isVisible(),false);
+    assert.equal(await page.locator('#characterName').inputValue(),'없는캐릭터');
     await page.goto(routingOrigin+'/simulator');
     await page.locator('#p2-slot').selectOption('허리띠');
     assert.match(await page.locator('#p2-materials').textContent(),/생명의 수호석/);
@@ -360,11 +384,37 @@ async function verifyUpgradeTable(width) {
       const name=url.searchParams.get('name'),price=referencePrices[name];
       return route.fulfill({json:{ok:true,apiVersion:reference.apiVersion,name,item:price?{price,bundleCount:1}:null}});
     });
+    await page.goto(routingOrigin+pagePath({page:'character',name:'효율표본'}));
+    const infusion = page.locator('.xpInfusion');
+    await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
+    const slots = infusion.locator('.infRows .infGrid');
+    assert.deepEqual(await slots.locator('b').allTextContents(),['목걸이','귀걸이 1','귀걸이 2','반지 1','반지 2','팔찌','인장','성물']);
+    assert.match(await slots.first().innerText(),/2,334회/);
+    assert.match(await slots.first().innerText(),/8,192,374 G/);
+    assert.match(await infusion.locator('.infTotal').innerText(),/전체 합계/);
+    if(process.env.INF_PREVIEW) await infusion.screenshot({
+      path:join(process.env.INF_PREVIEW,'inf-'+width+'.png'),
+      style:'#characterNav,#toTop{visibility:hidden}'
+    });
+    await infusion.locator('.infRoll').selectOption('3');
+    assert.match(await slots.first().innerText(),/220\.8회/);
+    assert.match(await slots.first().innerText(),/248\.9개/);
+    await infusion.locator('.infMode').selectOption('4');
+    assert.match(await slots.first().innerText(),/달성 완료/);
+    await infusion.locator('.infMode').selectOption('next');
+    assert.match(await slots.first().innerText(),/46\.5회/);
+    assert.match(await slots.last().innerText(),/32회/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.route('**/api/market-prices?*',route=>route.fulfill({status:503,json:{}}),{times:2});
+    await infusion.locator('.infQuote button').click();
+    await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
+    assert.match(await infusion.locator('.infTotal').innerText(),/시세 미확인/);
+    assert.match(await slots.first().innerText(),/46\.5회/);
     await page.goto(routingOrigin+'/simulator?character=효율표본');
     await page.locator('#upFetch:enabled').waitFor({state:'attached',timeout:5000});
     assert.equal(await page.locator('#upList, #upCount').count(),0);
     assert.match(await page.locator('#upPathRows').innerText(),/위상 상승/);
-    await page.locator('#upCustom summary').click();
+    await page.locator('[aria-controls="upCustom"]').click();
     await page.locator('#upFilter').selectOption('보석');
     const method = page.locator('#upGemMethod');
     assert.equal(await method.inputValue(),'fusion');
@@ -374,19 +424,27 @@ async function verifyUpgradeTable(width) {
     assert.match(await gems.first().innerText(), /완제품 구매/);
     await method.selectOption('fusion');
     await page.locator('#upFilter').selectOption('');
+    await page.locator('[aria-controls="upRecommendations"]').click();
+    assert.deepEqual(await page.locator('#characterNav a').allTextContents(),['캐릭터 분석','특성 최적화','스킬']);
+    assert.equal(await page.locator('#upSettings').isVisible(),false);
+    assert.equal(await page.locator('#upCustom').isVisible(),false);
+    assert.equal(await page.locator('.scrollLink').getAttribute('href'),'/market?category=scroll');
     const top=page.locator('#upTop button');
     assert.equal(await top.count(),5);
     await top.first().click();
     assert.equal(await page.locator('#upTop button[aria-pressed=true]').count(),1);
+    await page.locator('[aria-controls="upSettings"]').click();
     await page.locator('#upBudget').fill('500000');
     assert.match(await page.locator('#upRemaining').innerText(),/잔여|부족/);
     await page.locator('#upBack').click();
     assert.equal(await page.locator('#upTop button[aria-pressed=true]').count(),0);
     await page.locator('#upBudget').fill('');
+    await page.locator('[aria-controls="upRecommendations"]').click();
     const rows=top;
     assert.match(await rows.first().innerText(),/비법서 100개/);
     assert.match(await rows.nth(1).innerText(),/122\.47/);
     assert.match(await top.first().locator('b').innerText(), /^\+[\d,.]+점$/);
+    await page.locator('[aria-controls="upSettings"]').click();
     const target=page.locator('[data-key="target"]');
     assert.equal(await target.inputValue(),'');
     await page.getByRole('button',{name:'벨가르딘 나이트메어 8,800'}).click();
@@ -395,7 +453,9 @@ async function verifyUpgradeTable(width) {
     await target.fill('9100');
     assert.equal(await page.locator('#upRaids [aria-pressed=true]').count(),0);
     assert.match(await page.locator('#upGap').innerText(),/178.04/);
+    await page.locator('[aria-controls="upRecommendations"]').click();
     await rows.nth(1).click();
+    await page.locator('[aria-controls="upSettings"]').click();
     assert.match(await page.locator('#upGap').innerText(),/55.57/);
     await page.locator('#upBasis + details summary').click();
     const orb=page.locator('[data-key="base:orb"]');
@@ -413,8 +473,11 @@ async function verifyUpgradeTable(width) {
       await page.screenshot({path:'tmp/goal-'+width+'.png'});
     }
     assert.match(await page.locator('#upTotals').innerText(),/9,044.43/);
+    await page.locator('[aria-controls="upRecommendations"]').click();
     await page.locator('#upMode').selectOption('piece');
+    await page.locator('[aria-controls="upCustom"]').click();
     assert.equal(await page.locator('#upItem option').count(),51);
+    await page.locator('[aria-controls="upRecommendations"]').click();
     assert.equal(await rows.filter({hasText:'공동 1위'}).count(),3);
     await page.locator('#upMode').selectOption('bundle');
     assert.equal(await page.locator('#upTop button[aria-pressed=true]').count(),1);
@@ -425,7 +488,7 @@ async function verifyUpgradeTable(width) {
     }
     await page.locator('#upPathRows button').first().click();
     assert.equal(await page.inputValue('#upMode'), 'piece');
-    await page.locator('#characterBuildLink').click();
+    await page.locator('#siteBuildLink').click();
     const changes = page.locator('.labChanges > div');
     await page.locator('[data-group="장신구"] [data-control]:first-child [data-step="1"]:enabled').first().click({timeout:4000});
     assert.match(await changes.first().innerText(), /위상/);

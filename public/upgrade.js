@@ -13,12 +13,14 @@ export function phaseRule(level) {
   const rerollP = level < 5 ? .0065 : level < 8 ? .0045 : .0025;
   return {p, cap: Math.ceil(required/xp), rerollP, units: Math.ceil(required/(xp/4))};
 }
+export function injectionCost(attempts, relic) {
+  return { attempts, gold:attempts*(relic?3000:1000), needs:[[MATERIALS[relic?5:6],attempts*10]] };
+}
 export function phaseCost(level, relic) {
   const rule = phaseRule(level);
   if (!rule) return null;
   const {p, cap} = rule;
-  const attempts = (1-(1-p)**cap)/p;
-  return { attempts, gold:attempts*(relic?3000:1000), needs:[[MATERIALS[relic?5:6],attempts*10]] };
+  return injectionCost((1-(1-p)**cap)/p, relic);
 }
 
 // KR 2026-12, T4. Each row describes one documented strategy, not a guaranteed price.

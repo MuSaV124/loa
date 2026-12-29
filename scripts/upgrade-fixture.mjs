@@ -14,7 +14,13 @@ function gearItem(type,stat,grade,polish,honing,amp,options=[],phase,bonus,effec
   if(polish) tooltip.polish=box('[연마] '+polish+'단계',options.join('<br>'));
   if(phase) {
     tooltip.phase=box('[마력 주입] 위상 '+phase+'단계','기본 공격력 +'+bonus+'%');
-    tooltip.effects=box('마력 주입 효과',effects.join('<br>'));
+    const colors = ({
+      '팔찌':['00b5ff','ce43fc','fe9600'],
+      '인장':['fe9600','00b5ff','91fe02'],
+      '성물':['00b5ff','fe9600','fe9600'],
+    })[type] || ['fe9600','91fe02','ffffff'];
+    tooltip.effects=box('마력 주입 효과',effects.map((line,i)=>
+      '<font color="#'+colors[i]+'">'+line+'</font>').join('<br>'));
   }
   gear.push({Type:type,Name:'표본 '+type,Grade:grade,EnhanceTier:4,EnhanceLevel:honing,EnchantLevel:phase??0,Tooltip:JSON.stringify(tooltip)});
 }

@@ -30,7 +30,7 @@
     <link rel="manifest" href="/brand/site.webmanifest" />
     <link rel="stylesheet" href="/brand/part2.css?v=8.2.0" />
     <link rel="stylesheet" href="/brand/upgrade.css?v=8.2.0" />
-    <link rel="stylesheet" href="/brand/workspace.css?v=24" />
+    <link rel="stylesheet" href="/brand/workspace.css?v=26" />
   </head>
   <body data-site-page="home">
     <main id="siteContent" class="wrap">
@@ -80,6 +80,7 @@
         </section>
         <section id="searchWorkspace" class="panel hero pickSearch" aria-labelledby="searchHeading">
           <h2 id="searchHeading">캐릭터 검색</h2>
+          <p id="searchHint" hidden></p>
           <form id="searchForm" class="search">
             <label class="srOnly" for="characterName">캐릭터명</label>
             <input
@@ -111,8 +112,6 @@
         <nav id="characterNav" class="panel characterNav hidden" aria-label="캐릭터 메뉴">
           <a id="characterOverviewLink" data-route>캐릭터 분석</a>
           <a id="characterNodesLink" data-route>특성 최적화</a>
-          <a id="characterUpgradeLink" data-route>스펙업 가이드</a>
-          <a id="characterBuildLink" data-route>시뮬레이터</a>
           <a id="characterCombatLink" data-route>스킬</a>
           <button id="copyCharacterLink" type="button" class="secondary">링크 복사</button>
           <span id="characterShareStatus" class="srOnly" role="status"></span>
@@ -139,6 +138,6 @@
       </footer>
     </main>
 
-    <script type="module" src="/app.js?v=8.2.0-ui17"></script>
+    <script type="module" src="/app.js?v=8.2.0-ui18"></script>
   </body>
 </html>

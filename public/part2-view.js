@@ -1,4 +1,5 @@
 import { marketPrice } from './market-price.js';
+import { mountInfusion } from './infusion-view.js';
 import { mountBuild } from './build-view.js';
 import { skillTable, mountSkillCopy } from './skill-view.js';
 import { loadout } from './character-view.js';
@@ -355,7 +356,7 @@ export function renderPart2(root, data, route) {
   root.innerHTML =
     (m && (page !== 'character' || m.legacy) ? profileHeader(data, page === 'simulator') : '') +
     (page === 'simulator'
-      ? '<section id="upgrades"></section>' + growth() + (!m ? compare() : '')
+      ? (m ? '<section id="upgrades"></section>' : '') + growth() + (!m ? compare() : '')
       : m.legacy
         ? ''
         : page === 'nodes'
@@ -378,8 +379,10 @@ export function renderPart2(root, data, route) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();
   }
+  const infusion = root.querySelector('.xpInfusion');
+  if (infusion) mountInfusion(infusion, data);
   if (page === 'combat') mountSkillCopy(root, data.profile.CharacterName);
-  if (page === 'simulator') mountUpgrades(root.querySelector('#upgrades'), data);
+  if (page === 'simulator' && m) mountUpgrades(root.querySelector('#upgrades'), data);
   const optimizer = root.querySelector('#statOptimizer');
   if (optimizer) mountOptimizer(optimizer, data);
   const el = (key) => root.querySelector('#p2-' + key);
