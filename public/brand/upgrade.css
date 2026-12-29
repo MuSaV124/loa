@@ -4,7 +4,7 @@ body.part2Mode #siteContent { display:grid; grid-template-columns:minmax(0,1fr);
 #characterNav a {color:var(--pick-muted);padding:8px}
 #characterNav a[aria-current] {color:var(--pick-blue)}
 #upgrades {font-variant-numeric:tabular-nums}
-.upGoal,#upEdit {padding:16px;background:linear-gradient(120deg,#1c2647,#201e42);border:1px solid #494379;border-radius:16px;margin:14px 0}
+.upGoal {padding:16px;background:linear-gradient(120deg,#1c2647,#201e42);border:1px solid #494379;border-radius:16px;margin:14px 0}
 #upTotals {margin-top:0}
 #upTotals>div {background:#11182d99}
 #upTotals strong {font-size:19px}
@@ -25,7 +25,7 @@ body.part2Mode #siteContent { display:grid; grid-template-columns:minmax(0,1fr);
 .upHead {font-size:13px;color:var(--pick-muted)}
 .upRow .upRank {color:var(--pick-blue);font-weight:700}
 .upRank b {color:#b8adff;font-size:12px}
-.upRow button,#upCancel,#upClear,#marketPanel button[aria-pressed=false] {padding:9px;background:#292f50;color:#dadfff}
+.upRow button,#upClear,#marketPanel button[aria-pressed=false] {padding:9px;background:#292f50;color:#dadfff}
 #upList input[type=checkbox] {width:19px;height:19px;accent-color:#7865f5;margin:0}
 @media(max-width:760px){
 .upHead {display:none}
@@ -35,7 +35,7 @@ body.part2Mode #siteContent { display:grid; grid-template-columns:minmax(0,1fr);
 .upRow button {grid-area:1/3;justify-self:end;z-index:1}
 .upRow div:not(:nth-child(2)) small,.upRank b {display:block}
 #upTotals strong {font-size:15px}
-.upGoal,#upEdit {padding:10px}
+.upGoal {padding:10px}
 #upgrades .p2Inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
 .upActions label {min-width:0}
 }
@@ -49,13 +49,11 @@ body.part2Mode #searchForm button {width:auto;white-space:nowrap;box-shadow:none
 body.part2Mode #characterRefreshButton {background:#292f50;color:#e2e5ff}
 body.part2Mode #characterNav {padding:6px 12px;gap:6px}
 #characterNav #copyCharacterLink,#upgrades button,#marketPanel button {cursor:pointer;color:#fff;background:#6551dc;border:1px solid transparent;border-radius:9px;font:inherit;font-size:14px;font-weight:650;padding:9px 13px}
-#characterNav #copyCharacterLink,#upgrades #upClear,#upgrades #upCancel,#upgrades .upRow button,#marketPanel button[aria-pressed=false] {background:#252f50;color:#d9deff;border-color:#38466b}
+#characterNav #copyCharacterLink,#upgrades #upClear,#upgrades .upRow button,#marketPanel button[aria-pressed=false] {background:#252f50;color:#d9deff;border-color:#38466b}
 #upgrades button:hover,#upgrades .upRow button:hover {background:#5344b4}
 #upgrades button:disabled {opacity:.6;cursor:wait}
 #upgrades details {padding-top:10px;margin:10px 0}
 #upgrades summary {font-size:14px;color:#c7cff1}
-#upQuote {padding-left:8px}
-#upgrades #upAdd {margin-left:auto}
 #upgrades .upRow:nth-child(2) .upRank b {color:#69e6cb}
 #upgrades .upRow.chosen {box-shadow:inset 3px 0 #9887ff}
 @media(max-width:760px){
@@ -81,7 +79,6 @@ body.part2Mode #searchForm.search button {flex:0 0 auto}
 }
 
 .goalBar,.raidTitle {display:flex;align-items:center;gap:16px}
-.goalBar label {width:200px}
 .goalBar>div {flex:1;min-width:0}
 .goalBar #upGap {display:block;font-size:16px;margin:3px 0}
 .goalBar #upProgress {display:block;margin-top:8px;height:6px}
@@ -94,7 +91,6 @@ body.part2Mode #searchForm.search button {flex:0 0 auto}
 .raidLine button[aria-pressed=true] span {color:white}
 @media(max-width:850px){
   .goalBar,.raidTitle {flex-wrap:wrap;gap:6px}
-  .goalBar label {flex:1;min-width:0}
   .goalBar>div {order:3;flex-basis:100%}
   .raidLine {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
   .raidLine strong {grid-column:1/-1}

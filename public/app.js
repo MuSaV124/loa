@@ -240,7 +240,7 @@ async function render(force = false) {
     }
     activeView = page;
     const saved = views.get(page);
-    if (saved && !saved.querySelector('#upFetch:disabled')) {
+    if (saved) {
       $('part2Panel').replaceWith(saved);
       saved.querySelector('#upgrades')?.dispatchEvent(new Event('guide-resume'));
     } else renderPart2($('part2Panel'), data, route);

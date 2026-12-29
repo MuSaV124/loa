@@ -263,7 +263,7 @@ function compare(m) {
         .join('') +
       '</select></label>'
     : '';
-  return block(
+  return detail(
     '기량과 공격 조건 비교',
     note(
       '현재 기량의 시너지 없는 일반 적중을 기준으로 비교합니다. 치명타 적중률과 피해는 시너지 적용 전 수치를 입력하세요.',
@@ -300,7 +300,7 @@ function cardTools() {
 
 function growth() {
   return (
-    block(
+    detail(
       '슬롯 재련 · 다음 한 단계',
       note(
         '게임에 표시된 보조 재료 포함 확률과 실패당 장인의 기운 증가량을 입력하세요. 실패해도 확률은 고정되며 기운이 가득 차면 다음 시도가 확정 성공합니다.',
@@ -313,7 +313,7 @@ function growth() {
           '재련은 최대 25단계로 아이템 레벨에 영향을 주지 않습니다. 재료비를 포함한 시도 비용이 같다고 가정합니다.',
         ),
     ) +
-    block(
+    detail(
       '보석 합성 비용',
       `<div class="p2Inputs">${field('광휘 10레벨 개당 골드', 'gem10', null)}${field('성휘 11레벨 개당 골드', 'gem11', null)}
     ${field('성휘 12레벨 개당 골드', 'gem12', null)}</div><div id="p2-gems" aria-live="polite"></div>` +
@@ -321,7 +321,7 @@ function growth() {
           '재료 전량 구매 기준 · 1~10레벨은 같은 레벨 3개, 11레벨은 2개로 합성합니다. 귀속 보석과 부대 비용은 제외합니다.',
         ),
     ) +
-    block(
+    detail(
       '마력 주입 · 변성 예산',
       note(
         '성물·인장은 보구용, 장신구 6부위는 장신구용 재료를 사용합니다. 같은 비용으로 반복할 횟수를 입력하세요.',
@@ -366,7 +366,7 @@ export function renderPart2(root, data, route) {
   root.innerHTML =
     (m && (page !== 'character' || m.legacy) ? profileHeader(data, page === 'simulator') : '') +
     (page === 'simulator'
-      ? (m ? '<section id="upgrades"></section>' : '') + growth() + (!m ? compare() : '')
+      ? (m ? '<section id="upgrades"></section>' : block('추가 계산기', growth() + compare()))
       : m.legacy
         ? ''
         : page === 'nodes'
@@ -374,7 +374,7 @@ export function renderPart2(root, data, route) {
           : page === 'combat'
             ? skillTable(data)
             : loadout(data) + detail('장비 상세 표와 계산 기준', overview(m))) +
-    (['combat','nodes'].includes(page) ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
+    (['combat','nodes','simulator'].includes(page) ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
   for (const icon of root.querySelectorAll('.xpPassiveIcons button')) {
     icon.onclick = () => icon.focus({ preventScroll: true });
     const img = icon.querySelector('img');

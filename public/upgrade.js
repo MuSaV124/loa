@@ -303,7 +303,7 @@ export function groupedCandidates(rows) {
     }
     const gold=items.every(r=>Number.isFinite(r.gold))?items.reduce((s,r)=>s+r.gold,0):null;
     const change=combine(items.map(r=>r.change));
-    singles.push({kind:first.kind,name:key,fields:first.fields,gold,change,
+    singles.push({kind:first.kind,name:key,members:items.map(item=>item.name),fields:first.fields,gold,change,
       step:items.length+'부위 · '+(first.kind==='연마'?'5연마':first.step),
       note:items.map(r=>(first.kind==='옵션 변환'?'':r.name+' '+r.step+' ')+(r.note??'')).join(' / ')});
   }
