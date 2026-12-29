@@ -141,7 +141,10 @@ async function verifyPart2(width) {
     }
     const toggle = panel.locator('.xpToggle input');
     const effects = panel.locator('.xpPiece > div + div').first();
+    const total = panel.locator('.xpAccessory .xpTotals dd').first();
     assert.equal(await toggle.isChecked(), false);
+    assert.equal(await total.textContent(), '+1,080');
+    assert.ok(await total.isVisible());
     assert.equal(await effects.isVisible(),false);
     await panel.getByText('수집형 포인트',{exact:true}).click();
     assert.ok(await panel.getByText('100 / 200',{exact:true}).isVisible());
@@ -153,6 +156,7 @@ async function verifyPart2(width) {
       assert.equal(await page.locator('.xpRecords a').getAttribute('href'),pagePath({page:'character',name:'다른표본'}));
     } else assert.ok(await page.locator('.xpRecords').isHidden());
     await toggle.check();
+    assert.ok(await total.isVisible());
     assert.ok(await effects.isVisible());
     await panel.getByText('장비 상세 표와 계산 기준',{exact:true}).click();
     await panel.getByText(/^장착 정보 ·/).click({timeout:3000});
@@ -288,7 +292,8 @@ async function verifyPart2(width) {
     await panel.locator('#upEdit [data-key="ratio"]').fill('1.01');
     await panel.locator('#upEdit [data-key="gold"]').fill('12345');
     await panel.locator('#upSave').click();
-    assert.match(await panel.locator('.upRank').first().innerText(),/12,345/);
+    assert.match(await panel.locator('.upRank').first().innerText(),/227\.26 G/);
+    assert.match(await panel.locator('.upRow').filter({hasText:'사용자 설정'}).innerText(), /12,345[\s\S]*\+54\.32점/);
     await panel.locator('.upRow').filter({hasText:'사용자 설정'}).locator('input').check();
     assert.match(await panel.locator('#upTotals').innerText(),/5,486.42/);
     await panel.locator('#upClear').click();
@@ -350,7 +355,8 @@ async function verifyUpgradeTable(width) {
     await page.locator('#upBudget').fill('');
     const rows=page.locator('.upRow:not(.upHead)');
     assert.match(await rows.first().innerText(),/비법서 100개/);
-    assert.match(await rows.nth(1).innerText(),/122\.47[\s\S]*14,206/);
+    assert.match(await rows.nth(1).innerText(),/122\.47[\s\S]*159\.2/);
+    assert.match(await top.first().locator('b').innerText(), /^\+[\d,.]+점$/);
     const target=page.locator('[data-key="target"]');
     assert.equal(await target.inputValue(),'');
     await page.getByRole('button',{name:'벨가르딘 나이트메어 8,800'}).click();
@@ -365,7 +371,7 @@ async function verifyUpgradeTable(width) {
     const orb=page.locator('[data-key="base:orb"]');
     const original=await orb.inputValue();
     await orb.fill('');
-    assert.match(await page.innerText('#upCount'),/보주 제외 상승률 계산 29\/29개 · 효율 순위 26개/);
+    assert.match(await page.innerText('#upCount'),/보주 0점 가정 계산 29\/29개 · 효율 순위 26개/);
     assert.match(await page.innerText('#upTotals'),/보주 점수 필요/);
     assert.match(await page.innerText('#upGap'),/보주/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
@@ -388,6 +394,24 @@ async function verifyUpgradeTable(width) {
       await page.locator('#upList').evaluate(el=>el.scrollIntoView());
       await page.screenshot({path:'tmp/upgrade-'+width+'.png'});
     }
+    await page.locator('#upPathRows button').first().click();
+    assert.equal(await page.inputValue('#upMode'), 'piece');
+    await page.locator('#characterBuildLink').click();
+    const changes = page.locator('.labChanges > div');
+    await page.locator('[data-group="장신구"] [data-control]:first-child [data-step="1"]:enabled').first().click({timeout:4000});
+    assert.match(await changes.first().innerText(), /위상/);
+    assert.match(await page.innerText('.labResult'), /\+[\d,.]+점/);
+    assert.doesNotMatch(await page.innerText('.labResult'), /%/);
+    await page.locator('[data-action="gems"]').click();
+    const total = await changes.count();
+    assert.ok(total > 1);
+    await page.locator('[data-action="undo"]').click();
+    assert.equal(await changes.count(), 1);
+    await page.locator('[data-action="redo"]').click();
+    assert.equal(await changes.count(), total);
+    await page.locator('[data-action="reset"]').click();
+    assert.equal(await changes.count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   } finally { await page.close(); }
 }
 try {

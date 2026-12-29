@@ -19,6 +19,7 @@ export function readPageRoute({ pathname, search }) {
   const path = pathname.replace(/\/$/, '') || '/';
   const scenario = query.get('scenario') || '';
   if (path === '/' || path === '/index.html') return { page: 'home', scenario };
+  if (path === '/build') return { page: 'build', name: validCharacterName(query.get('character')) };
   if (path === '/simulator') return { page: 'simulator', name: validCharacterName(query.get('character')), scenario };
   if (path === '/market') {
     const category = query.get('category');
@@ -47,6 +48,9 @@ export function pagePath({ page, name, support, mode, scenario, category }) {
     if (page !== 'character') path += '/' + page;
     if (supportOptions.has(support) && support !== 'none') query.set('support', support);
     if (recommendationModes.has(mode) && mode !== 'auto') query.set('mode', mode);
+  } else if (page === 'build') {
+    path = '/build';
+    if (name) query.set('character', name);
   } else if (page === 'simulator') {
     path = '/simulator';
     if (name) query.set('character', name);

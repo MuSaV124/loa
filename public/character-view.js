@@ -79,6 +79,39 @@ function effectRanks(tooltip) {
   return result;
 }
 
+const shortEffect = new Map([
+  ['기본 공격력', '기본공'], ['무기 공격력', '무공'], ['힘 / 민첩 / 지능', '힘민지'],
+  ['극대화', '극대화'], ['최대 생명력', '최생'], ['최대 마나', '최마'],
+]);
+
+// Sum displayed option rolls within one item. Phase base effects are not option rolls.
+export function optionTotals(item) {
+  const totals = new Map();
+  for (const line of [...(item.polishEffects ?? []), ...(item.infusionEffects ?? [])]) {
+    const match = clean(line).match(/^(.+?)\s*([+-])\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(%?)$/);
+    if (!match) continue;
+    const [, label, sign, whole, fraction = '', unit] = match;
+    const key = label + unit;
+    const total = totals.get(key) ?? { label, value: 0, unit };
+    total.value += Number(sign + whole.replaceAll(',', '') + (fraction ? '.' + fraction : ''));
+    totals.set(key, total);
+  }
+  const priority = [...shortEffect.keys()];
+  const order = label => shortEffect.has(label) ? priority.indexOf(label) : priority.length;
+  return [...totals.values()].sort((a, b) => order(a.label) - order(b.label)).map(({ label, value, unit }) => ({
+    label, amount: (value > 0 ? '+' : '') + fmt(value) + unit,
+  }));
+}
+
+function optionSummary(item) {
+  const values = optionTotals(item);
+  if (!values.length) return '';
+  return `<dl class="xpTotals${values.length > 3 ? ' xpWide' : ''}" style="--total-rows:${Math.ceil(values.length / 2)}" aria-label="부위 옵션 합계">
+    ${values.map(({ label, amount }) => `<div title="${esc(label)} ${amount}">
+      <dt>${esc(shortEffect.get(label) ?? label)}</dt><dd>${amount}</dd></div>`).join('')}
+  </dl>`;
+}
+
 function effectLines(values, label, grades = []) {
   if (!values?.length) return '';
   const lines = values.map((text, i) => {
@@ -133,8 +166,9 @@ export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
     return `<div class="xpPiece${infusion ? ' xpAccessory' : ''}">
       <div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">
         <div class="xpSlot">${picture(raw?.Icon)}<small>${fmt(item.itemLevel)}</small></div>
-        <div><b>${esc(type)}</b><small>${esc(item.grade)}</small></div>
-        <div class="xpLevels"><b>${infusion ? phase : '재련 +' + fmt(item.enhanceLevel)}</b><small>${polish}</small></div>
+        <div class="xpLevels"><b>${esc(type)}</b><em>${esc(item.grade)}</em>
+          <small>${infusion ? phase : '재련 +' + fmt(item.enhanceLevel)}</small><small>${polish}</small></div>
+        ${optionSummary(item)}
       </div>
       <div class="xpOptions">${infusionColumn}${polishColumn}</div></div>`;
   }

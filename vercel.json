@@ -11,6 +11,7 @@
     { "source": "/character/:name", "destination": "/index.html" },
     { "source": "/character/:name/nodes", "destination": "/index.html" },
     { "source": "/character/:name/combat", "destination": "/index.html" },
+    { "source": "/build", "destination": "/index.html" },
     { "source": "/simulator", "destination": "/index.html" },
     { "source": "/market", "destination": "/index.html" },
     { "source": "/ratios", "destination": "/index.html" }

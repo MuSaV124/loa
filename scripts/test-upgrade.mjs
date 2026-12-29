@@ -1,3 +1,4 @@
+import {buildControls,simulate} from '../public/build-model.js';
 import {reference,referencePrices} from './upgrade-fixture.mjs';
 import assert from 'node:assert/strict';
 import {phaseProjection,infusionScore} from "../public/upgrade-growth.js";
@@ -152,3 +153,19 @@ const partial=structuredClone(reference);
 partial.part2.gear.find(x=>x.type==='목걸이').infusionEffects=['스킬 위력 +9%'];
 assert.equal(candidates(partial).find(x=>x.name==='목걸이 위상').change,null);
 console.log('51 item rows, 29 grouped gains and 26 ranked costs passed');
+
+// Match each guide row against the corresponding simulator controls.
+const lab = buildControls(reference);
+const controls = lab.flatMap(item => item.controls);
+for (const row of pieces) {
+  const name = row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(/ 위상$/, '');
+  const item = lab.find(x => x.name === name && (row.kind !== '보석' || row.name.endsWith(x.controls[0].name)));
+  const field = {'마력 주입':'위상', 각인:'슬롯', 보석:row.name.split(' · ')[1]}[row.kind] || row.kind;
+  const targets = item.controls.filter(c => row.kind === '옵션 변환' ? c.name.endsWith('번') : c.name === field);
+  const selection = Object.fromEntries(targets.map(c => [c.id, row.kind === '연마' ? c.choices.length : 1]));
+  const actual = simulate(b, controls, selection, referencePrices);
+  const expected = evaluate(b, row, referencePrices);
+  assert.equal(actual.gold, expected.gold, row.name + field);
+  assert.equal(actual.result.gain, expected.gain, row.name + field);
+}
+console.log(pieces.length + ' guide and simulator comparisons passed');

@@ -113,12 +113,13 @@ function openSearch(page) {
       ? '특성을 최적화할 캐릭터명'
       : page === 'simulator'
         ? '스펙업을 비교할 캐릭터명'
+        : page === 'build' ? '시뮬레이션할 캐릭터명'
         : '캐릭터명을 입력하세요';
   $('searchHeading').textContent =
     page === 'nodes'
       ? '전투 효율 계산기 · 캐릭터 검색'
       : page === 'simulator'
-        ? '스펙업 효율표 · 캐릭터 검색'
+        ? '스펙업 가이드 · 캐릭터 검색'
         : '캐릭터 검색';
 }
 async function character(name, force) {
@@ -155,7 +156,7 @@ async function render(force = false) {
   const id = ++request;
   const route = readPageRoute(location);
   const { page, name } = route;
-  if (name && page !== 'simulator' && location.search)
+  if (name && !['simulator', 'build'].includes(page) && location.search)
     history.replaceState(null, '', pagePath({ page, name }));
   const home = page === 'home';
   document.body.dataset.sitePage = page;
@@ -182,17 +183,18 @@ async function render(force = false) {
   if (page === 'market') market(route.category);
   if (page === 'ratios') initClassPanel($('part2ClassPanel'));
   if (name) selected = name;
+  $('siteBuildLink').href = pagePath({ page: 'build', name: selected });
   $('siteSimulatorLink').href = pagePath({ page: 'simulator', name: selected });
   $('recent').classList.toggle('compact', !home);
   for (const tab of document.querySelectorAll('[data-tab]')) {
     tab.classList.toggle(
       'active',
       tab.dataset.tab ===
-        ({ ratios: 'ratio', market: 'market', simulator: 'simulator' }[page] || 'calculator'),
+        ({ ratios: 'ratio', market: 'market', simulator: 'simulator', build: 'build' }[page] || 'calculator'),
     );
   }
   if (!name) {
-    if (page === 'simulator') renderPart2($('part2Panel'), null, route);
+    if (page === 'simulator' || page === 'build') renderPart2($('part2Panel'), null, route);
     return;
   }
   message('전투정보실에서 캐릭터를 불러오는 중입니다.');
@@ -207,6 +209,7 @@ async function render(force = false) {
       ['Nodes', 'nodes'],
       ['Combat', 'combat'],
       ['Upgrade', 'simulator'],
+      ['Build', 'build'],
     ]) {
       const link = $('character' + key + 'Link');
       link.href = pagePath({ page: target, name });
@@ -257,7 +260,7 @@ $('searchForm').onsubmit = (e) => {
   if (!name) return message('캐릭터명을 확인하세요.');
   navigate(
     pagePath({
-      page: ['nodes', 'combat', 'simulator'].includes(destination) ? destination : 'character',
+      page: ['nodes', 'combat', 'simulator', 'build'].includes(destination) ? destination : 'character',
       name,
     }),
   );

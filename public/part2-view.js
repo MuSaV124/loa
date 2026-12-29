@@ -1,3 +1,4 @@
+import { mountBuild } from './build-view.js';
 import { skillTable, mountSkillCopy } from './skill-view.js';
 import { loadout } from './character-view.js';
 import { esc, fmt, tags, note } from './view-helpers.js';
@@ -125,7 +126,7 @@ function profileHeader({ profile: p, part2: m, arkPassive }, compact) {
   const value = m.legacy ? null : proficiency(m.proficiency);
   return (
     `<header><div class="profileTitle">${/^https:\/\//.test(p.CharacterImage || '') ? '<img class="portrait" alt="" src="' + esc(p.CharacterImage).replaceAll('"', '&quot;') + '">' : ''}<div><small>${esc([p.ServerName, 'Lv. ' + fmt(m.level), p.CharacterClassName].filter(Boolean).join(' · '))}</small>
-    <h2>${esc(p.CharacterName)} <small>${esc(arkPassive?.Title)}</small></h2></div></div><a class="p2Date" href="https://lostark.game.onstove.com/News/Notice/Views/13623" target="_blank" rel="noopener">2부 · 2026.12.23 ↗</a></header>` +
+    <h2>${esc(p.CharacterName)} <small>${esc(arkPassive?.Title)}</small></h2></div></div>${compact ? `<div class="buildStats"><div>공식 전투력<b>${esc(p.CombatPower || "—")}</b></div><div>아이템 레벨<b>${esc(p.ItemAvgLevel || "—")}</b></div></div>` : ""}</header>` +
     (compact
       ? ''
       : tiles(
@@ -390,6 +391,12 @@ export function renderPart2(root, data, route) {
   const page = route.page;
   root.hidden = !m && !(page === 'simulator' && !route.name);
   root.oninput = null;
+  if (page === 'build') {
+    root.hidden = false;
+    root.innerHTML = (m ? profileHeader(data, true) : '') + '<div id="buildLab"></div>';
+    mountBuild(root.querySelector('#buildLab'), data);
+    return;
+  }
   if (root.hidden) return root.replaceChildren();
 
   root.innerHTML =

@@ -1,3 +1,5 @@
+import { powerGainText } from './view-helpers.js';
+import { engravingIcon } from './engraving-icons.js';
 import { baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
 import { VERSION } from './part2-rules.js';
 
@@ -31,12 +33,33 @@ const labels = {
 const field = (label, key, value) =>
   `<label>${esc(label)}<input data-key="${esc(key)}" type="number" step="any" value="${Number.isFinite(value) ? value : ''}" placeholder="직접 입력"></label>`;
 const tile = (name, value) => `<div><small>${name}</small><strong>${value}</strong></div>`;
+function guideRoute(rows, data, selected, power) {
+  const groups = new Map();
+  for (const row of rows.filter(r => Number.isFinite(r.efficiency) && r.percent > 0)
+    .sort((a, b) => a.efficiency - b.efficiency || b.percent - a.percent)) {
+    const slot = row.name.split(' ')[0];
+    const index = Number(row.name.match(/^(?:반지|귀걸이) (\d)/)?.[1] || 1) - 1;
+    const item = data.equipment?.filter(e => e.Type === slot)[index];
+    const skill = row.kind === '보석' && data.skills?.find(s => row.name.startsWith(s.Name + ' · '));
+    const icon = item?.Icon || (skill && (row.name.endsWith('피해') ? skill.DamageGem : skill.HasteGem)?.Icon)
+      || (row.kind === '각인' && engravingIcon(row.name.split(' · ')[1]));
+    const key = row.kind === '옵션 변환' ? row.group + ' 옵션' : row.kind;
+    if (!groups.has(key)) groups.set(key, []);
+    const group = groups.get(key);
+    group.push(`<button type="button" data-piece="${row.id}" aria-pressed="${selected.has(row.id)}"
+      title="${esc(row.name)} · ${esc(row.step)} · ${powerGainText(row, power)} · ${fmt(row.gold,0)} G">
+      ${/^https:\/\//.test(icon) ? '<img alt="" src="' + esc(icon) + '">' : '<b>' + esc(slot) + '</b>'}
+      <i>${group.length + 1}</i><span>${esc(row.kind === '보석' ? row.name : row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(' 위상',''))}</span></button>`);
+  }
+  return [...groups].map(([key, entries]) => `<div class="guideLine"><b>${esc(key)}</b><div>${entries.join('')}</div></div>`).join('');
+}
+
 export function mountUpgrades(root, data) {
-  root.innerHTML = '<h2>스펙업 효율표</h2>';
+  root.innerHTML = '<h2>스펙업 가이드</h2>';
   if (!data || data.part2.legacy) {
     root.insertAdjacentHTML(
       'beforeend',
-      '<p class="hint">2부 캐릭터를 검색하면 장비별 전투력 변화와 1%당 비용을 비교할 수 있습니다.</p><button type="button">캐릭터 검색</button>',
+      '<p class="hint">2부 캐릭터를 검색하면 장비별 전투력 변화와 1점당 비용을 비교할 수 있습니다.</p><button type="button">캐릭터 검색</button>',
     );
     root.querySelector('button').onclick = () => document.getElementById('characterName').focus();
     return;
@@ -83,10 +106,11 @@ export function mountUpgrades(root, data) {
     <div class="upTitle"><h3 id="upTopTitle">추천 스펙업 TOP 5</h3>
       <button type="button" id="upPlan">목표·예산 설정 ↓</button></div>
     <div id="upLoading" role="status"></div><div id="upTop"></div>
+    <details id="upPaths" open><summary>부위별 추천 순서</summary><div id="upPathRows"></div></details>
     <div class="upTitle"><h3>전체 효율 순위</h3><span id="upBalance"></span></div>
     <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
       <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option>${k}</option>`).join('')}</select></label>
-      <label>정렬<select id="upSort"><option value="efficiency">1%당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
+      <label>정렬<select id="upSort"><option value="efficiency">1점당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
       <span id="upCount"></span><button id="upAdd" type="button">직접 비교 추가</button></div>
     <div id="upChips" aria-label="성장 항목 빠른 필터"></div>
     <div id="upEdit" hidden></div><div id="upList"></div>
@@ -119,11 +143,25 @@ export function mountUpgrades(root, data) {
     </details>
     <label><input type="checkbox" id="upResell" checked> 거래 가능한 기존 보석 매각 순수입 반영 (시세의 95% 내림)</label>
     <p class="hint">매각 시세가 없으면 비용을 보류합니다. 상세에서 직접 입력한 매각액은 자동 계산보다 우선합니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
-    <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1%당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
+    <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1점당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
     <div id="upDock" hidden><button id="upBack" type="button">실행 취소</button><button id="upForward" type="button">다시 실행</button><button id="upJump" type="button"></button></div>
     <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 상세에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
   );
   const find = (id) => root.querySelector('#up' + id);
+  find('PathRows').onclick = event => {
+    const button = event.target.closest('button[data-piece]');
+    if (!button) return;
+    const id = Number(button.dataset.piece);
+    if (rows !== modes.piece) {
+      find('Mode').value = 'piece';
+      find('Mode').onchange({target:find('Mode')});
+    }
+    rememberSelection();
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    draw();
+    find('PathRows').querySelector('[data-piece="' + id + '"]')?.focus({preventScroll:true});
+  };
   find('Plan').onclick = () => find('Settings').scrollIntoView({ block: 'start' });
   find('Return').onclick = () => find('Totals').scrollIntoView({ block: 'start' });
   find('Top').onclick = (event) => {
@@ -167,7 +205,7 @@ export function mountUpgrades(root, data) {
     const automatic = orbName && Number.isFinite(autoOrb) && autoOrb === base.orb;
     find('Basis').hidden = !relative && !automatic;
     find('Basis').textContent = relative
-      ? '보주 점수 미확인 · 보주를 제외한 전투력의 상승률과 1%당 비용으로 비교합니다. 보주가 그대로면 효율 순서는 같습니다. 총 전투력 예측은 아래 계산 기준에서 보주 점수를 입력하면 표시됩니다.'
+      ? '보주 점수 미확인 · 증가량과 1점당 골드는 보주 0점 가정입니다. 계산 기준에서 보주 점수를 입력하세요.'
       : automatic
         ? orbName +
           ' · 보주 점수 약 ' +
@@ -197,7 +235,7 @@ export function mountUpgrades(root, data) {
       '개 선택 · ' +
       (paid == null ? '비용 미확인' : fmt(paid, 0) + ' G') +
       ' · ' +
-      (result ? fmt(result.percent, 3) + '%' : '—') +
+      powerGainText(result, base.power) +
       ' ↑';
     const chips = find('Chips');
     if (chips.childElementCount !== find('Filter').options.length)
@@ -218,8 +256,8 @@ export function mountUpgrades(root, data) {
             : '—',
       ) +
       tile(
-        relative ? '보주 제외 변화' : '전투력 변화',
-        (relative ? '' : fmt(result?.gain) + ' / ') + fmt(result?.percent, 4) + '%',
+        relative ? '증가량 · 보주 0점 가정' : '전투력 증가량',
+        powerGainText(result, base.power),
       ) +
       tile('선택 ' + picks.length + '개 · 순비용', paid === null ? '비용 미확인' : fmt(paid, 0) + ' G');
     for (const button of find('Raids').querySelectorAll('button')) {
@@ -250,9 +288,15 @@ export function mountUpgrades(root, data) {
         r.efficiency !== null &&
         (ranked[i - 1]?.efficiency === r.efficiency || ranked[i + 1]?.efficiency === r.efficiency);
     });
+    const paths = find('PathRows');
+    const offsets = [...paths.querySelectorAll('.guideLine > div')].map(el => el.scrollLeft);
+    paths.innerHTML = guideRoute(modes.piece.map(r => evaluate(base,
+      r.saleKey && !find('Resell').checked ? { ...r, saleKey: null } : r, units)), data, selections.piece, base.power);
+    paths.querySelectorAll('.guideLine > div').forEach((el,i) => { el.scrollLeft = offsets[i] || 0; });
+    find('Paths').hidden = !paths.childElementCount;
     const recommendations = ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
     find('TopTitle').textContent =
-      (relative ? '보주 제외 · ' : '') +
+      (relative ? '보주 0점 가정 · ' : '') +
       (category || '추천 스펙업') +
       ' TOP ' +
       (recommendations.length || 5);
@@ -263,7 +307,7 @@ export function mountUpgrades(root, data) {
       <button type="button" data-recommend="${r.id}" aria-pressed="${selected.has(r.id)}">
         <small>${r.tied ? '공동 ' : ''}${r.rank}위 · ${esc(r.kind)} ${selected.has(r.id) ? '✓' : ''}</small>
         <strong>${esc(r.name)}</strong><span>${esc(r.step)}</span>
-        <b>+${fmt(r.percent, 3)}%</b><span>${fmt(r.gold, 0)} G</span>
+        <b>${powerGainText(r, base.power)}</b><span>${fmt(r.gold, 0)} G</span>
         ${r.requirement ? '<small>' + esc(r.requirement) + '</small>' : ''}
       </button>`,
         )
@@ -281,10 +325,10 @@ export function mountUpgrades(root, data) {
     if (find('Sort').value === 'gold') ranked.sort((a, b) => (a.gold ?? Infinity) - (b.gold ?? Infinity));
     const count = ranked.filter((r) => r.efficiency !== null).length;
     find('Count').textContent =
-      `${relative ? '보주 제외 상승률' : '전투력'} 계산 ${ranked.filter((r) => Number.isFinite(r.percent)).length}/${ranked.length}개 · 효율 순위 ${count}개`;
+      `${relative ? '보주 0점 가정' : '전투력'} 계산 ${ranked.filter((r) => Number.isFinite(r.percent)).length}/${ranked.length}개 · 효율 순위 ${count}개`;
     find('List').innerHTML = !ranked.length
       ? '<p class="hint">비교할 장비가 없습니다. 직접 비교를 추가하세요.</p>'
-      : `<div class="upRow upHead"><span>적용</span><span>성장 대상</span><span>예상 순비용</span><span>${relative ? '보주 제외 상승률' : '전투력 증가'}</span><span>1%당 골드</span><span>편집</span></div>` +
+      : `<div class="upRow upHead"><span>적용</span><span>성장 대상</span><span>예상 순비용</span><span>${relative ? '증가량(보주 0점 가정)' : '전투력 증가'}</span><span>1점당 골드</span><span>편집</span></div>` +
         ranked
           .map(
             (r) => `
@@ -292,8 +336,8 @@ export function mountUpgrades(root, data) {
         <input type="checkbox" data-pick="${r.id}" aria-label="${esc(r.name)} 적용" ${selected.has(r.id) ? 'checked' : ''} ${!selected.has(r.id) && !Number.isFinite(r.percent) ? 'disabled' : ''}>
         <div><small>${r.kind} · ${esc(r.step)}</small><strong>${esc(r.name)}</strong></div>
         <div><small>순비용</small>${r.gold === null ? (r.needs?.length ? '시세 필요' : '비용 입력 필요') : fmt(r.gold, 0) + ' G'}${r.requirement ? '<br>' + esc(r.requirement) : ''}</div>
-        <div><small>${relative ? '보주 제외 상승률' : '전투력'}</small>${Number.isFinite(r.percent) ? (relative ? '' : fmt(r.gain) + '<br>') + fmt(r.percent, 5) + '%' : !r.change ? '효과 정보 필요' : relative && r.change.orb ? '보주 점수 필요' : '계수 확인 필요'}</div>
-        <div class="upRank"><small>1%당 골드</small>${r.efficiency !== null ? `<b>${r.tied ? '공동 ' : ''}${r.rank}위</b> ${fmt(r.efficiency, 0)} G` : '—'}</div>
+        <div><small>${relative ? '보주 0점 가정' : '전투력 증가'}</small>${Number.isFinite(r.percent) ? powerGainText(r, base.power) : !r.change ? '효과 정보 필요' : relative && r.change.orb ? '보주 점수 필요' : '계수 확인 필요'}</div>
+        <div class="upRank"><small>1점당 골드</small>${r.efficiency !== null ? `<b>${r.tied ? '공동 ' : ''}${r.rank}위</b> ${fmt(r.efficiency * 100 / base.power, 2)} G` : '—'}</div>
         <button type="button" data-edit="${r.id}">상세</button>
       </div>`,
           )
@@ -306,7 +350,7 @@ export function mountUpgrades(root, data) {
     const estimate = row.change && compareGrowth(base, [row.change]);
     panel.innerHTML = `<strong>${esc(row.name)} · ${esc(row.step)}</strong>
       <p class="hint">${esc(row.note)} ${row.attempts ? '평균 ' + fmt(row.attempts) + '회' : ''} ${(row.needs ?? []).map(([k, n]) => esc(k) + ' × ' + fmt(n, 4)).join(' · ')}</p>
-      ${estimate?.relative ? '<p>보주 제외 상승률 ' + fmt(estimate.percent, 5) + '%</p>' : estimate ? '<p>예상 전투력 ' + fmt(estimate.after) + (estimate.upperGain > estimate.gain ? ' ~ ' + fmt(base.power + estimate.upperGain) : '') + '</p>' : ''}
+      ${estimate?.relative ? '<p>보주 0점 가정 · ' + powerGainText(estimate, base.power) + '</p>' : estimate ? '<p>예상 전투력 ' + fmt(estimate.after) + (estimate.upperGain > estimate.gain ? ' ~ ' + fmt(base.power + estimate.upperGain) : '') + '</p>' : ''}
       <p class="hint">주 능력치와 무기 공격력은 증가율 적용 전 수치의 차이를 입력하세요. 계수는 기존 값 대비 증감량을 입력하세요. 증가율은 %p 단위이며 기타 효과는 배율입니다. 같은 효과를 두 번 더하지 마세요.</p>
       <div class="p2Inputs">${field('재료 외 직접 골드', 'gold', row.gold)}${field(row.saleKey ? '매각 순수입 (빈칸 자동)' : '매각 순수입', 'sale', row.sale ?? (row.saleKey ? undefined : 0))}
       ${row.fields.map((k) => field(labels[k], k, row.change?.[k])).join('')}</div>
