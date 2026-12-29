@@ -1102,7 +1102,31 @@ html {
   border-radius: 7px;
   vertical-align: middle;
   margin-right: 6px;
-  background: #8c734e;
+  background: var(--pick-card);
+}
+.xpItem[data-grade='일반'] img {
+  background: linear-gradient(135deg, #1e1e1e, #585858);
+}
+.xpItem[data-grade='고급'] img {
+  background: linear-gradient(135deg, #161e0c, #3a5a11);
+}
+.xpItem[data-grade='희귀'] img {
+  background: linear-gradient(135deg, #111b27, #113f5f);
+}
+.xpItem[data-grade='영웅'] img {
+  background: linear-gradient(135deg, #21142c, #520f68);
+}
+.xpItem[data-grade='전설'] img {
+  background: linear-gradient(135deg, #311d01, #b16800);
+}
+.xpItem[data-grade='유물'] img {
+  background: linear-gradient(135deg, #2e1708, #ab4102);
+}
+.xpItem[data-grade='고대'] img {
+  background: linear-gradient(135deg, #433829, #f5dfab);
+}
+.xpItem[data-grade='에스더'] img {
+  background: linear-gradient(135deg, #0c2e2c, #2faba8);
 }
 .xpItem b {
   font-size: 14px;

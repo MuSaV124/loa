@@ -62,7 +62,7 @@ export function loadout({ part2: m, equipment, arkGrid, skills }) {
       a?.length
         ? `<div><small>${label}</small>${a.map((v) => '<div>' + esc(v) + '</div>').join('')}</div>`
         : '';
-    return `<div class="xpPiece"><div class="xpItem" title="${esc(item.name)}">${picture(icon)}<b>${type}</b><small>${esc(item.grade)} ${fmt(item.itemLevel)}</small>
+    return `<div class="xpPiece"><div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">${picture(icon)}<b>${type}</b><small>${esc(item.grade)} ${fmt(item.itemLevel)}</small>
       <small>${INFUSION_SLOTS.includes(type) ? '위상 ' + fmt(item.phase) : '재련 +' + fmt(item.enhanceLevel)} · 연마 ${fmt(item.polishLevel)}</small></div>
       <div>${lines(item.phaseEffects, '위상')}${lines(item.infusionEffects, '마력 주입')}${lines(item.polishEffects, '연마') || (!item.infusionEffects?.length ? '연마 미확인' : '')}</div></div>`;
   }
