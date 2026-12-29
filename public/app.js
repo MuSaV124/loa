@@ -1,7 +1,7 @@
 import { mountRanking } from './home-ranking.js';
 import { pagePath, readPageRoute, validCharacterName } from './page-route.js';
 import { characterCard, mountProfileRecords } from './character-view.js';
-import { renderPart2, initPart2Market, initClassPanel } from './part2-view.js';
+import { renderPart2, initPart2Market } from './part2-view.js';
 import { VERSION, RULESET } from './part2-rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -178,10 +178,8 @@ async function render(force = false) {
   }
   $('part2Panel').hidden = true;
   $('part2Panel').replaceChildren();
-  $('part2ClassPanel').hidden = page !== 'ratios';
   $('marketPanel').hidden = page !== 'market';
   if (page === 'market') market(route.category);
-  if (page === 'ratios') initClassPanel($('part2ClassPanel'));
   if (name) selected = name;
   $('siteBuildLink').href = pagePath({ page: 'build', name: selected });
   $('siteSimulatorLink').href = pagePath({ page: 'simulator', name: selected });
@@ -190,7 +188,7 @@ async function render(force = false) {
     tab.classList.toggle(
       'active',
       tab.dataset.tab ===
-        ({ ratios: 'ratio', market: 'market', simulator: 'simulator', build: 'build' }[page] || 'calculator'),
+        ({ market: 'market', simulator: 'simulator', build: 'build' }[page] || 'calculator'),
     );
   }
   if (!name) {
@@ -218,6 +216,10 @@ async function render(force = false) {
     }
     if (page === 'character' && !data.part2.legacy) {
       $('xpSummary').innerHTML = characterCard(data);
+      for (const img of $('xpSummary').querySelectorAll('.xpSeal img')) {
+        img.onerror = () => img.remove();
+        if (img.complete && !img.naturalWidth) img.remove();
+      }
       mountProfileRecords($('xpSummary'), data.profile.CharacterName);
       $('xpSummary').hidden = false;
     }

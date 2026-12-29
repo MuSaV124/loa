@@ -11,6 +11,11 @@ const clean = value => String(value ?? '').replace(/<[^>]*>/g, '').trim();
 const box = (label, content) => content ? `<section class="xpBox"><h2>${label}</h2>${content}</section>` : '';
 
 export function characterCard({ profile: p, part2: m, arkPassive, arkGrid }) {
+  const books = m.books
+    .map((b) => `<details class="xpBook"><summary><span class="xpSeal">${picture(engravingIcon(b.name))}</span><b>${esc(b.name)}</b><strong>${b.enhanceLevel == null ? '미확인' : '+' + fmt(b.enhanceLevel)}</strong>
+    <small>${esc(b.grade)} · Lv. ${fmt(b.level)}</small><i>${Array.from({ length: 7 }, (_, i) => '<em class="' + (i < b.enhanceLevel ? 'on' : '') + '"></em>').join('')}</i></summary>${esc(b.description)}</details>`,
+    )
+    .join('');
   const title = clean(p.Title);
   const emblems = (p.Decorations?.Emblems || []).map(icon => picture(icon)).join('');
   const cores = m.grid.map(text => {
@@ -32,6 +37,7 @@ export function characterCard({ profile: p, part2: m, arkPassive, arkGrid }) {
   </section>
   ${cores ? '<section class="xpBox xpCores" aria-label="아크 그리드">' + cores + '</section>' : ''}
   <section class="xpBox xpStats" aria-label="전투 특성">${traits.map(k => pair(k, stat(k) ?? (k === '기량' ? fmt(m.proficiency) : null))).join('')}</section>
+  ${box('각인', books)}
   <div class="xpRecords" hidden></div>`;
 }
 
@@ -83,8 +89,8 @@ function effectLines(values, label, grades = []) {
   if (!values?.length) return '';
   const lines = values.map((text, i) => {
     const rank = grades.length === values.length && grades[i];
-    const badge = rank ? `<span class="xpRank">${rank}</span>` : '';
-    return `<div class="xpEffect"${rank ? ` data-rank="${rank}"` : ''}>${badge}<span>${esc(text)}</span></div>`;
+    const grade = rank ? ` data-rank="${rank}" title="${rank}"` : '';
+    return `<div class="xpEffect"${grade}>${esc(text)}</div>`;
   });
   return `<div><small>${label}</small>${lines.join('')}</div>`;
 }
@@ -96,14 +102,6 @@ export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
     const gem = g.slot === '피해' ? skill?.DamageGem : g.slot === '가속' ? skill?.HasteGem : null;
     return picture(gem?.Icon);
   };
-  const books = m.books
-    .map(
-      (
-        b,
-      ) => `<details class="xpBook"><summary><span class="xpSeal">${picture(engravingIcon(b.name))}</span><b>${esc(b.name)}</b><strong>${b.enhanceLevel == null ? '미확인' : '+' + fmt(b.enhanceLevel)}</strong>
-    <small>${esc(b.grade)} · Lv. ${fmt(b.level)}</small><i>${Array.from({ length: 7 }, (_, i) => '<em class="' + (i < b.enhanceLevel ? 'on' : '') + '"></em>').join('')}</i></summary>${esc(b.description)}</details>`,
-    )
-    .join('');
   const gems = m.gems
     .map(
       (g) =>
@@ -166,7 +164,7 @@ export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
     ${gems ? '<section class="xpBox xpGemBar"><label><input type="checkbox"> 스킬명</label><h2>보석<small>현재 → 다음 레벨</small></h2><div class="xpGems">' + gems + '</div></section>' : ''}
     <div class="xpBottom">
       <div class="xpStack">${box('기본 능력치', basic)}${box('전투 특성', passive)}${group('아크 패시브', m.enlightenment.length ? tags(m.enlightenment) : '')}</div>
-      <div class="xpStack">${box('각인', books)}${box('젬 효과', effects)}</div>
+      <div class="xpStack">${box('젬 효과', effects)}</div>
     </div>
     ${group('아바타', avatarList)}${group('수집형 포인트', collectibles)}
   </div>`;

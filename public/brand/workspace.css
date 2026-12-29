@@ -374,14 +374,13 @@ body.part2Mode #siteContent #characterNav:not(.hidden) {
 }
 .p2 > header,
 .p2 > section,
-#marketPanel,
-#part2ClassPanel {
+#marketPanel {
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--pick-panel);
   padding: 22px;
 }
-#siteContent :is(#marketPanel, #part2ClassPanel) {
+#siteContent #marketPanel {
   padding: 22px;
 }
 .p2 > header {
@@ -637,7 +636,7 @@ html {
     padding: 6px 3px;
   }
   #siteContent .p2 > section,
-  #siteContent :is(#marketPanel, #part2ClassPanel),
+  #siteContent #marketPanel,
   .p2 > header {
     padding: 13px;
     border-radius: 14px;
@@ -794,14 +793,14 @@ html {
 .xpGemBar:has(input:checked) .xpGems { grid-template-columns: repeat(auto-fit,minmax(70px,1fr)); }
 .xpGem { text-align: center; font-size: 12px; line-height: 1.4; }
 .xpExtraGroup > div:not(.p2Tags) { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 6px; margin-top: 12px; }
-#part2Panel .xpBook {
+#xpSummary .xpBook {
   padding: 9px 0;
   background: none;
   border: 0;
   margin: 0;
   font-size: 13px;
 }
-#part2Panel .xpBook summary {
+#xpSummary .xpBook summary {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -928,8 +927,7 @@ html {
 }
 
 
-.xpEffect { display:flex; align-items:baseline; gap:5px; line-height:1.55; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
-.xpRank { flex:none; width:22px; font-size:11px; font-weight:700; text-align:center; }
+.xpEffect { line-height:1.55; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .xpEffect[data-rank="최상"] { color:#ffac58; }
 .xpEffect[data-rank="상"] { color:#d69aff; }
 .xpEffect[data-rank="중"] { color:#66ccff; }
@@ -951,9 +949,8 @@ html {
   .xpEquipment .xpColumns { gap: 0 14px; grid-template-columns: minmax(0,41fr) minmax(0,59fr); }
   .xpPiece { grid-template-columns: 115px minmax(0,1fr); }
   .xpOptions { font-size:11px; }
-  .xpEffect { gap:2px; }
   .xpLevels em { display:block; margin-left:0; }
-  .xpLevels small { white-space:nowrap; }
+  .xpLevels small { white-space:normal; word-break:keep-all; }
 }
 .xpGemBar h2 small { margin-left:6px; font-size:11px; font-weight:500; color:var(--pick-muted); }
 @container (max-width: 667px) {
@@ -967,7 +964,6 @@ html {
   .xpAccessory .xpLevels em { margin:0; }
   .xpPiece:not(.xpAccessory) { grid-template-columns:110px minmax(0,1fr); }
   .xpOptions { font-size:11px; }
-  .xpEffect { gap:3px; }
 }
 .xpGem .xpGemStep, .guideLine .gemStep { display:block; margin-top:4px; font-size:11px; font-weight:700; color:var(--pick-purple-text); white-space:nowrap; }
 .guideLine .gemStep { margin-top:auto; }
@@ -980,6 +976,7 @@ html {
   #xpSummary, #xpSummary:not([hidden]) ~ #part2Panel { grid-area: auto; }
   #xpSummary:not([hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
   .xpHero { grid-row: span 3; }
+  .xpRecords { grid-column: 1 / -1; }
 }
 @media (max-width: 690px) {
   #xpSummary:not([hidden]) { grid-template-columns: minmax(0,1fr); gap: 9px; }

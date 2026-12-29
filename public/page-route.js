@@ -25,7 +25,6 @@ export function readPageRoute({ pathname, search }) {
     const category = query.get('category');
     return { page: 'market', category: marketCategories.has(category) ? category : 'accessory' };
   }
-  if (path === '/ratios') return { page: 'ratios' };
   const match = path.match(/^\/character\/([^/]+)(?:\/(nodes|combat))?$/);
   if (match) {
     try {
@@ -58,8 +57,6 @@ export function pagePath({ page, name, support, mode, scenario, category }) {
   } else if (page === 'market') {
     path = '/market';
     if (marketCategories.has(category) && category !== 'accessory') query.set('category', category);
-  } else if (page === 'ratios') {
-    path = '/ratios';
   }
   return query.size ? path + '?' + query : path;
 }

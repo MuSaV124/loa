@@ -133,13 +133,16 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('.xpBio > small img').count(), 0);
     assert.deepEqual(await page.locator('.xpStats span').allTextContents(),['치명','특화','신속','기량']);
     assert.equal(await panel.locator('.xpPiece').count(),16);
-    assert.equal(await panel.locator('.xpSeal img').getAttribute('src'),'https://cdn-lostark.game.onstove.com/EFUI_IconAtlas/Buff/Buff_113.png');
+    assert.equal(await page.locator('#xpSummary .xpSeal img').getAttribute('src'),'https://cdn-lostark.game.onstove.com/EFUI_IconAtlas/Buff/Buff_113.png');
     for (const [slot,file] of [['피해','damage'],['가속','haste']]) {
       const img = panel.locator('.xpGem').filter({hasText:slot}).locator('img');
       assert.equal(await img.getAttribute('src'),'https://cdn-lostark.game.onstove.com/test/'+file+'.png');
       await img.evaluate(node=>node.decode());
     }
-    assert.equal(await panel.locator('.xpToggle, .xpTotals').count(), 0);
+    assert.equal(await panel.locator('.xpToggle, .xpTotals, .xpBook, .xpRank').count(), 0);
+    assert.ok(await page.locator('#xpSummary .xpStats + .xpBox:has(.xpBook) + .xpRecords').count());
+    await page.locator('#xpSummary .xpBook summary').first().click({timeout:3000});
+    assert.ok(await page.locator('#xpSummary .xpBook[open]').count());
     assert.ok(await panel.locator('.xpAccessory .xpEffect').filter({hasText:'기본 공격력 +1080'}).first().isVisible());
     assert.ok(await panel.locator('.xpGemStep').filter({hasText:'11 → 12'}).first().isVisible());
     await panel.getByText('수집형 포인트',{exact:true}).click();
@@ -286,12 +289,9 @@ async function verifyPart2(width) {
     await page.locator('#p2-element').fill('-15');
     await page.locator('#p2-allElements').fill('-30');
     assert.match(await page.locator('#p2-incoming').textContent(),/-30%/);
-    await page.locator('[data-tab="ratio"]').click();
-    await page.locator('#part2ClassPanel select').selectOption('바드');
-    await page.locator('#p2-swift').fill('20');
-    assert.match(await page.locator('#p2-cds').innerText(),/64\.8/);
-    await page.locator('#part2ClassPanel select').selectOption('트레이서');
-    assert.match(await page.locator('#p2-cds').innerText(),/신규 직업/);
+    assert.equal(await page.locator('[data-tab="ratio"], #part2ClassPanel, a[href="/ratios"]').count(), 0);
+    assert.deepEqual(await page.locator('.tabButtonGroup a').allTextContents().then(items => items.map(s => s.trim())),
+      ['메인', '스펙업 가이드', '시뮬레이터', '거래소']);
     await page.goto(routingOrigin+'/simulator');
     await page.locator('#p2-slot').selectOption('허리띠');
     assert.match(await page.locator('#p2-materials').textContent(),/생명의 수호석/);

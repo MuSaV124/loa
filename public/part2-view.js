@@ -19,7 +19,6 @@ import {
   slotHoning,
   proficiency,
 } from './part2-rules.js';
-import { PATCH_COOLDOWNS, classChanges, SPECIALIZATION, cooldownEstimate } from './part2-cooldowns.js';
 
 const field = (label, id, value, max = '', min = 0) =>
   `<label>${label}<input type="number" step="any" min="${min}" ${max !== '' ? 'max="' + max + '"' : ''} id="p2-${id}" value="${value ?? ''}" placeholder="직접 입력"></label>`;
@@ -287,49 +286,6 @@ function compare(m) {
   );
 }
 
-function jobNotes(job) {
-  const spec = Object.hasOwn(SPECIALIZATION, job) ? SPECIALIZATION[job] : {};
-  const notes = [
-    ...classChanges(job),
-    ...Object.entries(spec).map(([label, c]) => label + ' 특화 계수 ' + c),
-  ];
-  return notes.length ? tags(notes) : '';
-}
-
-export function initClassPanel(root) {
-  root.innerHTML = block(
-    '2부 직업별 변경 · 12월 23일',
-    '<div class="p2Inputs"><label>직업<select>' +
-      options(Object.keys(PATCH_COOLDOWNS)) +
-      '</select></label>' +
-      field('신속 쿨타임 감소 (%)', 'swift', 0, 99.99) +
-      '</div><div id="p2-cds"></div>' +
-      note(
-        '패치에 명시된 기본 시간에 신속만 적용한 비교입니다. 이동기와 기상기는 고정입니다. 트라이포드, 보석, 특수 상태 및 각 스킬의 추가 조건은 제외합니다.',
-      ) +
-      note(
-        '아래 배율표는 개편 전 자료입니다. 변경률은 패치 전후 비교용이며 현재 스킬 피해에 다시 곱하지 않습니다.',
-      ),
-  );
-  const update = () => {
-    const job = root.querySelector('select').value;
-    const swift = root.querySelector('input').valueAsNumber;
-    const times = Object.entries({ 기상기: 22, ...PATCH_COOLDOWNS[job] });
-    root.querySelector('#p2-cds').innerHTML =
-      jobNotes(job) +
-      table(
-        ['스킬', '기본(초)', '신속 적용(초)'],
-        times.map(([name, seconds]) => [
-          esc(name),
-          fmt(seconds),
-          fmt(cooldownEstimate(seconds, name, swift)),
-        ]),
-      );
-  };
-  root.oninput = update;
-  update();
-}
-
 function cardTools() {
   return detail(
     '카드 · 속성별 받는 피해 계산',
@@ -411,7 +367,7 @@ export function renderPart2(root, data, route) {
             ? skillTable(data)
             : loadout(data) + detail('장비 상세 표와 계산 기준', overview(m))) +
     (['combat','nodes'].includes(page) ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
-  for (const img of root.querySelectorAll('.xpSeal img,.xpJewel img,.skTable img')) {
+  for (const img of root.querySelectorAll('.xpJewel img,.skTable img')) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();
   }
