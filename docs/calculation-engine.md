@@ -4,6 +4,14 @@
 
 기준은 [로스트아크 공식 홈페이지 점검 팝업](https://lostark.game.onstove.com/Inspection/Information)에서 **업데이트 내역 보기**로 확인한 12월 23일 정기 점검 공지다. 점검 종료 후 [공식 업데이트 본문](https://lostark.game.onstove.com/News/Notice/Views/13623), [Open API v11 변경 이력](https://developer-lostark.game.onstove.com/changelog#V11.0.0)과 [전투정보실 모델](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES)을 대조했다. 패치 전 로컬 기준은 `backup/pre-part2-20261223`이다. 공식 게임 수치, 실제 캐릭터 응답, 사용자가 지정한 가정을 구분한다.
 
+### 8.1.1 보주 점수 누락과 시세 연결
+
+[2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 아래 7.5.0의 후속 점검 링크를 기준으로 한다. 별도 게임 패치 변경은 없다. 기준 태그 backup/pre-efficiency-fix-8.1.0.
+
+- public/upgrade.js는 보주 점수가 누락되면 보주를 바꾸지 않는 후보의 공격력 비율 × 효과 비율에서 1을 뺀 값으로 비교한다. 기존 추정식에서 총 전투력 대비 상승률로 바꾸는 공통 인자는 (전투력 − 보주 점수) / 전투력이다. 양수인 공통 인자는 반올림 전 순위를 바꾸지 않는다. 미확인 보주에 임의의 점수를 주지 않는다. 절대 변화와 목표 달성 예측은 보류한다.
+- public/upgrade-growth.js는 뒤쪽 옵션이 더 있어도 검증 범위의 앞쪽 옵션만 변경한다. 그 외는 유지한다. public/upgrade-view.js는 부위별 전체 후보에서 단가 목록을 만들고 시세 누락, 직접 비용, 변경 효과 누락을 구분한다.
+- 징바징의 운영 API 응답 재생에서 기존 0/31을 재현했다. 미확인 보주와 옵션 묶음 수정 후 12/19, 부위별 43/50이며 거래소 단가 4개를 대조했다. 위상 7건은 다음 단계 효과 미확인으로 직접 입력한다. 공식 전투력 실측이 아닌 추정이다.
+
 ### 8.1.0 부위별 자동 계산과 묶음 비교
 
 2026-12-23 [공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623), [전투정보실 v11](https://developer-lostark.game.onstove.com/changelog) 및 아래 7.5.0의 12월 24~26일 점검 이력을 기준으로 한다. [로아랩 무사브 효율표](https://lo4.app/characters/equipment-simulator/edit?name=무사브#spec-up-efficiency)의 공개 계수와 시뮬레이션 결과를 대조했다. 8.0.0 절은 이전 버전의 기록이다. 아래 추정은 게임 내 실측이나 공식 산식이 아니다.

@@ -53,9 +53,10 @@ function attackRatios(base,total) {
     (inner(1,extra)*(mult+total('bonus')/100)*(honing+total('amp')/14000)+chaos+total('chaos'))/
     (inner(0,extra)*mult*honing+chaos));
 }
-export function project(base, changes) {
+function projection(base, changes, allowRelative) {
   const {power,orb,skill,stats,gemEffect} = base;
-  if (!valid(power) || !Number.isFinite(orb) || orb<0 || power<=orb) return null;
+  const relative=allowRelative && Number.isNaN(orb);
+  if (!valid(power) || (!relative && (!Number.isFinite(orb) || orb<0 || power<=orb))) return null;
   const total = key=>changes.reduce((s,c)=>s+(c[key]??0),0);
   const ratio = (before,delta)=>delta===0 ? 1 : valid(before) && valid(before+delta) ? (before+delta)/before : NaN;
   const attacks = attackRatios(base,total);
@@ -64,13 +65,20 @@ export function project(base, changes) {
     * changes.reduce((v,c)=>v*(c.ratio??1),1);
   if (orb+total('orb')<0) return null;
   if (!attacks.length || !attacks.every(valid) || !valid(effect)) return null;
+  // For an unchanged additive orb, the unknown common scale cancels in the ranking.
+  if(relative) {
+    if(changes.some(c=>(c.orb??0)!==0)) return null;
+    return {relative:true,percent:100*(Math.min(...attacks)*effect-1)};
+  }
   const deltas=attacks.map(r=>Math.round(((power-orb)*(r*effect-1)+total('orb'))*100)/100);
   const gain=Math.min(...deltas), upperGain=Math.max(...deltas);
   if(!valid(power+gain)) return null;
   return {after:Math.round((power+gain)*100)/100,gain,upperGain,percent:gain*100/power};
 }
+export const project=(base,changes)=>projection(base,changes,false);
+export const compareGrowth=(base,changes)=>projection(base,changes,true);
 export function evaluate(base,candidate,prices) {
-  const calc = candidate.change && project(base,[candidate.change]);
+  const calc = candidate.change && compareGrowth(base,[candidate.change]);
   const gold = cost(candidate,prices);
   const efficiency = calc?.percent>0 && gold>0 ? gold/calc.percent : null;
   return {...candidate,...calc, gold, efficiency};
@@ -146,10 +154,11 @@ export function candidates(data) {
     if(p>0 && x.grade==='고대') {
       const options=optionChanges(x,item,weapon||relic);
       const ready=options && x.polishEffects?.length===p;
-      rows.push({kind:'옵션 변환',group,name:label,step:ready&&!options.length?'목표 달성':'번뜩임',
+      const scope=p>(weapon||relic?3:2)?(weapon||relic?'1~3번만 ':'1~2번만 '):'';
+      rows.push({kind:'옵션 변환',group,name:label,step:scope+(ready&&!options.length?'목표 달성':'번뜩임'),
         fields:['weaponPct','fixed','main','critical','mastery'],options:ready?options:null,
         gold:ready?options.reduce((a,o)=>a+o.gold,0):null,change:ready?combine(options.map(o=>o.change)):null,
-        note:ready?options.map(o=>o.number+'번 '+o.target+' · 평균 '+o.attempts+'회').join(' / '):'옵션 확인 필요'});
+        note:ready?scope+options.map(o=>o.number+'번 '+o.target+' · 평균 '+o.attempts+'회').join(' / '):'옵션 확인 필요'});
     }
     if(p===5 && x.grade==='유물') rows.push({kind:'승급',group:group+' 고대 교체',name:label,
       step:'유물 5 → 고대 5',fields:['main','weapon','fixed'],gold:5*(weapon||relic?15000:4500),

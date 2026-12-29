@@ -106,7 +106,7 @@ export function optionChanges(x,item,heavy) {
   const box=itemParts(item).find(x=>plain(x?.Element_000).includes('[연마]'));
   const html=box?.Element_001?.split(/<br\s*\/?>/i)??[];
   for(const [idx,line] of (x.polishEffects??[]).entries()) {
-    if(idx>2 || (idx===2 && !heavy)) return null;
+    if(idx>2 || (idx===2 && !heavy)) break; // Leave unverified later slots unchanged.
     const special=idx===2;
     const target=special?45:(heavy ? .9 : .3);
     const key=special?'critical':'weaponPct';

@@ -79,7 +79,7 @@ async function verifyPart2(width) {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/character') return route.fulfill({ json:fixture });
     if (url.searchParams.get('mode') === 'part2') return route.fulfill({ json:{
-      ok:true, apiVersion:'8.1.0', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
+      ok:true, apiVersion:'8.1.1', name:url.searchParams.get('name') || gemName(Number(url.searchParams.get('level'))), item:{ price:12345,bundleCount:url.searchParams.has('name')?10:1, icon:'/brand/icon.svg' }, updatedAt:new Date().toISOString() } });
     return route.fulfill({ json:{} });
   });
   try {
@@ -274,6 +274,17 @@ async function verifyUpgradeTable(width) {
     assert.match(await page.locator('#upGap').innerText(),/178.04/);
     await rows.first().locator('input').check();
     assert.match(await page.locator('#upGap').innerText(),/55.57/);
+    await page.locator('#upBasis + details summary').click();
+    const orb=page.locator('[data-key="base:orb"]');
+    const original=await orb.inputValue();
+    await orb.fill('');
+    assert.match(await page.innerText('#upCount'),/보주 제외 상승률 계산 29\/29개 · 효율 순위 25개/);
+    assert.match(await page.innerText('#upTotals'),/보주 점수 필요/);
+    assert.match(await page.innerText('#upGap'),/보주/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await orb.fill(original);
+    assert.match(await page.innerText('#upTotals'),/9,044.43/);
+    await page.locator('#upBasis + details summary').click();
     if(process.env.UPGRADE_PREVIEW) {
       await page.locator('.upGoal').evaluate(el=>el.scrollIntoView());
       await page.screenshot({path:'tmp/goal-'+width+'.png'});
