@@ -95,7 +95,7 @@ function effectLines(values, label, grades = []) {
   return `<div><small>${label}</small>${lines.join('')}</div>`;
 }
 
-export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
+export function loadout({ part2: m, equipment, arkGrid, arkPassive, skills, raw }) {
   const iconsBySkill = new Map((skills || []).map((skill) => [skill.Name, skill]));
   const gemPicture = (g) => {
     const skill = iconsBySkill.get(g.skill);
@@ -149,6 +149,13 @@ export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
     return pair(e.Name + (e.Level == null ? '' : ' Lv.' + fmt(e.Level)), value);
   }).join('');
   const passive = m.combatStats.map(s => pair(s.name, fmt(s.point) + 'P')).join('');
+  const styles = (arkPassive?.Styles ?? [])
+    .filter(style => style?.IsLearned && style.Name && /^https:\/\/cdn-lostark\.game\.onstove\.com\//i.test(style.Icon))
+    .map(style => `<button type="button" aria-label="${esc(style.Name)}">${picture(style.Icon)}</button>`)
+    .join('');
+  const arkIcons = styles
+    ? `<section class="xpBox xpPassive"><h2>아크 패시브</h2><div role="group" class="xpPassiveIcons" aria-label="습득한 아크 패시브">${styles}</div></section>`
+    : '';
   const avatarList = (raw?.ArmoryAvatars || raw?.Avatars || []).map(a =>
     `<div class="xpExtra xpItem" data-grade="${esc(a.Grade)}">${picture(a.Icon)}<div><small>${esc(a.Type)}</small><b>${esc(a.Name)}</b></div></div>`).join('');
   const collectibles = (raw?.Collectibles || []).map(c =>
@@ -163,8 +170,8 @@ export function loadout({ part2: m, equipment, arkGrid, skills, raw }) {
     </section>
     ${gems ? '<section class="xpBox xpGemBar"><label><input type="checkbox"> 스킬명</label><h2>보석<small>현재 → 다음 레벨</small></h2><div class="xpGems">' + gems + '</div></section>' : ''}
     <div class="xpBottom">
-      <div class="xpStack">${box('기본 능력치', basic)}${box('전투 특성', passive)}${group('아크 패시브', m.enlightenment.length ? tags(m.enlightenment) : '')}</div>
-      <div class="xpStack">${box('젬 효과', effects)}</div>
+      <div class="xpStack">${box('기본 능력치', basic)}${box('전투 특성', passive)}</div>
+      <div class="xpStack">${box('젬 효과', effects)}${arkIcons}</div>
     </div>
     ${group('아바타', avatarList)}${group('수집형 포인트', collectibles)}
   </div>`;

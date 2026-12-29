@@ -746,7 +746,7 @@ html {
 .xpStats { display: grid; grid-template-columns: repeat(4,1fr); text-align: center; }
 .xpStats span { display: block; color: var(--pick-muted); font-size: 12px; }
 .xpStats b { font-size: 16px; }
-.xpAchievement, .xpRecords li, .xpRecords li a, .xpBottom .xpBox > div {
+.xpAchievement, .xpRecords li, .xpRecords li a, .xpBottom .xpBox:not(.xpPassive) > div {
   display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 0;
 }
 .xpRecords details + details, .xpAchievement + details { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -755,10 +755,27 @@ html {
 .xpRecords ul { list-style: none; margin: 10px 0 0; padding: 0; }
 .xpRecords li { flex-wrap: wrap; }
 .xpRecords li a { width: 100%; flex-wrap: wrap; }
-.xpRecords time, .xpBox small, .xpExtra small, .xpBottom .xpBox > div span { font-size: 12px; color: var(--pick-muted); }
+.xpRecords time, .xpBox small, .xpExtra small, .xpBottom .xpBox:not(.xpPassive) > div span { font-size: 12px; color: var(--pick-muted); }
 .xpBottom, .xpColumns { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
 .xpBottom b { flex-shrink: 0; }
-.xpBottom .xpStack { align-content: start; }
+.xpBottom { align-items:stretch; }
+.xpBottom .xpStack { grid-template-rows:auto 1fr; align-content:stretch; }
+.xpBottom .xpStack:has(> :only-child) { grid-template-rows:auto; align-content:start; }
+.xpPassive { display:flex; flex-direction:column; }
+.xpPassiveIcons { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; flex:1; position:relative; }
+#part2Panel .xpPassiveIcons button {
+  display:block; position:static; flex:0 0 calc((100% - 30px) / 6); max-width:46px;
+  min-width:0; min-height:0; padding:0; border:0; border-radius:8px; background:transparent;
+}
+.xpPassiveIcons img { display:block; width:100%; aspect-ratio:1; border-radius:inherit; }
+.xpPassiveIcons button:is(:hover,:focus) { outline:2px solid var(--pick-purple); outline-offset:1px; }
+.xpPassiveIcons button::after {
+  content:attr(aria-label); display:none; position:absolute; bottom:calc(100% + 5px);
+  left:50%; transform:translateX(-50%); z-index:3; width:max-content; max-width:100%;
+  background:var(--ink); color:var(--bg); border-radius:6px; padding:5px 9px; font-size:12px;
+  pointer-events:none;
+}
+.xpPassiveIcons button:hover::after, .xpPassiveIcons:not(:has(button:hover)) button:focus::after { display:block; }
 .xpEquipment, .xpGemBar { position: relative; }
 .xpGemBar label { position: absolute; top: 14px; right: 16px; display: flex; align-items: center; gap: 6px; color: var(--pick-muted); font-size: 12px; cursor: pointer; }
 .xpBoard label input { margin: 0; width: 15px; height: 15px; }

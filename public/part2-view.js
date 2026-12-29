@@ -367,6 +367,16 @@ export function renderPart2(root, data, route) {
             ? skillTable(data)
             : loadout(data) + detail('장비 상세 표와 계산 기준', overview(m))) +
     (['combat','nodes'].includes(page) ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
+  for (const icon of root.querySelectorAll('.xpPassiveIcons button')) {
+    icon.onclick = () => icon.focus({ preventScroll: true });
+    const img = icon.querySelector('img');
+    img.onerror = () => {
+      const card = img.closest('.xpPassive');
+      icon.remove();
+      if (card && !card.querySelector('img')) card.remove();
+    };
+    if (img.complete && !img.naturalWidth) img.onerror();
+  }
   for (const img of root.querySelectorAll('.xpJewel img,.skTable img')) {
     img.onerror = () => img.remove();
     if (img.complete && !img.naturalWidth) img.remove();

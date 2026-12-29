@@ -91,7 +91,7 @@ async function verifyPart2(width) {
     ArmoryAvatars: [{ Type:'머리 아바타', Name:'표본 모자' }],
     ArmoryEquipment: [{ Type:'성물', Name:'운명의 성물', EnchantLevel:4,
       Tooltip:JSON.stringify({a:{type:'ItemPartBox',value:{Element_000:'[연마] 2단계',Element_001:'기본 공격력 +1080'}}}) }],
-    ArkPassive: { Title:'절실한 구원', Styles:[{ Name:'절실한 구원', IsLearned:true, Tooltip:'메이저 코드 : 용맹의 세레나데 기본 효과의 20.0%' }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
+    ArkPassive: { Title:'절실한 구원', Styles:[{Name:'미습득',Icon:'https://cdn-lostark.game.onstove.com/test/other.png',IsLearned:false},{ Name:'절실한 구원', Icon:'https://cdn-lostark.game.onstove.com/test/damage.png', IsLearned:true, Tooltip:'메이저 코드 : 용맹의 세레나데 기본 효과의 20.0%' }], Stats:[{ Name:'신속', Point:16 },{Name:'치명',Point:0},{Name:'특화',Point:15},{Name:'기량',Point:1}] },
     ArmoryEngraving: { Effects:[{Name:'각성', Level:2, EnhanceLevel:6}] }
   }, { combatSkills:{ data:[{ Name:'아리아', Level:2, Type:'드로우', SkillType:1,
     DamageGem:{Icon:'https://cdn-lostark.game.onstove.com/test/damage.png',Name:'11레벨 성휘의 보석',Level:'Lv.11'}, HasteGem:{Icon:'https://cdn-lostark.game.onstove.com/test/haste.png',Name:'10레벨 광휘의 보석',Level:10},
@@ -133,6 +133,13 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('.xpBio > small img').count(), 0);
     assert.deepEqual(await page.locator('.xpStats span').allTextContents(),['치명','특화','신속','기량']);
     assert.equal(await panel.locator('.xpPiece').count(),16);
+    const passive = panel.locator('.xpPassiveIcons button');
+    assert.equal(await passive.count(),1);
+    assert.equal(await passive.getAttribute('aria-label'),'절실한 구원');
+    await passive.click();
+    assert.ok(await passive.evaluate(el=>el === document.activeElement));
+    await passive.hover();
+    assert.equal(await passive.evaluate(el=>getComputedStyle(el,'::after').display),'block');
     assert.equal(await page.locator('#xpSummary .xpSeal img').getAttribute('src'),'https://cdn-lostark.game.onstove.com/EFUI_IconAtlas/Buff/Buff_113.png');
     for (const [slot,file] of [['피해','damage'],['가속','haste']]) {
       const img = panel.locator('.xpGem').filter({hasText:slot}).locator('img');
