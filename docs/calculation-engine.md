@@ -4,6 +4,14 @@
 
 기준은 [로스트아크 공식 홈페이지 점검 팝업](https://lostark.game.onstove.com/Inspection/Information)에서 **업데이트 내역 보기**로 확인한 12월 23일 정기 점검 공지다. 점검 종료 후 [공식 업데이트 본문](https://lostark.game.onstove.com/News/Notice/Views/13623), [Open API v11 변경 이력](https://developer-lostark.game.onstove.com/changelog#V11.0.0)과 [전투정보실 모델](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES)을 대조했다. 패치 전 로컬 기준은 `backup/pre-part2-20261223`이다. 공식 게임 수치, 실제 캐릭터 응답, 사용자가 지정한 가정을 구분한다.
 
+### 8.2.0 전투력과 순비용 대조
+
+[2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623) 기준. 별도 게임 패치 변경 없음. 기준 태그 backup/pre-lab-8.1.5. [로아랩 징바징](https://lo4.app/characters/equipment-simulator/edit?name=징바징#spec-up-efficiency) 16,354.39와 [무사브](https://lo4.app/characters/equipment-simulator/edit?name=무사브#spec-up-efficiency) 9,065.08의 공개 효율표와 계수 화면을 확인했다. [대조표](upgrade-lab-8.2.0.csv)는 로아랩의 21+29행에서 각인 슬롯을 단계별로 펼친 23+30행이다. 같은 단계의 보석과 각인은 묶음 대표 한 곳을 사용한다.
+
+- public/upgrade-growth.js는 1·2·4행은 무기 공격력, 3·5행은 장비 극대화·가호와 장신구 숙련도·성흔을 적용한다. 일반 부위 15, 무기·보구 45 기준이다. 위상은 지원 옵션 제거와 위상 변경 전후의 환산값을 분리했다. 동일 유형·단계·표기 조합에만 환산 증가분을 적용한다. 무사브 팔찌의 위상 9→10도 추가했다. 표본 밖의 환산은 미검증이다.
+- public/upgrade.js 및 upgrade-view.js는 거래 가능 문구를 확인한 기존 보석의 매각액을 기본 차감한다. 시세의 95%를 내림하며 직접 입력과 매각 제외를 지원한다. 비교 시 고정한 개당 골드는 파괴석 26, 수호석 2, 융화 90, 불씨 519, 바늘 294, 보구 핵 730, 장신구 핵 235, 8~12레벨 보석 191110 / 577000 / 1734000 / 4940000 / 9998000이다. 실시간 시세 변화와 보유 재화는 별도다.
+- 반올림한 순비용은 53행 모두 동일하다. 전투력은 47행 일치, 나머지 6행은 0.01~0.02 차이다. 중간값의 절사 및 동료 보정 방식은 외부에서 확인할 수 없어 차이를 강제 보정하지 않았다. 공개 시뮬레이터 대조이며 실전 측정이 아니다.
+
 ### 8.1.5 각인 슬롯 3→7단계 비용
 
 [2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 [각인 가이드](https://lostark.game.onstove.com/GameGuide/Pages/각인)의 슬롯 비용 규칙을 사용한다. 별도 게임 패치 변경 없음. 기준 태그 backup/pre-books-8.1.4.

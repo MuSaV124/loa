@@ -21,7 +21,9 @@ const honing = {
   'armor21':[55,256955.96,35310.3211,1156.2574,0]
 };
 export function cost(candidate, prices) {
-  const {gold,needs=[],sale=0} = candidate;
+  const {gold,needs=[],saleKey} = candidate;
+  if(saleKey && candidate.sale==null && !(Number.isFinite(prices[saleKey])&&prices[saleKey]>=0)) return null;
+  const sale=candidate.sale??(saleKey?Math.floor(prices[saleKey]*95/100):0);
   if (![gold,sale].every(n=>Number.isFinite(n)&&n>=0)) return null;
   let value = gold-sale;
   for(const [key,count] of needs) {
@@ -175,13 +177,13 @@ export function candidates(data) {
       rows.push(row);
     }
     if(p>0 && x.grade==='고대') {
-      const options=optionChanges(x,item,weapon||relic);
+      const support=['절실한 구원','만개','축복의 오라','해방자','빛의 수호자'].includes(data.arkPassive?.Title?.trim());
+      const options=optionChanges(x,item,weapon||relic,group==='장신구',support);
       const ready=options && x.polishEffects?.length===p;
-      const scope=p>(weapon||relic?3:2)?(weapon||relic?'1~3번만 ':'1~2번만 '):'';
-      rows.push({kind:'옵션 변환',group,name:label,step:scope+(ready&&!options.length?'목표 달성':'번뜩임'),
+      rows.push({kind:'옵션 변환',group,name:label,step:(ready&&!options.length?'목표 달성':'번뜩임'),
         fields:['weaponPct','fixed','main','critical','mastery'],options:ready?options:null,
         gold:ready?options.reduce((a,o)=>a+o.gold,0):null,change:ready?combine(options.map(o=>o.change)):null,
-        note:ready?scope+options.map(o=>o.number+'번 '+o.target+' · 평균 '+o.attempts+'회').join(' / '):'옵션 확인 필요'});
+        note:ready?options.map(o=>o.number+'번 '+o.target+' · 평균 '+o.attempts+'회').join(' / '):'옵션 확인 필요'});
     }
     if(p===5 && x.grade==='유물') rows.push({kind:'승급',group:group+' 고대 교체',name:label,
       step:'유물 5 → 고대 5',fields:['main','weapon','fixed'],gold:5*(weapon||relic?15000:4500),
@@ -202,9 +204,12 @@ export function candidates(data) {
   }
   for(const gem of m.gems) {
     const l=gem.level;
+    const skill=data.skills?.find(s=>s.Name===gem.skill);
+    const tooltip=skill?.[gem.slot==='가속'?'HasteGem':'DamageGem']?.Tooltip;
+    const saleKey=/거래\s*가능/.test(clean(tooltip))&&!/거래\s*불가|귀속/.test(clean(tooltip))?gemName(l):null;
     if(l>0 && l<12) rows.push({kind:'보석',name:gem.skill+' · '+gem.slot,step:l+' → '+(l+1),gold:0,
-      needs:[[gemName(l+1),1]],change:gemEffects[l] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null,
-      fields:['bonus','gemEffect','ratio'],note:'교체 보석 매입가 기준 · 매각 순수입 별도 입력'});
+      saleKey,needs:[[gemName(l+1),1]],change:gemEffects[l] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null,
+      fields:['bonus','gemEffect','ratio'],note:saleKey?'기존 '+saleKey+' 매각 시 거래소 최저가의 95% 내림 · 직접 입력 우선':'거래 가능 미확인 · 매입가 기준'});
   }
   return rows;
 }

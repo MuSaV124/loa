@@ -89,11 +89,11 @@ assert.equal(orbEstimate(null),0);
 const support=(phase,before,lines)=>({phase,phaseEffects:['기본 공격력 +'+before+'%'],
   infusionEffects:lines.map(x=>typeof x==='string'?x:'스킬 위력 지원 +'+x+'%')});
 for(const [level,before,lines,relic,bonus,skill,partial] of [
-  [7,.47,[.22,'스킬 피해 지원 +0.22%','스킬 피해 지원 +0.22%'],false,.07,.06,false],
-  [5,.31,[.27,.08,'스킬 피해 지원 +0.04%'],false,.08,.03,false],
-  [4,.23,[.17,.07,'스킬 피해 지원 +0.04%'],false,.08,.03,false],
-  [6,.39,['스킬 피해 지원 +0.21%','기본 공격력 +297',.29],false,.08,.04,false],
-  [5,.93,['스킬 피해 지원 +0.22%','물리 방어력 +464',.59],true,.23,.07,false]
+  [7,.47,[.22,'스킬 피해 지원 +0.22%','스킬 피해 지원 +0.22%'],false,.07,.18,false],
+  [5,.31,['스킬 위력 지원 +0.27%','스킬 위력 지원 +0.08%','스킬 피해 지원 +0.04%'],false,.08,.15,false],
+  [4,.23,[.17,.07,'스킬 피해 지원 +0.04%'],false,.08,.11,false],
+  [6,.39,['스킬 피해 지원 +0.21%','기본 공격력 +297',.29],false,.08,.16,false],
+  [5,.93,['스킬 피해 지원 +0.22%','물리 방어력 +464',.59],true,.23,.29,false]
 ]){
   const x=support(level,before,lines);
   const result=phaseProjection(x,relic);
@@ -135,9 +135,19 @@ const extended=structuredClone(reference);
 const necklace=extended.part2.gear.find(x=>x.type==='목걸이');
 Object.assign(necklace,{polishLevel:4,grade:'고대',polishEffects:['기본 공격력 +200','기본 공격력 +200','기본 공격력 +200','가호 +45']});
 const scoped=candidates(extended).find(x=>x.kind==='옵션 변환'&&x.name==='목걸이');
-assert.equal(scoped.change.fixed,-400);
-assert.equal(scoped.options.length,2);
-assert.match(scoped.step,/1~2번만/);
+assert.equal(scoped.change.fixed,-600);
+assert.equal(scoped.change.mastery,15);
+assert.equal(scoped.options.length,4);
+assert.equal(scoped.change.critical,-45);
+assert.equal(cost({gold:577000,saleKey:'old'},{old:191110}),395446);
+assert.equal(cost({gold:577000,saleKey:'old'},{old:null}),null);
+assert.equal(cost({gold:577000,saleKey:'old',sale:0},{}),577000);
+const tradeData={skills:[{Name:'예시',HasteGem:{Tooltip:'거래가능'}}],part2:{gems:[{level:10,skill:'예시',slot:'가속'}],gear:[],books:[]}};
+assert.equal(cost(candidates(tradeData)[0],{'10레벨 광휘의 보석':1734000,'11레벨 성휘의 보석':4940000}),3292700);
+tradeData.skills[0].HasteGem.Tooltip='거래불가';
+assert.equal(cost(candidates(tradeData)[0],{'11레벨 성휘의 보석':4940000}),4940000);
+const bracelet=phaseProjection({phase:9,phaseEffects:['기본 공격력 +0.62%'],infusionEffects:['힘 / 민첩 / 지능 +3102','스킬 피해 +0.81%','스킬 위력 +1.10%']},false);
+assert.deepEqual(bracelet.change,{bonus:.08,main:211,skill:.15});
 const partial=structuredClone(reference);
 partial.part2.gear.find(x=>x.type==='목걸이').infusionEffects=['스킬 위력 +9%'];
 assert.equal(candidates(partial).find(x=>x.name==='목걸이 위상').change,null);

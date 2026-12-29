@@ -47,7 +47,7 @@ export function avatarBonus(avatars) {
 }
 
 // The displayed skill power and its score contribution are distinct, rounded values.
-const potency=new Map([[.24,.32],[.26,.35],[.8,1.08],[.87,1.18],[.95,1.28],[2.17,2.93],[2.4,3.24],[2.62,3.54]]);
+const potency=new Map([[1.10,1.48],[1.17,1.58],[.24,.32],[.26,.35],[.8,1.08],[.87,1.18],[.95,1.28],[2.17,2.93],[2.4,3.24],[2.62,3.54]]);
 const parseEffect=line=>{
   const match=plain(line).match(/^(스킬 위력|스킬 피해|힘\s*\/\s*민첩\s*\/\s*지능|기본 공격력)(?: 지원)?\s*\+([\d.]+)/);
   if(!match) return null;
@@ -55,12 +55,42 @@ const parseEffect=line=>{
   const key=match[1]==='스킬 위력'?'potency':match[1]==='스킬 피해'?'skill':match[1]==='기본 공격력'?'fixed':'main';
   return {key,value};
 };
+// Public simulator comparisons with one effect removed at a time.
+// Keys include family, phase, type and displayed value. Deltas are in percentage points.
+const supportScores={
+  'A7':{potency:{.22:.94},skill:{.22:.70}},
+  'A5':{potency:{.27:1.08,.08:.32},skill:{.04:.12}},
+  'A4':{potency:{.17:.72,.07:.29},skill:{.04:.11}},
+  'A6':{potency:{.29:1.18},skill:{.21:.64}},
+  'R11':{potency:{1.25:5.06,.92:3.74},skill:{.92:2.77}},
+  'R5':{potency:{.59:2.39},skill:{.22:.64}}
+};
+function supportKey(x,relic=['성물','인장'].includes(x.type)) {
+  return (relic?'R':'A')+x.phase;
+}
+function supportDelta(x,relic,lines) {
+  const signatures=lines.filter(s=>/^스킬 (위력|피해) 지원/.test(s)).map(s=>{
+    const effect=parseEffect(s);
+    return effect?(effect.key==='potency'?'P':'D')+effect.value:'?';
+  }).sort().join(',');
+  return ({
+    'A7:D0.22,D0.22,P0.22':.18,
+    'A5:D0.04,P0.08,P0.27':.15,
+    'A4:D0.04,P0.07,P0.17':.11,
+    'A6:D0.21,P0.29':.16,
+    'R5:D0.22,P0.59':.29
+  })[supportKey(x,relic)+':'+signatures];
+}
 export function infusionScore(gear) {
   let skill=0;
   for(const x of gear) for(const line of x.infusionEffects??[]) {
     const effect=parseEffect(line);
+    if(effect && line.includes('지원')) {
+      skill+=supportScores[supportKey(x)]?.[effect.key]?.[effect.value]??effect.value;
+      continue;
+    }
     if(effect?.key==='skill') skill+=effect.value;
-    if(effect?.key==='potency') skill+=line.includes('지원')?effect.value:(potency.get(effect.value)??effect.value);
+    if(effect?.key==='potency') skill+=potency.get(effect.value)??effect.value;
   }
   return +skill.toFixed(2);
 }
@@ -70,6 +100,7 @@ const phaseSteps={
   '보구4':{before:.70,after:.93,potency:{2.17:2.40}},
   '보구5':{before:.93,after:1.16,potency:{2.4:2.62},skill:{.64:.70,.51:.56}},
   '장신구5':{before:.31,after:.39,potency:{.8:.87,.24:.26},skill:{.12:.14}},
+  '장신구9':{before:.62,after:.70,potency:{1.10:1.17},skill:{.81:.86},main:{3102:3313}},
   '장신구6':{before:.39,after:.47,potency:{.87:.95},skill:{.64:.70},main:{2467:2679}}
 };
 export function infusionChange(x,relic) {
@@ -146,8 +177,10 @@ export function phaseProjection(x,relic) {
       notes.push(line+' → '+next+'%');
     }
   }
-  change.skill=+change.skill.toFixed(2);
-  return {change,partial,detail:notes.join(' · ')+' · 장비 및 공개 시뮬레이터 표본, 지원 옵션은 표기 차이 기준 추정'};
+  const observed=supportDelta(x,relic,lines);
+  change.skill=observed??+change.skill.toFixed(2);
+  notes.push(observed==null?'지원 옵션 표기 차이 추정':'로아랩 동일 조합 환산 증가량 +'+observed+'%p');
+  return {change,partial,detail:notes.join(' · ')};
 }
 
 export function combine(list) {
@@ -159,15 +192,16 @@ export function combine(list) {
   return change;
 }
 
-export function optionChanges(x,item,heavy) {
+export function optionChanges(x,item,heavy,accessory=false,support=false) {
   const options=[];
   const box=itemParts(item).find(x=>plain(x?.Element_000).includes('[연마]'));
   const html=box?.Element_001?.split(/<br\s*\/?>/i)??[];
   for(const [idx,line] of (x.polishEffects??[]).entries()) {
-    if(idx>2 || (idx===2 && !heavy)) break; // Leave unverified later slots unchanged.
-    const special=idx===2;
-    const target=special?45:(heavy ? .9 : .3);
-    const key=special?'critical':'weaponPct';
+    if(idx>4) return null;
+    const special=idx===2||idx===4;
+    const target=special?(heavy?45:15):(heavy ? .9 : .3);
+    const key=special?(accessory?'mastery':'critical'):'weaponPct';
+    const stat=accessory?(support?'성흔':'숙련도'):(support?'가호':'극대화');
     const change={[key]:target};
     const old=Number(plain(line).match(/\+([\d.]+)/)?.[1]);
     if(!Number.isFinite(old)) return null;
@@ -177,7 +211,7 @@ export function optionChanges(x,item,heavy) {
     if(original) change[original]=(change[original]??0)-old;
     const attempts=/fe9600/i.test(html[idx]??'')?20:39;
     options.push({number:idx+1,change,gold:attempts*(heavy?1000:300),attempts,
-      target:(special?'극대화':'무기 공격력')+' +'+target+(special?'':'%')});
+      target:(special?stat:'무기 공격력')+' +'+target+(special?'':'%')});
   }
   return options;
 }

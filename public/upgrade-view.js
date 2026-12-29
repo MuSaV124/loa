@@ -24,13 +24,13 @@ export function mountUpgrades(root,data) {
   const modes={bundle:withIds(groupedCandidates(pieces)),piece:withIds(pieces)};
   const selections={bundle:new Set(),piece:new Set()};
   let rows=modes.bundle, selected=selections.bundle;
-  const prices=new Map(pieces.flatMap(r=>(r.needs??[]).map(([key])=>[key,null])));
+  const prices=new Map(pieces.flatMap(r=>[...(r.needs??[]).map(([key])=>[key,null]),...(r.saleKey?[[r.saleKey,null]]:[])]));
 
   const raids=[['지평의 성당',1000,2350,3900],['세르카',1250,2650,4400,6900],['벨가르딘',2000,3400,5700,8800]];
   const difficulties=['노말','하드','마스터','나이트메어'];
   let target=NaN, raid='', category='', editing=null;
   root.insertAdjacentHTML('beforeend',`
-    <p class="hint">전투력 1%당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 무기·보구 1~3번, 나머지 1~2번만 비교하며 이후 옵션은 유지합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p>
+    <p class="hint">전투력 1%당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p>
     <div class="upGoal"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
       <div class="goalBar">
         <label>목표 전투력<input data-key="target" type="number" min="0.01" step="0.01" placeholder="원하는 전투력 입력"></label>
@@ -52,6 +52,8 @@ export function mountUpgrades(root,data) {
       <div class="upActions"><button id="upFetch" type="button">시세 불러오기</button><small id="upStatus" role="status">빈칸은 미확인, 보유 재료는 0을 입력하세요.</small></div>
       <div class="p2Inputs">${[...prices.keys()].map(k=>field(k,'price:'+k)).join('')}</div>
     </details>
+    <label><input type="checkbox" id="upResell" checked> 거래 가능한 기존 보석 매각 순수입 반영 (시세의 95% 내림)</label>
+    <p class="hint">매각 시세가 없으면 비용을 보류합니다. 상세에서 직접 입력한 매각액은 자동 계산보다 우선합니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
     <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
       <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map(x=>x.kind))].map(k=>`<option>${k}</option>`).join('')}</select></label>
       <label>정렬<select id="upSort"><option value="efficiency">1%당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
@@ -65,7 +67,7 @@ export function mountUpgrades(root,data) {
     find('Basis').hidden=!relative&&!automatic;
     find('Basis').textContent=relative?'보주 점수 미확인 · 보주를 제외한 전투력의 상승률과 1%당 비용으로 비교합니다. 보주가 그대로면 효율 순서는 같습니다. 총 전투력 예측은 아래 계산 기준에서 보주 점수를 입력하면 표시됩니다.':automatic?orbName+' · 보주 점수 약 '+fmt(autoOrb,3)+' ('+orbBasis+', 회복 제외). 계산 기준에서 수정할 수 있습니다.':'';
     const units=Object.fromEntries(prices);
-    const comparison=rows.map(r=>evaluate(base,r,units));
+    const comparison=rows.map(r=>evaluate(base,r.saleKey&&!find('Resell').checked?{...r,saleKey:null}:r,units));
     const picks=comparison.filter(r=>selected.has(r.id));
     const result=picks.every(r=>r.change)?compareGrowth(base,picks.map(r=>r.change)):null;
     const paid=picks.every(r=>r.gold!==null)?picks.reduce((s,r)=>s+r.gold,0):null;
@@ -110,7 +112,7 @@ export function mountUpgrades(root,data) {
       <p class="hint">${esc(row.note)} ${row.attempts?'평균 '+fmt(row.attempts)+'회':''} ${(row.needs??[]).map(([k,n])=>esc(k)+' × '+fmt(n,4)).join(' · ')}</p>
       ${estimate?.relative?'<p>보주 제외 상승률 '+fmt(estimate.percent,5)+'%</p>':estimate?'<p>예상 전투력 '+fmt(estimate.after)+(estimate.upperGain>estimate.gain?' ~ '+fmt(base.power+estimate.upperGain):'')+'</p>':''}
       <p class="hint">주 능력치와 무기 공격력은 증가율 적용 전 수치의 차이를 입력하세요. 계수는 기존 값 대비 증감량을 입력하세요. 증가율은 %p 단위이며 기타 효과는 배율입니다. 같은 효과를 두 번 더하지 마세요.</p>
-      <div class="p2Inputs">${field('재료 외 직접 골드','gold',row.gold)}${field('매각 순수입','sale',row.sale??0)}
+      <div class="p2Inputs">${field('재료 외 직접 골드','gold',row.gold)}${field(row.saleKey?'매각 순수입 (빈칸 자동)':'매각 순수입','sale',row.sale??(row.saleKey?undefined:0))}
       ${row.fields.map(k=>field(labels[k],k,row.change?.[k])).join('')}</div>
       <button type="button" id="upSave">비교표 반영</button> <button type="button" id="upCancel">취소</button><p role="status"></p>`;
     panel.scrollIntoView({block:'nearest'});
@@ -123,7 +125,7 @@ export function mountUpgrades(root,data) {
       if(values.gold<0 || values.sale<0 || change.ratio<=0 || !Object.keys(change).length || !compareGrowth(base,[change])) {
         panel.querySelector('p[role]').textContent='비용과 계수를 확인하세요. 유효한 변경량이 하나 이상 필요합니다.';return;
       }
-      Object.assign(editing,{gold:Number.isFinite(values.gold)?values.gold:null,sale:values.sale||0,change});
+      Object.assign(editing,{gold:Number.isFinite(values.gold)?values.gold:null,sale:Number.isFinite(values.sale)?values.sale:undefined,change});
       if(editing.id===rows.length) {
         if(![...find('Filter').options].some(o=>o.value===editing.kind)) find('Filter').add(new Option(editing.kind,editing.kind));
         rows.push(editing); category='';find('Filter').value=''; }
@@ -161,6 +163,7 @@ export function mountUpgrades(root,data) {
     category='';
     draw();
   };
+  find('Resell').onchange=draw;
   find('Sort').onchange=draw;
   find('Filter').onchange=e=>{category=e.target.value;draw();};
   find('Clear').onclick=()=>{selected.clear();draw();};
