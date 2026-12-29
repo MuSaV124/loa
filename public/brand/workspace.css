@@ -1274,3 +1274,41 @@ html {
 .xpRank[data-rank="중"] {background:#076aa8}
 .xpRank[data-rank="하"] {background:#467809}
 .xpRank[data-rank="최하"] {background:var(--pick-card);border:1px solid var(--line);color:var(--pick-muted)}
+
+.xpPiece.xpAccessory {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+}
+.xpAccessory .xpItem {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.xpAccessory .xpItem img {
+  width: 32px;
+  margin: 0;
+}
+.xpAccessory .xpItem :is(small, strong) {
+  margin: 0;
+}
+.xpAccessory .xpOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.xpAccessory .xpOptions > div:first-child {
+  padding-right: 8px;
+}
+.xpAccessory .xpOptions > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+}
+.xpAccessory .xpOptions small {
+  display: block;
+  margin-bottom: 6px;
+}
+.xpAccessory .xpEffect span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -155,7 +155,7 @@ function overview(m) {
     const i = gear.findIndex((x) => x.type === type);
     const item = i < 0 ? null : gear.splice(i, 1)[0];
     if (item)
-      effects.push([label, lines(item.polishEffects), lines(item.phaseEffects), lines(item.infusionEffects)]);
+      effects.push([label, lines(item.polishEffects), lines(item.infusionEffects)]);
     return [
       label,
       esc(item?.name || '미확인'),
@@ -202,7 +202,7 @@ function overview(m) {
         detail(
           '부위별 연마 · 마력 주입 효과',
           (effects.length
-            ? table(['부위', '연마 효과', '위상 기본 효과', '마력 주입 효과'], effects)
+            ? table(['부위', '연마 옵션', '마력 주입 효과'], effects)
             : note('확인된 장비가 없습니다.')) +
             note(
               '전투정보실 툴팁 기준입니다. 효과가 표시되지 않은 칸은 —로 표시하며, 단계가 확인되지 않으면 0으로 간주하지 않습니다.',

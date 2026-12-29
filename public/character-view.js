@@ -96,12 +96,20 @@ export function loadout({ part2: m, equipment, arkGrid, skills }) {
     const grades = effectRanks(raw?.Tooltip);
     const phase = Number.isInteger(item.phase) ? '위상 ' + fmt(item.phase) + '단계' : '위상 미확인';
     const infusion = INFUSION_SLOTS.includes(type);
-    const polish = Number.isInteger(item.polishLevel) ? '연마 ' + fmt(item.polishLevel) + '단계' : '연마 미확인';
-    return `<div class="xpPiece"><div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">${picture(raw?.Icon)}<b>${type}</b>
+    const polishNotice = ['일반', '고급', '희귀', '영웅', '전설', '유물'].includes(item.grade)
+      ? '고대 등급부터 옵션 개방'
+      : '연마 옵션 미확인';
+    const polish = Number.isInteger(item.polishLevel) ? '연마 ' + fmt(item.polishLevel) + '단계' : '연마 단계 미확인';
+    const infusionColumn = infusion
+      ? effectLines(item.infusionEffects, '마력 주입', grades.infusion) || '<div><small>마력 주입</small><div>—</div></div>'
+      : '';
+    const polishColumn = effectLines(item.polishEffects, '연마 옵션', grades.polish)
+      || '<div><small>연마 옵션</small><div>' + polishNotice + '</div></div>';
+    return `<div class="xpPiece${infusion ? ' xpAccessory' : ''}"><div class="xpItem" data-grade="${esc(item.grade)}" title="${esc(item.name)}">${picture(raw?.Icon)}<b>${type}</b>
       ${infusion ? '<strong class="xpPhase">'+phase+'</strong>' : ''}
       <small>${esc(item.grade)} ${fmt(item.itemLevel)}</small>
       <small>${infusion ? '' : '재련 +' + fmt(item.enhanceLevel) + ' · '}${polish}</small></div>
-      <div>${effectLines(item.phaseEffects, '위상 기본 효과')}${effectLines(item.infusionEffects, '마력 주입', grades.infusion)}${effectLines(item.polishEffects, '연마', grades.polish) || (!item.infusionEffects?.length ? '연마 미확인' : '')}</div></div>`;
+      <div class="xpOptions">${infusionColumn}${polishColumn}</div></div>`;
   }
   return `<div class="xpBoard"><div class="xpStack">${box('각인', books)}${box('아크 그리드', grid)}
   ${box('아크 패시브', m.combatStats.map((s) => '<div class="xpPoint">' + esc(s.name) + '<b>' + fmt(s.point) + 'P</b></div>').join('') + tags(m.enlightenment))}</div>
