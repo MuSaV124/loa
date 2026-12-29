@@ -4,6 +4,12 @@
 
 기준은 [로스트아크 공식 홈페이지 점검 팝업](https://lostark.game.onstove.com/Inspection/Information)에서 **업데이트 내역 보기**로 확인한 12월 23일 정기 점검 공지다. 점검 종료 후 [공식 업데이트 본문](https://lostark.game.onstove.com/News/Notice/Views/13623), [Open API v11 변경 이력](https://developer-lostark.game.onstove.com/changelog#V11.0.0)과 [전투정보실 모델](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES)을 대조했다. 패치 전 로컬 기준은 `backup/pre-part2-20261223`이다. 공식 게임 수치, 실제 캐릭터 응답, 사용자가 지정한 가정을 구분한다.
 
+### 8.1.5 각인 슬롯 3→7단계 비용
+
+[2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 [각인 가이드](https://lostark.game.onstove.com/GameGuide/Pages/각인)의 슬롯 비용 규칙을 사용한다. 별도 게임 패치 변경 없음. 기준 태그 backup/pre-books-8.1.4.
+
+[로아랩 징바징 시뮬레이터](https://lo4.app/characters/equipment-simulator/edit?name=징바징)에서 정기 흡수 슬롯만 2단계에서 3~7단계로 변경했다. 비법서 누적 수량은 180, 420, 720, 1,080, 1,530개이며 실링은 20만, 70만, 170만, 370만, 870만이다. public/upgrade.js는 인접 차액을 현재 슬롯 단계별로 적용한다. 각인 등급과 무관하게 재료를 표시하고 기존 전투력 추정 적용 범위는 유지한다. scripts/test-upgrade.mjs에서 누적 비용 및 7단계 상한을 검사한다. 외부 모의 계산 표본이며 게임 내 소모 실측은 아니다.
+
 ### 8.1.4 각인 슬롯 비용과 0골드 순위
 
 [2026-12-23 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 [각인 가이드](https://lostark.game.onstove.com/GameGuide/Pages/각인)에서 각인 슬롯은 비법서와 실링을 소모하며 100% 성공함을 확인했다. 후속 점검은 7.5.0 참조. 변경 전 태그 backup/pre-book-efficiency-8.1.3.

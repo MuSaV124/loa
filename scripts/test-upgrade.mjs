@@ -4,6 +4,15 @@ import {phaseProjection,infusionScore} from "../public/upgrade-growth.js";
 import {orbEstimate,stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
 import {MATERIALS} from '../public/part2-rules.js';
 
+const highSlots=candidates({part2:{gear:[],gems:[],books:[3,4,5,6,7,-1,3.5].map(enhanceLevel=>({enhanceLevel,grade:'유물',level:4}))}});
+assert.deepEqual(highSlots.map(x=>x.step),['3 → 4','4 → 5','5 → 6','6 → 7']);
+let manuals=180,silver=200000;
+assert.deepEqual(highSlots.map(row=>{
+  const [m,s]=row.requirement.replaceAll(',','').match(/\d+/g).map(Number);
+  assert.equal(row.gold,0);
+  assert.ok(row.note.includes(row.requirement));
+  return [manuals+=m,silver+=s];
+}),[[420,700000],[720,1700000],[1080,3700000],[1530,8700000]]);
 const near=(n,expected,epsilon=.005)=>assert.ok(Math.abs(n-expected)<epsilon,n+' vs '+expected);
 const base={power:8921.96,orb:90.280987,amp:7969,main:2051272,weapon:545116,fixed:4280,
   bonus:14.37,chaos:0,skill:16.74,stats:3667,gemEffect:55.75};

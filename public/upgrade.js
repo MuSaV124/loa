@@ -134,6 +134,12 @@ export function baseline(data) {
   };
 }
 
+// Indexed by current slot level. One upgrade consumes manuals and silver.
+const slotCosts=[
+  [100,50_000],[140,100_000],[180,200_000],[240,500_000],
+  [300,1_000_000],[360,2_000_000],[450,5_000_000]
+];
+
 export function candidates(data) {
   const m = data.part2, rows = [], counts = {};
   for(const x of m.gear) {
@@ -183,16 +189,14 @@ export function candidates(data) {
   }
   for(const [i,b] of m.books.entries()) {
     const l=b.enhanceLevel;
-    if(!Number.isInteger(l)||l<0||l>=7) continue;
-    const row={kind:'각인',name:(i+1)+' · '+b.name,step:l+' → '+(l+1),fields:['ratio']};
+    if(!Number.isInteger(l)||l<0||l>=slotCosts.length) continue;
+    const [manuals,silver]=slotCosts[l];
+    const requirement='비법서 '+manuals+'개 · '+silver.toLocaleString('ko-KR')+' 실링';
+    const row={gold:0,requirement,note:requirement,kind:'각인',name:(i+1)+' · '+b.name,step:l+' → '+(l+1),fields:['ratio']};
     if (b.grade==='유물' && b.level===4) {
       row.change={ratio:1+.0075/(1.18+.0075*l)};
       row.note='유물 Lv.4 · 슬롯당 0.75%p 추정';
-      // Slot upgrades use manuals and silver. Unknown quantities are never extrapolated.
-      const materials=[[100,50000],[140,100000],[180,200000]][l];
-      row.gold=0;
-      row.requirement=materials?'비법서 '+materials[0]+'개 · '+materials[1].toLocaleString('ko-KR')+' 실링':'비법서·실링 수량 확인 필요';
-      row.note+=' · '+row.requirement;
+      row.note+=' · '+requirement;
     }
     rows.push(row);
   }
