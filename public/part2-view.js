@@ -1,5 +1,5 @@
 import { marketPrice } from './market-price.js';
-import { mountInfusion } from './infusion-view.js';
+import { mountExpectations } from './expectations-view.js';
 import { mountBuild } from './build-view.js';
 import { skillTable, mountSkillCopy } from './skill-view.js';
 import { loadout } from './character-view.js';
@@ -356,9 +356,9 @@ export function renderPart2(root, data, route) {
     root.innerHTML = profileHeader(data, true);
     if (!m.legacy) {
       const panel = document.createElement('section');
-      panel.className = 'xpBox xpInfusion';
+      panel.className = 'xpBox evPanel';
       root.append(panel);
-      mountInfusion(panel, data);
+      mountExpectations(panel, data);
     }
     return;
   }

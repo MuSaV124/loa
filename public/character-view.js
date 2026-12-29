@@ -5,6 +5,13 @@ import { esc, fmt, tags } from './view-helpers.js';
 
 const picture = (url) =>
   /^https:\/\//i.test(url || '') ? `<img alt="" src="${esc(url)}">` : '';
+export function gearIcon(raw,item,label) {
+  const url=raw?.Icon;
+  const icon=/^https:\/\/cdn-lostark\.game\.onstove\.com\//i.test(url) ? picture(url) : '';
+  return `<span class="xpItem evArt" data-grade="${esc(item?.grade)}" title="${esc(item?.name || label)}">
+    <span aria-hidden="true">${esc(label[0])}</span>${icon}</span>`;
+}
+
 const traits = ['치명', '특화', '신속', '기량'];
 const pair = (label, value) => `<div><span>${label}</span><b>${esc(value ?? '—')}</b></div>`;
 const clean = value => String(value ?? '').replace(/<[^>]*>/g, '').trim();

@@ -141,6 +141,7 @@ async function verifyPart2(width) {
     assert.equal(await panel.locator('.xpPiece').count(),16);
     assert.equal(await panel.locator('.xpInfusion').count(),0);
     await page.locator('#characterExpectationsLink').click();
+    await panel.locator('[aria-controls="ev-infusion"]').click();
     await panel.locator('.infMode').selectOption('next');
     assert.match(await panel.locator('.infTotal').innerText(), /1 \/ 8칸 부분 합계/);
     await page.locator('#characterOverviewLink').click();
@@ -396,6 +397,18 @@ async function verifyUpgradeTable(width) {
     await page.reload();
     await page.locator('#characterExpectationsLink[aria-current="page"]').waitFor({timeout:4000});
     assert.equal(await page.locator('.xpEquipment').count(),0);
+    const summary = page.locator('.evSummary');
+    assert.match(await summary.innerText(), /170,372 G/);
+    assert.equal(await page.locator('.evPiece').count(),6);
+    assert.equal(await page.locator('#ev-infusion').isVisible(),false);
+    await page.locator('.evGroup').selectOption('gear');
+    assert.equal(await page.locator('.evPiece').count(),3);
+    assert.match(await summary.innerText(), /111,615 G/);
+    await page.locator('.evMode').selectOption('recommended');
+    assert.match(await summary.innerText(),/137,000 G/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.locator('[aria-controls="ev-infusion"]').click();
+    assert.equal(await summary.isVisible(),false);
     const infusion = page.locator('.xpInfusion');
     await infusion.locator('.infQuote button:enabled').waitFor({timeout:5000});
     const slots = infusion.locator('.infRows .infGrid');

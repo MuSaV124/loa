@@ -1,4 +1,4 @@
-import { effectRanks, accessoryOrder } from './character-view.js';
+import { effectRanks, accessoryOrder, gearIcon } from './character-view.js';
 import { marketPrice } from './market-price.js';
 import { MATERIALS } from './part2-rules.js';
 import { equipmentEstimate, scrollTargets } from './scroll-model.js';
@@ -15,7 +15,7 @@ export function mountInfusion(root, data) {
     const item = data.part2.gear.filter(x=>x.type===type)[index];
     const raw = data.equipment?.filter(x=>x.Type===type)[index];
     const label = type + (order.lastIndexOf(type) === order.indexOf(type) ? '' : ' '+(index+1));
-    return {label, item, ranks:effectRanks(raw?.Tooltip).infusion, relic:['성물','인장'].includes(type)};
+    return {label, item, art:gearIcon(raw,item,label), ranks:effectRanks(raw?.Tooltip).infusion, relic:['성물','인장'].includes(type)};
   });
   root.innerHTML = `
     <div class="infHeader">
@@ -52,11 +52,12 @@ export function mountInfusion(root, data) {
       : scrollTargets[choice-1].text+' 이상을 목표로 합니다. 이미 갖춘 옵션과 위상은 유지합니다.')
       + ' 위상 경험치 0 기준'+(rerolls?' · 제어기 비용 제외':'');
     let total = 0, count = 0, attempts = 0;
-    get('Rows').innerHTML = slots.map(({label,item,ranks,relic})=>{
+    get('Rows').innerHTML = slots.map(({label,item,ranks,relic,art})=>{
+      const piece = '<div class="infPiece">'+art+'<b>'+label+'</b></div>';
       const result = equipmentEstimate(item,ranks,choice,rerolls);
       const {reason,goal,text,attempts:n,conversions} = result;
       const start = choice === 'recreate' ? 1 : item?.phase;
-      if (reason) return '<div class="infGrid"><b>'+label+'</b><small class="infUnknown">'+
+      if (reason) return '<div class="infGrid">'+piece+'<small class="infUnknown">'+
         (reason==='위상 미확인'?'':item.phase+'위상 · ')+reason+'</small></div>';
       const expense = injectionCost(n,relic);
       const value = n === 0 ? 0 : cost(expense,prices);
@@ -65,7 +66,7 @@ export function mountInfusion(root, data) {
       if (value == null) total = null;
       else if (total != null) total += value;
       return `<div class="infGrid">
-        <b>${label}</b>
+        ${piece}
         <span>${start===goal ? goal+'위상' : start+' → '+goal+'위상'}<small>${text || (n?'옵션 유지':'최대 위상')}</small></span>
         <span>${number(n)}회</span>
         <span><small>마력핵 </small>${number(n*10)}개</span>

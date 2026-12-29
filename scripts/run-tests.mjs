@@ -14,6 +14,7 @@ const SUITES = [
   'test-part2.mjs',
   'test-upgrade.mjs',
   'test-infusion.mjs',
+  'test-polish.mjs',
   'test-stat-optimizer.mjs',
   'test-party-damage.mjs',
   'test-support-identity.mjs',
