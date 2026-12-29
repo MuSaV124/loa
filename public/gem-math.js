@@ -1,3 +1,4 @@
+import { gemFusion } from './part2-rules.js';
 export function isBoundGem(gem = {}) {
   const name = String(gem?.name || gem?.itemName || gem?.displayName || '')
     .replace(/\s+/g, ' ')
@@ -6,5 +7,7 @@ export function isBoundGem(gem = {}) {
 }
 
 export function gemFusionPurchaseCount(gem = {}) {
-  return isBoundGem(gem) ? 3 : 2;
+  const level = Number(gem.level ?? gem.name?.match(/^(\d+)레벨/)?.[1] ?? 1);
+  const recipe = gemFusion(level);
+  return recipe ? recipe.count - (isBoundGem(gem) ? 0 : 1) : 0;
 }

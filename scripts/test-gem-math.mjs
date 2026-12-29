@@ -12,4 +12,7 @@ assert.equal(gemFusionPurchaseCount({ name: '7레벨 광휘의 보석' }), 2);
 assert.equal(gemFusionPurchaseCount({ name: '7레벨 광휘의 보석 (귀속)' }), 3);
 assert.equal(gemFusionPurchaseCount({ bound: true }), 2);
 
+assert.equal(gemFusionPurchaseCount({name:'11레벨 성휘의 보석'}),1);
+assert.equal(gemFusionPurchaseCount({name:'11레벨 성휘의 보석 (귀속)'}),2);
+assert.equal(gemFusionPurchaseCount({level:12}),0);
 console.log('gem math tests passed');

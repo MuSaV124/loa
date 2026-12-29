@@ -58,7 +58,7 @@ export function mountBuild(root, data) {
       ${group('보석')}
       <div class="labGear">${group('장비')}${group('장신구')}</div>
       ${group('각인')}
-      <p class="hint">현재 장착 단계부터 계산 가능한 구간만 조정할 수 있습니다. 연마는 동일 장비 보유, 거래 가능한 보석은 기존 보석 매각을 가정합니다.</p>
+      <p class="hint">현재 장착 단계부터 계산 가능한 구간만 조정할 수 있습니다. 연마는 동일 장비 보유, 보석은 시작 레벨로 합성하며 귀속이 아닌 장착 보석 1개를 차감합니다. 7레벨 이하는 비용만 계산합니다.</p>
     </div>`;
   const get = s => root.querySelector(s);
   let selection = {};
@@ -88,7 +88,7 @@ export function mountBuild(root, data) {
     for (const k of needed) quote(k);
     const loading = [...needed].some(k => prices[k] === undefined);
     const relative = result?.relative;
-    const gain = powerGainText(result, base.power);
+    const gain = result ? powerGainText(result, base.power) : '증가량 미확인';
     const value = relative ? gain : fmt(result?.after);
     get('.labResult').innerHTML = `
       <div><small>${relative ? '증가량 · 보주 0점 가정' : '예상 전투력'}</small><strong>${value}</strong>
@@ -104,7 +104,10 @@ export function mountBuild(root, data) {
       ${x.note ? '<small>' + esc(x.note) + '</small>' : ''}</div>`).join('');
     for (const node of root.querySelectorAll('[data-control]')) {
       const id = node.dataset.control, c = controls[id], pos = selection[id] || 0;
-      node.querySelector('output').textContent = (pos ? c.choices[pos - 1].level : c.level) ?? '—';
+      const level = pos ? c.choices[pos - 1].level : c.level;
+      const gem = node.closest('[data-group="보석"]');
+      node.querySelector('output').textContent = gem && pos ? c.level + '→' + level : level ?? '—';
+      if (gem) node.querySelector('span').textContent = c.name + (pos ? ' +' + (level - c.level) : '');
       node.classList.toggle('changed', pos > 0);
       node.querySelector('[data-step="-1"]').disabled = pos === 0;
       node.querySelector('[data-step="1"]').disabled = pos === c.choices.length;

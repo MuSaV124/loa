@@ -139,13 +139,9 @@ async function verifyPart2(width) {
       assert.equal(await img.getAttribute('src'),'https://cdn-lostark.game.onstove.com/test/'+file+'.png');
       await img.evaluate(node=>node.decode());
     }
-    const toggle = panel.locator('.xpToggle input');
-    const effects = panel.locator('.xpPiece > div + div').first();
-    const total = panel.locator('.xpAccessory .xpTotals dd').first();
-    assert.equal(await toggle.isChecked(), false);
-    assert.equal(await total.textContent(), '+1,080');
-    assert.ok(await total.isVisible());
-    assert.equal(await effects.isVisible(),false);
+    assert.equal(await panel.locator('.xpToggle, .xpTotals').count(), 0);
+    assert.ok(await panel.locator('.xpAccessory .xpEffect').filter({hasText:'기본 공격력 +1080'}).first().isVisible());
+    assert.ok(await panel.locator('.xpGemStep').filter({hasText:'11 → 12'}).first().isVisible());
     await panel.getByText('수집형 포인트',{exact:true}).click();
     assert.ok(await panel.getByText('100 / 200',{exact:true}).isVisible());
     await panel.getByText('아바타',{exact:true}).first().click();
@@ -155,9 +151,6 @@ async function verifyPart2(width) {
       assert.ok(await page.getByText('크로체',{exact:true}).isVisible());
       assert.equal(await page.locator('.xpRecords a').getAttribute('href'),pagePath({page:'character',name:'다른표본'}));
     } else assert.ok(await page.locator('.xpRecords').isHidden());
-    await toggle.check();
-    assert.ok(await total.isVisible());
-    assert.ok(await effects.isVisible());
     await panel.getByText('장비 상세 표와 계산 기준',{exact:true}).click();
     await panel.getByText(/^장착 정보 ·/).click({timeout:3000});
     const gearRow = panel.locator('tr').filter({hasText:'운명의 성물'});
@@ -344,6 +337,13 @@ async function verifyUpgradeTable(width) {
     await page.goto(routingOrigin+'/simulator?character=효율표본');
     await page.locator('#upFetch:enabled').waitFor({state:'attached',timeout:5000});
     assert.match(await page.locator('#upCount').innerText(),/29\/29개 · 효율 순위 26개/);
+    const method = page.locator('#upGemMethod');
+    assert.equal(await method.inputValue(),'fusion');
+    const gems = page.locator('.upRow').filter({hasText:'보석 ·'});
+    assert.match(await gems.first().innerText(), /2개 구매/);
+    await method.selectOption('buy');
+    assert.match(await gems.first().innerText(), /완제품 구매/);
+    await method.selectOption('fusion');
     const top=page.locator('#upTop button');
     assert.equal(await top.count(),5);
     await top.first().click();
@@ -403,6 +403,7 @@ async function verifyUpgradeTable(width) {
     assert.match(await page.innerText('.labResult'), /\+[\d,.]+점/);
     assert.doesNotMatch(await page.innerText('.labResult'), /%/);
     await page.locator('[data-action="gems"]').click();
+    assert.match(await page.locator('.labControl.changed output').filter({hasText:'→'}).first().innerText(), /\d+→\d+/);
     const total = await changes.count();
     assert.ok(total > 1);
     await page.locator('[data-action="undo"]').click();

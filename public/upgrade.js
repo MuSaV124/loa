@@ -1,5 +1,5 @@
 import {itemGrowth,gridAttack,avatarBonus,infusionScore,phaseProjection,optionChanges,combine} from './upgrade-growth.js';
-import { MATERIALS, INFUSION_SLOTS, WEAPON_SLOTS, gemName } from './part2-rules.js';
+import { MATERIALS, INFUSION_SLOTS, WEAPON_SLOTS, gemPlan, gemName } from './part2-rules.js';
 
 export const thresholds = [0,1100,2200,4750,6100,7500,9600,12700,16100];
 export const stage = power => thresholds.filter(n=>power>=n).length;
@@ -251,10 +251,14 @@ export function candidates(data) {
     const l=gem.level;
     const skill=data.skills?.find(s=>s.Name===gem.skill);
     const tooltip=skill?.[gem.slot==='가속'?'HasteGem':'DamageGem']?.Tooltip;
-    const saleKey=/거래\s*가능/.test(clean(tooltip))&&!/거래\s*불가|귀속/.test(clean(tooltip))?gemName(l):null;
-    if(l>0 && l<12) rows.push({kind:'보석',name:gem.skill+' · '+gem.slot,step:l+' → '+(l+1),gold:0,
-      saleKey,needs:[[gemName(l+1),1]],change:gemEffects[l] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null,
-      fields:['bonus','gemEffect','ratio'],note:saleKey?'기존 '+saleKey+' 매각 시 거래소 최저가의 95% 내림 · 직접 입력 우선':'거래 가능 미확인 · 매입가 기준'});
+    const text = clean(gem.name || '') + ' ' + clean(typeof tooltip === 'object' ? JSON.stringify(tooltip) : tooltip);
+    const bound = /거래\s*불가|귀속/.test(text);
+    const plan = gemPlan(l, l + 1, bound);
+    if (!plan) continue;
+    const direct = {needs:[[gemName(l+1),1]], saleKey:!bound && /거래\s*가능/.test(text) ? gemName(l) : null};
+    rows.push({kind:'보석',name:gem.skill+' · '+gem.slot,step:l+' → '+(l+1),gold:0,
+      ...plan, bound, direct, change:gemEffects[l] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null,
+      fields:['bonus','gemEffect','ratio']});
   }
   return rows;
 }
@@ -274,7 +278,8 @@ export function groupedCandidates(rows) {
           note:row.name+' '+o.attempts+'회'});
       }
     } else if(row.group && row.kind!=='옵션 변환') add(row.group,row);
-    else if(row.kind==='보석'||row.kind==='각인') add(row.kind+' '+row.step,row);
+    else if(row.kind==='보석') add('보석 '+row.step+' '+(row.bound?'귀속':row.direct?.saleKey?'거래 가능':'일반'),row);
+    else if(row.kind==='각인') add(row.kind+' '+row.step,row);
     else singles.push(row);
   }
   for(const [key,items] of groups) {

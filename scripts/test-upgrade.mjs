@@ -3,7 +3,7 @@ import {reference,referencePrices} from './upgrade-fixture.mjs';
 import assert from 'node:assert/strict';
 import {phaseProjection,infusionScore} from "../public/upgrade-growth.js";
 import {orbEffect,orbEstimate,stage,phaseCost,baseline,candidates,groupedCandidates,project,cost,evaluate} from '../public/upgrade.js';
-import {MATERIALS} from '../public/part2-rules.js';
+import {MATERIALS, gemName, gemPlan} from '../public/part2-rules.js';
 
 const highSlots=candidates({part2:{gear:[],gems:[],books:[3,4,5,6,7,-1,3.5].map(enhanceLevel=>({enhanceLevel,grade:'유물',level:4}))}});
 assert.deepEqual(highSlots.map(x=>x.step),['3 → 4','4 → 5','5 → 6','6 → 7']);
@@ -144,9 +144,38 @@ assert.equal(cost({gold:577000,saleKey:'old'},{old:191110}),395446);
 assert.equal(cost({gold:577000,saleKey:'old'},{old:null}),null);
 assert.equal(cost({gold:577000,saleKey:'old',sale:0},{}),577000);
 const tradeData={skills:[{Name:'예시',HasteGem:{Tooltip:'거래가능'}}],part2:{gems:[{level:10,skill:'예시',slot:'가속'}],gear:[],books:[]}};
-assert.equal(cost(candidates(tradeData)[0],{'10레벨 광휘의 보석':1734000,'11레벨 성휘의 보석':4940000}),3292700);
+const tradePrices={'10레벨 광휘의 보석':1734000,'11레벨 성휘의 보석':4940000};
+const tradable=candidates(tradeData)[0];
+assert.equal(cost(tradable, tradePrices),3468000);
+assert.equal(cost({...tradable,...tradable.direct},tradePrices),3292700);
 tradeData.skills[0].HasteGem.Tooltip='거래불가';
-assert.equal(cost(candidates(tradeData)[0],{'11레벨 성휘의 보석':4940000}),4940000);
+assert.equal(cost(candidates(tradeData)[0],tradePrices),5202000);
+assert.equal(cost(candidates(tradeData)[0],{'11레벨 성휘의 보석':4940000}),null);
+for (const level of [1,2,3,4,5,6,7,8,9,10,11]) {
+  const gem={skill:'예시',level,slot:'가속',name:gemName(level)};
+  const unitPrices={[gem.name]:100};
+  for(const bound of [false,true]){
+    const data={part2:{gear:[],books:[],gems:[{...gem,name:gem.name+(bound?' (귀속)':'')}]}};
+    const controls=buildControls(data)[0].controls;
+    let total=1;
+    for(let target=level+1; target<=12; target++){
+      total*=target===12?2:3;
+      const expected=(total-(bound?0:1))*100;
+      const forecast=simulate(base,controls,{0:target-level},unitPrices);
+      assert.equal(forecast.gold,expected);
+      if(level<8) assert.equal(forecast.result,null);
+      if(target===level+1) assert.equal(cost(candidates(data)[0],unitPrices),expected);
+    }
+  }
+}
+const mixedGems = groupedCandidates(candidates({part2:{gear:[],books:[],gems:[
+  {level:11,skill:'하나',slot:'피해',name:'11레벨 성휘의 보석'},
+  {level:11,skill:'둘',slot:'가속',name:'11레벨 성휘의 보석 (귀속)'},
+]}}));
+assert.deepEqual(mixedGems.map(row => cost(row, tradePrices)), [4940000,9880000]);
+assert.equal(gemPlan(12,13),null);
+assert.equal(gemPlan(10,10),null);
+assert.equal(gemPlan(10,12).needs[0][1],5);
 const bracelet=phaseProjection({phase:9,phaseEffects:['기본 공격력 +0.62%'],infusionEffects:['힘 / 민첩 / 지능 +3102','스킬 피해 +0.81%','스킬 위력 +1.10%']},false);
 assert.deepEqual(bracelet.change,{bonus:.08,main:211,skill:.15});
 const partial=structuredClone(reference);

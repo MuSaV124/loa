@@ -1,5 +1,9 @@
 # XXAPICK 계산 구조
 
+### 2026-12-29 보석 합성 순비용
+
+[공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)의 귀속 합성 제한과 사용자 제공 수량을 적용했다. public/part2-rules.js의 gemPlan은 1~10레벨에서 3개, 11레벨에서 2개를 곱한다. 시작 레벨 단가로 계산하며 장착 보석은 귀속 표시가 없을 때 전체에서 한 번만 뺀다. 10→12는 일반 5개, 귀속 6개 구매다. 중간 단계 매입을 혼합한 최저가는 아니다. 스펙업 가이드와 시뮬레이터는 합성이 기본이고 가이드에서 완제품 구매 및 매각을 따로 선택할 수 있다. 7레벨 이하는 비용만 산출한다. scripts/test-upgrade.mjs에서 132개 조합과 귀속 혼합 묶음을 검사한다.
+
 ### 2026-12-29 보주 5종 자동 추정
 
 [12월 23일 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)에서 시즌 5 추가 및 시즌 2 보주 제거를 확인했다. 기준 태그는 `backup/pre-orb-2cd615b`다. `public/upgrade.js`의 orbEffect가 장비명과 보주 효과의 시즌 및 달성 최대 낙원력 P를 확인한다. 가이드와 시뮬레이터 모두 같은 기준값과 추정 안내를 사용한다. 아래 식은 [로펙 시뮬레이터](https://lopec.kr/character/simulator/캬르카나)에서 조건을 바꿔 추정했다. 공식 환산식은 공개 자료에서 확인하지 못했다.

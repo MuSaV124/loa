@@ -1,6 +1,6 @@
 import { candidates, compareGrowth, cost } from './upgrade.js';
 import { combine, itemGrowth } from './upgrade-growth.js';
-import { INFUSION_SLOTS, gemName } from './part2-rules.js';
+import { INFUSION_SLOTS, gemPlan } from './part2-rules.js';
 import { engravingIcon } from './engraving-icons.js';
 
 // Each choice is a complete delta from the equipped item, never from the last click.
@@ -13,7 +13,7 @@ export function buildControls(data) {
     ...data, part2: { gear: [], gems: [], books: [], [key]: [item] },
   })[0];
   function control(item, name, level, choices, note = '') {
-    const list = choices.filter(c => c.change);
+    const list = item.type === '보석' ? choices : choices.filter(c => c.change);
     item.controls.push({ name, level, choices: list, note });
   }
   for (const gem of model.gems) {
@@ -23,12 +23,12 @@ export function buildControls(data) {
     const steps = [];
     for (let lv = gem.level; Number.isInteger(lv) && lv < 12; lv++) {
       const step = single('gems', { ...gem, level: lv });
-      if (!step?.change) break;
+      if (!step) break;
       steps.push(step);
     }
     control(item, gem.slot, gem.level, steps.map((step, i) => ({
       level: gem.level + i + 1, change: combine(steps.slice(0, i + 1).map(s => s.change)),
-      gold: 0, needs: [[gemName(gem.level + i + 1), 1]], saleKey: steps[0].saleKey,
+      gold: 0, ...gemPlan(gem.level, gem.level + i + 1, steps[0].bound),
     })));
     items.push(item);
   }
@@ -85,7 +85,7 @@ export function simulate(base, controls, selection, prices) {
   const picked = controls.filter(c => selection[c.id]).map(c => ({
     ...c.choices[selection[c.id] - 1], label: c.label, before: c.level, id: c.id,
   }));
-  const result = picked.length ? compareGrowth(base, picked.map(x => x.change)) : { after: base.power, gain: 0, percent: 0 };
+  const result = picked.some(x => !x.change) ? null : picked.length ? compareGrowth(base, picked.map(x => x.change)) : { after: base.power, gain: 0, percent: 0 };
   const costs = picked.map(x => cost(x, prices));
   const gold = costs.includes(null) ? null : costs.reduce((a, b) => a + b, 0);
   return { picked, result, gold };

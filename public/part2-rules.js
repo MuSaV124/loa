@@ -68,8 +68,23 @@ export function gemName(level) {
   return level + '레벨 ' + (level > 10 ? '성휘' : '광휘') + '의 보석';
 }
 export function gemFusion(level, bound = false) {
-  if (bound || ![10,11].includes(level)) return null;
-  return { count: level === 10 ? 3 : 2, result: gemName(level + 1) };
+  if (bound || !Number.isInteger(level) || level < 1 || level >= 12) return null;
+  return { count: level === 11 ? 2 : 3, result: gemName(level + 1) };
+}
+
+
+// Fusion prices every required copy at the starting level. The equipped gem
+// participates once across the whole chain, never once per intermediate step.
+export function gemPlan(level, target, bound = false) {
+  if (!gemName(level) || !gemName(target) || target <= level) return null;
+  let copies = 1;
+  for (let i = level; i < target; i++) copies *= gemFusion(i).count;
+  const count = copies - (bound ? 0 : 1);
+  return {
+    needs: [[gemName(level), count]],
+    requirement: level + '레벨 ' + count + '개 구매' + (bound ? ' · 귀속 제외' : ''),
+    note: level + '레벨 기준 총 ' + copies + '개 · ' + (bound ? '귀속 보석 사용 불가' : '장착 보석 1개 사용'),
+  };
 }
 
 // A fixed rate until the next guaranteed attempt. Enter the observed progress

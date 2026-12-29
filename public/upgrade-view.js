@@ -49,7 +49,7 @@ function guideRoute(rows, data, selected, power) {
     group.push(`<button type="button" data-piece="${row.id}" aria-pressed="${selected.has(row.id)}"
       title="${esc(row.name)} · ${esc(row.step)} · ${powerGainText(row, power)} · ${fmt(row.gold,0)} G">
       ${/^https:\/\//.test(icon) ? '<img alt="" src="' + esc(icon) + '">' : '<b>' + esc(slot) + '</b>'}
-      <i>${group.length + 1}</i><span>${esc(row.kind === '보석' ? row.name : row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(' 위상',''))}</span></button>`);
+      <i>${group.length + 1}</i><span>${esc(row.kind === '보석' ? row.name : row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(' 위상',''))}</span>${row.kind === "보석" ? `<span class="gemStep">Lv.${esc(row.step)}</span>` : ""}</button>`);
   }
   return [...groups].map(([key, entries]) => `<div class="guideLine"><b>${esc(key)}</b><div>${entries.join('')}</div></div>`).join('');
 }
@@ -80,7 +80,7 @@ export function mountUpgrades(root, data) {
   const prices = new Map(
     pieces.flatMap((r) => [
       ...(r.needs ?? []).map(([key]) => [key, null]),
-      ...(r.saleKey ? [[r.saleKey, null]] : []),
+      ...(r.direct?.needs ?? []).map(([key]) => [key, null]),
     ]),
   );
 
@@ -137,8 +137,8 @@ export function mountUpgrades(root, data) {
       <div class="upActions"><button id="upFetch" type="button">시세 불러오기</button><small id="upStatus" role="status">빈칸은 미확인, 보유 재료는 0을 입력하세요.</small></div>
       <div class="p2Inputs">${[...prices.keys()].map((k) => field(k, 'price:' + k)).join('')}</div>
     </details>
-    <label><input type="checkbox" id="upResell" checked> 거래 가능한 기존 보석 매각 순수입 반영 (시세의 95% 내림)</label>
-    <p class="hint">매각 시세가 없으면 비용을 보류합니다. 상세에서 직접 입력한 매각액은 자동 계산보다 우선합니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
+    <label>보석 비용<select id="upGemMethod"><option value="fusion">직접 합성</option><option value="buy">완제품 구매</option><option value="sell">완제품 구매 후 기존 보석 매각</option></select></label>
+    <p class="hint">합성은 장착 보석 1개를 사용하며 귀속은 제외합니다. 매각은 거래 가능한 보석 시세의 95% 내림입니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
     <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1점당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
     <div id="upDock" hidden><button id="upBack" type="button">실행 취소</button><button id="upForward" type="button">다시 실행</button><button id="upJump" type="button"></button></div>
     <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 상세에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
@@ -196,6 +196,15 @@ export function mountUpgrades(root, data) {
     category = find('Filter').value = e.target.value;
     draw();
   };
+  function pricedRow(row) {
+    if (!row.direct) return row;
+    const method = find('GemMethod').value;
+    if (method === 'fusion') return { ...row, sale: undefined };
+    const saleKey = method === 'sell' ? row.direct.saleKey : null;
+    return { ...row, needs: row.direct.needs, saleKey, sale: saleKey ? row.sale : undefined,
+      requirement: saleKey ? '기존 보석 매각' : '완제품 구매',
+      note: saleKey ? '기존 보석 매각 시세의 95% 내림' : '완제품 1개 구매' };
+  }
   function draw() {
     const relative = Number.isNaN(base.orb);
     const summary = orbSummary(orbItem, base);
@@ -205,7 +214,7 @@ export function mountUpgrades(root, data) {
       : summary;
     const units = Object.fromEntries(prices);
     const comparison = rows.map((r) =>
-      evaluate(base, r.saleKey && !find('Resell').checked ? { ...r, saleKey: null } : r, units),
+      evaluate(base, pricedRow(r), units),
     );
     const picks = comparison.filter((r) => selected.has(r.id));
     const result = picks.every((r) => r.change)
@@ -280,7 +289,7 @@ export function mountUpgrades(root, data) {
     const paths = find('PathRows');
     const offsets = [...paths.querySelectorAll('.guideLine > div')].map(el => el.scrollLeft);
     paths.innerHTML = guideRoute(modes.piece.map(r => evaluate(base,
-      r.saleKey && !find('Resell').checked ? { ...r, saleKey: null } : r, units)), data, selections.piece, base.power);
+      pricedRow(r), units)), data, selections.piece, base.power);
     paths.querySelectorAll('.guideLine > div').forEach((el,i) => { el.scrollLeft = offsets[i] || 0; });
     find('Paths').hidden = !paths.childElementCount;
     const recommendations = ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
@@ -334,6 +343,7 @@ export function mountUpgrades(root, data) {
   }
   function editor(row) {
     editing = row;
+    row = pricedRow(row);
     const panel = find('Edit');
     panel.hidden = false;
     const estimate = row.change && compareGrowth(base, [row.change]);
@@ -341,7 +351,7 @@ export function mountUpgrades(root, data) {
       <p class="hint">${esc(row.note)} ${row.attempts ? '평균 ' + fmt(row.attempts) + '회' : ''} ${(row.needs ?? []).map(([k, n]) => esc(k) + ' × ' + fmt(n, 4)).join(' · ')}</p>
       ${estimate?.relative ? '<p>보주 0점 가정 · ' + powerGainText(estimate, base.power) + '</p>' : estimate ? '<p>예상 전투력 ' + fmt(estimate.after) + (estimate.upperGain > estimate.gain ? ' ~ ' + fmt(base.power + estimate.upperGain) : '') + '</p>' : ''}
       <p class="hint">주 능력치와 무기 공격력은 증가율 적용 전 수치의 차이를 입력하세요. 계수는 기존 값 대비 증감량을 입력하세요. 증가율은 %p 단위이며 기타 효과는 배율입니다. 같은 효과를 두 번 더하지 마세요.</p>
-      <div class="p2Inputs">${field('재료 외 직접 골드', 'gold', row.gold)}${field(row.saleKey ? '매각 순수입 (빈칸 자동)' : '매각 순수입', 'sale', row.sale ?? (row.saleKey ? undefined : 0))}
+      <div class="p2Inputs">${field('재료 외 직접 골드', 'gold', row.gold)}${row.direct && !row.saleKey ? '' : field(row.saleKey ? '매각 순수입 (빈칸 자동)' : '매각 순수입', 'sale', row.sale ?? (row.saleKey ? undefined : 0))}
       ${row.fields.map((k) => field(labels[k], k, row.change?.[k])).join('')}</div>
       <button type="button" id="upSave">비교표 반영</button> <button type="button" id="upCancel">취소</button><p role="status"></p>`;
     panel.scrollIntoView({ block: 'nearest' });
@@ -369,7 +379,7 @@ export function mountUpgrades(root, data) {
       }
       Object.assign(editing, {
         gold: Number.isFinite(values.gold) ? values.gold : null,
-        sale: Number.isFinite(values.sale) ? values.sale : undefined,
+        sale: !('sale' in values) ? editing.sale : Number.isFinite(values.sale) ? values.sale : undefined,
         change,
       });
       if (editing.id === rows.length) {
@@ -421,7 +431,7 @@ export function mountUpgrades(root, data) {
     category = '';
     draw();
   };
-  find('Resell').onchange = draw;
+  find('GemMethod').onchange = () => { find('Edit').hidden = true; editing = null; draw(); };
   find('Sort').onchange = draw;
   find('Filter').onchange = (e) => {
     category = e.target.value;

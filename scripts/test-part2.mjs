@@ -1,5 +1,5 @@
 import { transferredSlots, gemTransfer } from '../archive/transfer.js';
-import { optionTotals } from '../public/character-view.js';
+import { effectRanks } from '../public/character-view.js';
 import { equipmentGrowth } from '../server/part2-armory.js';
 import assert from 'node:assert/strict';
 import handler, { parseCharacterArmory } from '../api/character.js';
@@ -164,17 +164,10 @@ try {
 }
 console.log('KR Part 2 patch, armory, cooldowns, comparison, growth and market checks passed');
 
-assert.deepEqual(optionTotals({
-  polishEffects: ['무기 공격력 +0.16%', '기본 공격력 +1,000', '무기 공격력 +0.30%', '기본 공격력 +200'],
-  phaseEffects: ['기본 공격력 +0.54%'],
-  infusionEffects: ['기본 공격력 +0.30%', '스킬 피해 +0.70%', '스킬 피해 +0.70%'],
-}), [
-  { label: '기본 공격력', amount: '+1,200' },
-  { label: '기본 공격력', amount: '+0.3%' },
-  { label: '무기 공격력', amount: '+0.46%' },
-  { label: '스킬 피해', amount: '+1.4%' },
-]);
-assert.deepEqual(optionTotals({}), []);
-assert.deepEqual(optionTotals({polishEffects:['기본 공격력 +200'], infusionEffects:['기본 공격력 +400']}), [
-  {label:'기본 공격력',amount:'+600'},
-]);
+const rankSample = {a: { type: 'ItemPartBox', value: {
+  Element_000: '[연마] 5단계',
+  Element_001: ['fe9600','#CE43FC','00b5ff','91fe02','#FFFFFF'].map(c =>
+    "기본 공격력 <FONT COLOR='" + c + "'>+200</FONT>").join('<br>'),
+}}};
+assert.deepEqual(effectRanks(JSON.stringify(rankSample)).polish, ['최상','상','중','하','최하']);
+assert.deepEqual(effectRanks('invalid'), {});
