@@ -4,6 +4,14 @@
 
 기준은 [로스트아크 공식 홈페이지 점검 팝업](https://lostark.game.onstove.com/Inspection/Information)에서 **업데이트 내역 보기**로 확인한 12월 23일 정기 점검 공지다. 점검 종료 후 [공식 업데이트 본문](https://lostark.game.onstove.com/News/Notice/Views/13623), [Open API v11 변경 이력](https://developer-lostark.game.onstove.com/changelog#V11.0.0)과 [전투정보실 모델](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES)을 대조했다. 패치 전 로컬 기준은 `backup/pre-part2-20261223`이다. 공식 게임 수치, 실제 캐릭터 응답, 사용자가 지정한 가정을 구분한다.
 
+### 8.1.3 지원 옵션 3종과 태양 보주 추정치 재검토
+
+[2026-12-23 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623) 및 [마력 주입 가이드](https://lostark.game.onstove.com/GameGuide/Pages/마력%20주입) 기준이며 후속 점검은 7.5.0 참조. 추가 게임 패치 변경 없음. 기준 태그 backup/pre-phase-verification-8.1.2.
+
+- public/upgrade-growth.js에서 [징바징](https://lopec.kr/character/simulator/징바징) 및 [아이스초코](https://lopec.kr/character/simulator/아이스초코)의 공개 시뮬레이터로 확인한 귀걸이 5→6 하 위력 지원 0.08 유지, 최하 피해 지원 0.04→0.05를 반영했다. 징바징 팔찌 6→7 최하 기본 공격력 297→323, 성물 5→6 중 피해 지원 0.22→0.24, 최하 물리 방어력 464→507이다. 물리 방어력은 상세 표시만 한다. 여홀징, 신부, 뚜와뚜와가, 퀸꽃비의 보구 6위상에서 동일한 파란 등급 피해 지원 0.24를 확인했다. 귀걸이·팔찌는 외부 모의 계산 표본이다. 다른 옵션은 동일 수치라도 자동 확장하지 않는다.
+- public/upgrade.js와 public/upgrade-view.js의 태양 점수는 모델 추정이다. 징바징과 [민요민요](https://lopec.kr/character/simulator/민요민요)의 조회 전투력은 16354.39 / 9300.87이다. 고정 피해 304808384 / 331423232와 낙원력 32778748 / 35859169에서 낙원력 1000만당 고정 피해 차이 약 8640만을 얻는다. 외부 시뮬레이터에서 낙원력 0, 1000만, 2000만일 때 각각 16212.79 / 16255.99 / 16299.19 및 9145.96 / 9189.16 / 9232.36으로 43.20씩 증가했다. 고정 피해에 비례하고 피해 0에서 기여 0인 가정으로 고정 피해 ÷ 200만을 사용한다. 낙원력 0에서도 기본 피해 약 2160만이 남는다. 기존 40초 × 12만 분모의 증가량 18은 이 결과와 다르다. 공식 API는 장착 상태 총합만 반환하므로 보주 점수 절댓값 및 실측 장착 전후 차이는 미검증이다.
+- scripts/test-upgrade.mjs에 두 표본의 변화량, 고정 공격력 분리, 미확인 슬롯 처리를 추가했다. 운영 응답 재생에서 징바징 7개 전부 계산하고 세 항목의 상세와 순위를 검사했다.
+
 ### 8.1.2 지원 옵션 위상 및 태양의 보주
 
 2026-12-23 [공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623), [마력 주입 가이드](https://lostark.game.onstove.com/GameGuide/Pages/마력%20주입), [확률표](https://lostark.game.onstove.com/Probability/마력%20주입) 기준. 후속 점검은 7.5.0 절 참조. 기준 태그 backup/pre-phase-8.1.1. 공식 자료는 위상 상승 시 저장 효과 강화와 별도의 기본 제공 효과를 설명한다. 옵션별 수치와 보주 환산은 공식 계산식이 아니다.

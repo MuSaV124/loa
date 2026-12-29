@@ -91,7 +91,7 @@ function parts(item) {
   catch { return ''; }
 }
 const sum = (text,re)=>Array.from(text.matchAll(re)).reduce((a,m)=>a+Number(m[1]),0);
-// Fixed damage per second, estimated with the existing wave reference scale.
+// Wave and Sun use separate estimates. Sun: +43.20 per 10M Paradise power for +86.4M damage.
 // Do not attribute healing or shielding to the damage term.
 export function orbEstimate(item) {
   if(!item) return 0;
@@ -101,8 +101,8 @@ export function orbEstimate(item) {
     return Number(wave[1])*Number(wave[2])/Number(wave[3])/120000;
   if(item.Name==='타오르는 태양의 보주' && text.includes('[햇빛향기]')) {
     const sun=text.match(/폭발합니다\.\s*(\d+)의 고정 피해.*?재사용 대기시간\s*(\d+)초/);
-    if(sun && +sun[2]>0 && +sun[1]>0 && text.split('고정 피해').length===2)
-      return Number(sun[1])/Number(sun[2])/120000;
+    if(sun && +sun[2]===40 && +sun[1]>0 && text.split('고정 피해').length===2)
+      return Number(sun[1])/2000000;
   }
   return NaN;
 }

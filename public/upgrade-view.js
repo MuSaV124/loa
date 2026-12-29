@@ -17,6 +17,7 @@ export function mountUpgrades(root,data) {
   const base=baseline(data);
   const orbName=data.equipment?.find(x=>x.Type==='보주')?.Name;
   const autoOrb=base.orb;
+  const orbBasis=orbName==='타오르는 태양의 보주'?'고정 피해 ÷ 2,000,000 · 외부 모의 계산 기준, 장착 전후 실측 미확인':'갈래 수 × 고정 피해 ÷ 재사용 시간 ÷ 120,000 기준 추정';
   if(!(base.power>0)) { root.insertAdjacentHTML('beforeend','<p>공식 전투력을 확인할 수 없습니다.</p>'); return; }
   const pieces=candidates(data);
   const withIds=list=>list.map((c,id)=>({...c,id}));
@@ -62,7 +63,7 @@ export function mountUpgrades(root,data) {
     const relative=Number.isNaN(base.orb);
     const automatic=orbName&&Number.isFinite(autoOrb)&&autoOrb===base.orb;
     find('Basis').hidden=!relative&&!automatic;
-    find('Basis').textContent=relative?'보주 점수 미확인 · 보주를 제외한 전투력의 상승률과 1%당 비용으로 비교합니다. 보주가 그대로면 효율 순서는 같습니다. 총 전투력 예측은 아래 계산 기준에서 보주 점수를 입력하면 표시됩니다.':automatic?orbName+' · 보주 점수 약 '+fmt(autoOrb,3)+' (고정 피해 ÷ 재사용 시간 ÷ 120,000 기준 추정, 회복 제외). 계산 기준에서 수정할 수 있습니다.':'';
+    find('Basis').textContent=relative?'보주 점수 미확인 · 보주를 제외한 전투력의 상승률과 1%당 비용으로 비교합니다. 보주가 그대로면 효율 순서는 같습니다. 총 전투력 예측은 아래 계산 기준에서 보주 점수를 입력하면 표시됩니다.':automatic?orbName+' · 보주 점수 약 '+fmt(autoOrb,3)+' ('+orbBasis+', 회복 제외). 계산 기준에서 수정할 수 있습니다.':'';
     const units=Object.fromEntries(prices);
     const comparison=rows.map(r=>evaluate(base,r,units));
     const picks=comparison.filter(r=>selected.has(r.id));

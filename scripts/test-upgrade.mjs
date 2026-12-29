@@ -59,7 +59,13 @@ console.log('Part 2 power ratios, reference costs, caps and missing data passed'
 
 const sun={Type:'보주',Name:'타오르는 태양의 보주',Tooltip:{effect:{type:'ItemPartBox',value:{Element_001:
   '[햇빛향기] 폭발합니다. 304,808,384의 고정 피해를 주고 10,000만큼 회복합니다.(재사용 대기시간 40초)'}}}};
-near(orbEstimate(sun),63.50174666667,1e-8);
+near(orbEstimate(sun),152.404192,1e-8);
+const sunAt=damage=>orbEstimate({...sun,Tooltip:JSON.stringify(sun.Tooltip).replace('304,808,384',String(damage))});
+near(sunAt(331423232),165.711616,1e-8);
+near(sunAt(108000000)-sunAt(21600000),43.2);
+near(16354.39-sunAt(304808384)+sunAt(21600000),16212.79);
+near(9300.87-sunAt(331423232)+sunAt(21600000),9145.96);
+assert.ok(Number.isNaN(orbEstimate({...sun,Tooltip:JSON.stringify(sun.Tooltip).replace('40초','20초')})));
 assert.ok(Number.isNaN(orbEstimate({...sun,Name:'다른 보주'})));
 assert.ok(Number.isNaN(orbEstimate({...sun,Tooltip:JSON.stringify(sun.Tooltip).replace('40초','0초')})));
 assert.equal(orbEstimate(null),0);
@@ -67,18 +73,20 @@ const support=(phase,before,lines)=>({phase,phaseEffects:['기본 공격력 +'+b
   infusionEffects:lines.map(x=>typeof x==='string'?x:'스킬 위력 지원 +'+x+'%')});
 for(const [level,before,lines,relic,bonus,skill,partial] of [
   [7,.47,[.22,'스킬 피해 지원 +0.22%','스킬 피해 지원 +0.22%'],false,.07,.06,false],
-  [5,.31,[.27,.08,'스킬 피해 지원 +0.04%'],false,.08,.02,true],
+  [5,.31,[.27,.08,'스킬 피해 지원 +0.04%'],false,.08,.03,false],
   [4,.23,[.17,.07,'스킬 피해 지원 +0.04%'],false,.08,.03,false],
-  [6,.39,['스킬 피해 지원 +0.21%','기본 공격력 +297',.29],false,.08,.04,true],
-  [5,.93,['스킬 피해 지원 +0.22%','물리 방어력 +464',.59],true,.23,.05,true]
+  [6,.39,['스킬 피해 지원 +0.21%','기본 공격력 +297',.29],false,.08,.04,false],
+  [5,.93,['스킬 피해 지원 +0.22%','물리 방어력 +464',.59],true,.23,.07,false]
 ]){
   const x=support(level,before,lines);
   const result=phaseProjection(x,relic);
-  assert.deepEqual(result.change,{bonus,skill});
+  assert.deepEqual(result.change,{bonus,skill,...(level===6?{fixed:26}:{})});
   assert.equal(result.partial,partial);
   assert.equal(phaseProjection({...x,phaseEffects:[]},relic).change,null);
   assert.equal(phaseProjection(x,!relic).change,null);
 }
+assert.equal(phaseProjection(support(6,.39,[.21,.29,'기본 공격력 +298']),false).partial,true);
+assert.equal(phaseProjection(support(5,.31,[.27,.08,.04]),false).partial,true);
 assert.equal(infusionScore([support(8,.54,[.24,.24,.24])]),.72);
 assert.equal(phaseProjection(support(11,.78,[.3,.3,.3]),false).change,null);
 const b=baseline(reference);

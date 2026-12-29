@@ -123,9 +123,21 @@ export function phaseProjection(x,relic) {
   const notes=['기본 공격력 '+before+'% → '+after+'%'];
   let partial=false;
   for(const line of lines) {
+    if(relic && x.phase===5 && line==='물리 방어력 +464') {
+      notes.push(line+' → +507 (전투력 계산 제외)');
+      continue;
+    }
     if(/^(최대 마나|물리 방어력|마법 방어력)/.test(line)) continue;
     const effect=parseEffect(line);
-    const next=/^스킬 (위력|피해) 지원/.test(line)&&effect?values[effect.value]:undefined;
+    // Scope additional pairs to the observed slot family, phase and exact effect.
+    if(!relic && x.phase===6 && line==='기본 공격력 +297') {
+      change.fixed=(change.fixed??0)+323-297;
+      notes.push(line+' → +323');
+      continue;
+    }
+    const extra=x.phase===5 ? (relic ? {'스킬 피해 지원 +0.22%':.24} :
+      {'스킬 위력 지원 +0.08%':.08,'스킬 피해 지원 +0.04%':.05}) : {};
+    const next=extra[line]??(/^스킬 (위력|피해) 지원/.test(line)&&effect?values[effect.value]:undefined);
     if(next==null) {
       partial=true;
       notes.push(line+' (다음 수치 미확인 · 증가분 제외)');
@@ -135,7 +147,7 @@ export function phaseProjection(x,relic) {
     }
   }
   change.skill=+change.skill.toFixed(2);
-  return {change,partial,detail:notes.join(' · ')+' · 동일 등급 표본, 지원 옵션은 표기 차이 기준 추정'};
+  return {change,partial,detail:notes.join(' · ')+' · 장비 및 공개 시뮬레이터 표본, 지원 옵션은 표기 차이 기준 추정'};
 }
 
 export function combine(list) {
