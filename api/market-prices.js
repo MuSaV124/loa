@@ -12,7 +12,29 @@ async function categories(apiKey) {
   return list;
 }
 const normalized = name=>String(name??'').replace(/<[^>]+>|\s/g,'');
+async function scrollPrices(apiKey) {
+  const list = await categories(apiKey);
+  const category = list.find(x => /주문서/.test(x.CodeName)) ||
+    list.find(x => /마력주입/.test(normalized(x.CodeName))) ||
+    list.find(x => x.Code === 50000);
+  if (!category) throw Error('주문서 분류 미확인');
+  const items = [];
+  for (let page = 1; page <= 4; page++) {
+    const result = await requestLostArk(apiKey, HOST+'items', {method:'POST',body:{
+      Sort:'CURRENT_MIN_PRICE',SortCondition:'ASC',CategoryCode:category.Code,ItemName:'마력 주입 주문서',PageNo:page
+    }});
+    for (const row of result.Items ?? []) {
+      const name = normalized(row.Name);
+      if (!/목걸이|반지|귀걸이/.test(name) || !name.includes('주문서')) continue;
+      items.push({name:row.Name,id:row.Id,icon:row.Icon,grade:row.Grade,
+        price:row.CurrentMinPrice, bundleCount:row.BundleCount});
+    }
+    if (!result.Items?.length || page * (result.PageSize || 10) >= result.TotalCount) break;
+  }
+  return {ok:true,apiVersion:API_VERSION,mode:'part2',category:category.CodeName,items,updatedAt:new Date().toISOString()};
+}
 export async function part2Market(apiKey,query) {
+  if (query.kind === 'scroll') return scrollPrices(apiKey);
   const gem=query.kind==='gem';
   const name=gem?gemName(Number(query.level)):query.kind==='material' && MATERIALS.includes(query.name)?query.name:null;
   if(!name) throw Object.assign(Error('2부 품목을 확인하세요.'),{statusCode:400});

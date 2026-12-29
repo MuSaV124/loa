@@ -140,7 +140,12 @@ try {
     if (url.endsWith('/combat-skills')) return Response.json([skill]);
     if (url.endsWith('/arkgrid')) return Response.json({});
     if (url.includes('?filters=')) return Response.json(raw);
-    if (url.endsWith('/markets/options')) return Response.json({Categories:[{Code:50000,CodeName:'재련 재료'},{Code:99,CodeName:'보석'}]});
+    if (url.endsWith('/markets/options')) return Response.json({Categories:[{Code:50000,CodeName:'재련 재료'},{Code:99,CodeName:'보석'},{Code:77,CodeName:'마력 주입 주문서'}]});
+    if (url.endsWith('/markets/items') && JSON.parse(opts.body).CategoryCode === 77) {
+      const page = JSON.parse(opts.body).PageNo;
+      return Response.json({PageSize:1,TotalCount:2,Items:[
+        {Id:page,Name:'반지 마력 주입 주문서 '+page+'등급',CurrentMinPrice:300,BundleCount:1}]});
+    }
     if (url.endsWith('/markets/items')) return Response.json({Items:JSON.parse(opts.body).CategoryCode === 99 ? [
       {Id:3,Name:gemName(11),CurrentMinPrice:10,BundleCount:1},
       {Id:4,Name:gemName(1),CurrentMinPrice:88,BundleCount:1}] : [
@@ -156,6 +161,7 @@ try {
   assert.equal((await part2Market('test',{kind:'gem',level:1})).item.price,88);
   assert.equal((await part2Market('test',{kind:'gem',level:12})).item,null);
   assert.equal((await part2Market('test',{kind:'material',name:'생명의 파괴석'})).item.unitPrice,15);
+  assert.deepEqual((await part2Market('test',{kind:'scroll'})).items.map(r=>r.id),[1,2]);
   await assert.rejects(part2Market('test',{kind:'material',name:'운명의 파괴석'}));
 } finally {
   globalThis.fetch = original;

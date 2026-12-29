@@ -1,3 +1,4 @@
+import { marketPrice } from './market-price.js';
 import { mountBuild } from './build-view.js';
 import { skillTable, mountSkillCopy } from './skill-view.js';
 import { loadout } from './character-view.js';
@@ -11,7 +12,6 @@ import {
   WEAPON_SLOTS,
   ARMOR_SLOTS,
   MATERIALS,
-  VERSION,
   incomingElement,
   gemName,
   gemFusion,
@@ -60,7 +60,7 @@ export function initPart2Market(root, kind) {
       cells.every((c) => c.hidden),
     );
   };
-  async function refresh() {
+  async function refresh(force = false) {
     button.disabled = true;
     let next = 0,
       failed = 0,
@@ -72,12 +72,8 @@ export function initPart2Market(root, kind) {
           name = names[i],
           cell = cells[i];
         const price = cell.querySelector('strong');
-        const query = new URLSearchParams({ mode: 'part2', kind, ...(gem ? { level: 12 - i } : { name }) });
         try {
-          const response = await fetch('/api/market-prices?' + query);
-          const data = await response.json();
-          if (!response.ok || !data.ok || data.name !== name || data.apiVersion !== VERSION)
-            throw new Error();
+          const data = await marketPrice(name, force);
           const time = Date.parse(data.updatedAt);
           if (Number.isFinite(time)) oldest = Math.min(oldest, time);
           const item = data.item;
@@ -117,7 +113,8 @@ export function initPart2Market(root, kind) {
         : '최저가') + (failed ? ' · ' + failed + '건 실패' : '');
     button.disabled = false;
   }
-  button.onclick = refresh;
+  root.addEventListener('market-resume', () => { if (!button.disabled) refresh(); });
+  button.onclick = () => refresh(true);
   refresh();
 }
 

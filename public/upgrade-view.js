@@ -1,7 +1,7 @@
 import { powerGainText } from './view-helpers.js';
 import { engravingIcon } from './engraving-icons.js';
 import { orbEffect, orbSummary, baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
-import { VERSION } from './part2-rules.js';
+import { cachedPrice, marketPrice } from './market-price.js';
 
 const fmt = (n, d = 2) =>
   Number.isFinite(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: d }) : '—';
@@ -33,6 +33,11 @@ const labels = {
 const field = (label, key, value) =>
   `<label>${esc(label)}<input data-key="${esc(key)}" type="number" step="any" value="${Number.isFinite(value) ? value : ''}" placeholder="직접 입력"></label>`;
 const tile = (name, value) => `<div><small>${name}</small><strong>${value}</strong></div>`;
+const categoryName = kind => kind === '마력 주입' ? '위상 상승' : kind;
+function actionName(row) {
+  const name = row.name.replace(/ 외 [0-9]+개$/, '');
+  return row.kind === '각인' ? name.replace(/^[0-9]+ · /, '') : name;
+}
 function guideRoute(rows, data, selected, power) {
   const groups = new Map();
   for (const row of rows.filter(r => Number.isFinite(r.efficiency) && r.percent > 0)
@@ -43,13 +48,13 @@ function guideRoute(rows, data, selected, power) {
     const skill = row.kind === '보석' && data.skills?.find(s => row.name.startsWith(s.Name + ' · '));
     const icon = item?.Icon || (skill && (row.name.endsWith('피해') ? skill.DamageGem : skill.HasteGem)?.Icon)
       || (row.kind === '각인' && engravingIcon(row.name.split(' · ')[1]));
-    const key = row.kind === '옵션 변환' ? row.group + ' 옵션' : row.kind;
+    const key = row.kind === '옵션 변환' ? row.group + ' 옵션' : categoryName(row.kind);
     if (!groups.has(key)) groups.set(key, []);
     const group = groups.get(key);
     group.push(`<button type="button" data-piece="${row.id}" aria-pressed="${selected.has(row.id)}"
       title="${esc(row.name)} · ${esc(row.step)} · ${powerGainText(row, power)} · ${fmt(row.gold,0)} G">
       ${/^https:\/\//.test(icon) ? '<img alt="" src="' + esc(icon) + '">' : '<b>' + esc(slot) + '</b>'}
-      <i>${group.length + 1}</i><span>${esc(row.kind === '보석' ? row.name : row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(' 위상',''))}</span>${row.kind === "보석" ? `<span class="gemStep">Lv.${esc(row.step)}</span>` : ""}</button>`);
+      <i>${group.length + 1}</i><span>${esc(row.kind === '보석' ? row.name : row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(' 위상',''))}</span>${row.kind === "보석" ? `<span class="gemStep">Lv.${esc(row.step)}</span>` : row.kind === "마력 주입" ? `<span class="gemStep">${esc(row.step.split(" · ")[0])}</span>` : ""}</button>`);
   }
   return [...groups].map(([key, entries]) => `<div class="guideLine"><b>${esc(key)}</b><div>${entries.join('')}</div></div>`).join('');
 }
@@ -102,14 +107,16 @@ export function mountUpgrades(root, data) {
     <div class="upTitle"><h3 id="upTopTitle">추천 스펙업 TOP 5</h3>
       <button type="button" id="upPlan">목표·예산 설정 ↓</button></div>
     <div id="upLoading" role="status"></div><div id="upTop"></div>
-    <details id="upPaths" open><summary>부위별 추천 순서</summary><div id="upPathRows"></div></details>
-    <div class="upTitle"><h3>전체 효율 순위</h3><span id="upBalance"></span></div>
     <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
-      <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option>${k}</option>`).join('')}</select></label>
-      <label>정렬<select id="upSort"><option value="efficiency">1점당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
-      <span id="upCount"></span><button id="upAdd" type="button">직접 비교 추가</button></div>
-    <div id="upChips" aria-label="성장 항목 빠른 필터"></div>
-    <div id="upEdit" hidden></div><div id="upList"></div>
+      <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option value="${k}">${categoryName(k)}</option>`).join('')}</select></label>
+    </div>
+    <details id="upPaths" open><summary>부위별 추천 순서</summary><div id="upPathRows"></div></details>
+    <details id="upCustom"><summary>직접 비교·수정</summary>
+      <div class="upActions"><label>대상<select id="upItem"></select></label>
+      <button id="upApply" type="button">선택</button><button id="upModify" type="button">수정</button>
+      <button id="upAdd" type="button">직접 비교 추가</button></div>
+      <p id="upItemValue"></p><div id="upEdit" hidden></div>
+    </details>
     <div id="upSettings" class="planBox">
       <div class="upTitle"><h3>목표와 예산</h3><button type="button" id="upReturn">추천으로 ↑</button></div>
       <label>보유 골드<input id="upBudget" type="number" min="0" placeholder="선택 비용과 비교"></label>
@@ -141,7 +148,7 @@ export function mountUpgrades(root, data) {
     <p class="hint">합성은 장착 보석 1개를 사용하며 귀속은 제외합니다. 매각은 거래 가능한 보석 시세의 95% 내림입니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
     <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1점당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
     <div id="upDock" hidden><button id="upBack" type="button">실행 취소</button><button id="upForward" type="button">다시 실행</button><button id="upJump" type="button"></button></div>
-    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 상세에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
+    <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 직접 비교·수정에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
   );
   const find = (id) => root.querySelector('#up' + id);
   find('PathRows').onclick = event => {
@@ -191,11 +198,6 @@ export function mountUpgrades(root, data) {
   find('Back').onclick = () => restore('undo', 'redo');
   find('Forward').onclick = () => restore('redo', 'undo');
   find('Jump').onclick = () => find('Totals').scrollIntoView({ block: 'center' });
-  find('Chips').onclick = (e) => {
-    if (!e.target.matches('button')) return;
-    category = find('Filter').value = e.target.value;
-    draw();
-  };
   function pricedRow(row) {
     if (!row.direct) return row;
     const method = find('GemMethod').value;
@@ -235,13 +237,6 @@ export function mountUpgrades(root, data) {
       ' · ' +
       powerGainText(result, base.power) +
       ' ↑';
-    const chips = find('Chips');
-    if (chips.childElementCount !== find('Filter').options.length)
-      chips.innerHTML = Array.from(
-        find('Filter').options,
-        (o) => '<button value="' + esc(o.value) + '" type="button">' + esc(o.text) + '</button>',
-      ).join('');
-    for (const chip of chips.children) chip.setAttribute('aria-pressed', String(chip.value === category));
     find('Totals').innerHTML =
       tile('현재 전투력', fmt(base.power)) +
       tile(
@@ -295,16 +290,16 @@ export function mountUpgrades(root, data) {
     const recommendations = ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
     find('TopTitle').textContent =
       (relative ? '보주 0점 가정 · ' : '') +
-      (category || '추천 스펙업') +
+      (categoryName(category) || '추천 스펙업') +
       ' TOP ' +
       (recommendations.length || 5);
     find('Top').innerHTML =
       recommendations
         .map(
-          (r) => `
+          (r, i) => `
       <button type="button" data-recommend="${r.id}" aria-pressed="${selected.has(r.id)}">
-        <small>${r.tied ? '공동 ' : ''}${r.rank}위 · ${esc(r.kind)} ${selected.has(r.id) ? '✓' : ''}</small>
-        <strong>${esc(r.name)}</strong><span>${esc(r.step)}</span>
+        <small>${i === 0 ? '먼저 추천 · ' : ''}${r.tied ? '공동 ' : ''}${r.rank}위 · ${esc(categoryName(r.kind))} ${selected.has(r.id) ? '✓' : ''}</small>
+        <strong>${esc(actionName(r))}</strong><span>${esc(r.step)}</span>
         <b>${powerGainText(r, base.power)}</b><span>${fmt(r.gold, 0)} G</span>
         ${r.requirement ? '<small>' + esc(r.requirement) + '</small>' : ''}
       </button>`,
@@ -317,29 +312,24 @@ export function mountUpgrades(root, data) {
       : paid === null
         ? '선택 비용 미확인'
         : (paid > budget ? '부족 ' : '잔여 ') + fmt(Math.abs(budget - paid), 0) + ' G';
-    find('Remaining').textContent = find('Balance').textContent = balance;
-    if (find('Sort').value === 'gain')
-      ranked.sort((a, b) => (b.percent ?? -Infinity) - (a.percent ?? -Infinity));
-    if (find('Sort').value === 'gold') ranked.sort((a, b) => (a.gold ?? Infinity) - (b.gold ?? Infinity));
-    const count = ranked.filter((r) => r.efficiency !== null).length;
-    find('Count').textContent =
-      `${relative ? '보주 0점 가정' : '전투력'} 계산 ${ranked.filter((r) => Number.isFinite(r.percent)).length}/${ranked.length}개 · 효율 순위 ${count}개`;
-    find('List').innerHTML = !ranked.length
-      ? '<p class="hint">비교할 장비가 없습니다. 직접 비교를 추가하세요.</p>'
-      : `<div class="upRow upHead"><span>적용</span><span>성장 대상</span><span>예상 순비용</span><span>${relative ? '증가량(보주 0점 가정)' : '전투력 증가'}</span><span>1점당 골드</span><span>편집</span></div>` +
-        ranked
-          .map(
-            (r) => `
-      <div class="upRow ${selected.has(r.id) ? 'chosen' : ''}">
-        <input type="checkbox" data-pick="${r.id}" aria-label="${esc(r.name)} 적용" ${selected.has(r.id) ? 'checked' : ''} ${!selected.has(r.id) && !Number.isFinite(r.percent) ? 'disabled' : ''}>
-        <div><small>${r.kind} · ${esc(r.step)}</small><strong>${esc(r.name)}</strong></div>
-        <div><small>순비용</small>${r.gold === null ? (r.needs?.length ? '시세 필요' : '비용 입력 필요') : fmt(r.gold, 0) + ' G'}${r.requirement ? '<br>' + esc(r.requirement) : ''}</div>
-        <div><small>${relative ? '보주 0점 가정' : '전투력 증가'}</small>${Number.isFinite(r.percent) ? powerGainText(r, base.power) : !r.change ? '효과 정보 필요' : relative && r.change.orb ? '보주 점수 필요' : '계수 확인 필요'}</div>
-        <div class="upRank"><small>1점당 골드</small>${r.efficiency !== null ? `<b>${r.tied ? '공동 ' : ''}${r.rank}위</b> ${fmt(r.efficiency * 100 / base.power, 2)} G` : '—'}</div>
-        <button type="button" data-edit="${r.id}">상세</button>
-      </div>`,
-          )
-          .join('');
+    find('Remaining').textContent = balance;
+    if (find('Custom').open) {
+      const menu = find('Item');
+      const id = menu.value;
+      menu.replaceChildren(...comparison.filter(r => !category || category === r.kind)
+        .map(r => new Option(r.name + ' · ' + r.step, r.id)));
+      if (id && [...menu.options].some(o => o.value === id)) menu.value = id;
+      const item = comparison[menu.value];
+      find('Modify').disabled = !item;
+      find('Apply').disabled = !item || (!selected.has(item.id) && !Number.isFinite(item.percent));
+      find('Apply').textContent = item && selected.has(item.id) ? '선택 해제' : '선택';
+      find('ItemValue').textContent = item ? [
+        item.gold == null ? '비용 미확인' : fmt(item.gold, 0) + ' G',
+        Number.isFinite(item.percent) ? powerGainText(item,base.power) : '효과 미확인',
+        item.requirement,
+        Number.isFinite(item.efficiency) ? '1점당 ' + fmt(item.efficiency * 100 / base.power) + ' G' : ''
+      ].filter(Boolean).join(' · ') : '';
+    }
   }
   function editor(row) {
     editing = row;
@@ -386,8 +376,9 @@ export function mountUpgrades(root, data) {
         if (![...find('Filter').options].some((o) => o.value === editing.kind))
           find('Filter').add(new Option(editing.kind, editing.kind));
         rows.push(editing);
-        category = '';
-        find('Filter').value = '';
+        category = find('Filter').value = editing.kind;
+        draw();
+        find('Item').value = editing.id;
       }
       panel.hidden = true;
       editing = null;
@@ -397,13 +388,10 @@ export function mountUpgrades(root, data) {
   root.addEventListener('input', (e) => {
     const el = e.target,
       key = el.dataset.key;
-    if (el.dataset.pick !== undefined) {
-      rememberSelection();
-      const id = Number(el.dataset.pick);
-      if (el.checked) selected.add(id);
-      else selected.delete(id);
-    } else if (key?.startsWith('price:')) prices.set(key.slice(6), el.valueAsNumber);
-    else if (key?.startsWith('base:')) base[key.slice(5)] = el.valueAsNumber;
+    if (key?.startsWith('price:')) {
+      manual.add(key.slice(6));
+      prices.set(key.slice(6), el.valueAsNumber);
+    } else if (key?.startsWith('base:')) base[key.slice(5)] = el.valueAsNumber;
     else if (key === 'target') {
       target = el.valueAsNumber;
       raid = '';
@@ -426,13 +414,14 @@ export function mountUpgrades(root, data) {
     const filter = find('Filter');
     filter.replaceChildren(
       new Option('전체', ''),
-      ...[...new Set(rows.map((r) => r.kind))].map((k) => new Option(k, k)),
+      ...[...new Set(rows.map((r) => r.kind))].map((k) => new Option(categoryName(k), k)),
     );
     category = '';
     draw();
   };
   find('GemMethod').onchange = () => { find('Edit').hidden = true; editing = null; draw(); };
-  find('Sort').onchange = draw;
+  find('Custom').ontoggle = draw;
+  find('Item').onchange = draw;
   find('Filter').onchange = (e) => {
     category = e.target.value;
     draw();
@@ -442,8 +431,13 @@ export function mountUpgrades(root, data) {
     selected.clear();
     draw();
   };
-  find('List').onclick = (e) => {
-    if (e.target.dataset.edit !== undefined) editor(rows[Number(e.target.dataset.edit)]);
+  find('Modify').onclick = () => editor(rows[find('Item').value]);
+  find('Apply').onclick = () => {
+    const id = Number(find('Item').value);
+    rememberSelection();
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    draw();
   };
   find('Add').onclick = () =>
     editor({
@@ -455,50 +449,68 @@ export function mountUpgrades(root, data) {
         .filter((k) => !['power', 'observed', 'mainPct'].includes(k) && !(attackOrb && k === 'orb'))
         .concat('ratio'),
     });
-  find('Fetch').onclick = async () => {
-    find('Fetch').disabled = true;
-    find('Loading').textContent = '시세 조회 중 · 확인된 비용부터 순위에 반영합니다.';
+  const manual = new Set();
+  function setPrice(name, data) {
+    const price = data.item.price / data.item.bundleCount;
+    prices.set(name, price);
+    root.querySelector('[data-key="price:' + name + '"]').value = price;
+  }
+  async function refresh(force = false) {
+    const missing = [];
     let success = 0;
-    for (const k of prices.keys()) {
-      if (!root.isConnected) return;
-      find('Quote').textContent = '조회 중…';
-      find('Status').textContent = k + ' 조회 중…';
-      const gem = k.endsWith('보석');
-      const query = new URLSearchParams({
-        mode: 'part2',
-        kind: gem ? 'gem' : 'material',
-        name: k,
-        level: gem ? parseInt(k) : '',
-        v: VERSION,
-      });
-      const old = prices.get(k);
-      try {
-        const data = await (await fetch('/api/market-prices?' + query)).json();
-        const price = data.item?.price / data.item?.bundleCount;
-        if (
-          data.ok &&
-          data.apiVersion === VERSION &&
-          data.name === k &&
-          data.item?.bundleCount > 0 &&
-          price > 0 &&
-          Number.isFinite(price) &&
-          Object.is(old, prices.get(k))
-        ) {
-          prices.set(k, price);
-          success++;
-          root.querySelector('[data-key="price:' + k + '"]').value = price;
-          draw();
+    for (const name of prices.keys()) {
+      if (!force && manual.has(name)) continue;
+      const cached = !force && cachedPrice(name);
+      if (cached) {
+        setPrice(name, cached);
+        success++;
+      } else {
+        if (!force) {
+          prices.set(name, null);
+          root.querySelector('[data-key="price:' + name + '"]').value = '';
         }
-      } catch {}
+        missing.push([name, prices.get(name)]);
+      }
     }
-    find('Status').textContent = `${success}/${prices.size}개 갱신 · 미조회 항목은 기존 입력 유지`;
-    find('Quote').textContent = success + ' / ' + prices.size + '개 갱신';
+    find('Fetch').disabled = missing.length > 0;
+    find('Loading').textContent = missing.length ? '시세 조회 중 · 확인된 비용부터 반영합니다.' : '';
+    draw();
+    let next = 0, completed = 0, changed = false, timer;
+    function flush() {
+      timer = undefined;
+      if (changed && root.isConnected) draw();
+      changed = false;
+    }
+    async function worker() {
+      while (root.isConnected && next < missing.length) {
+        const [name, old] = missing[next++];
+        try {
+          const data = await marketPrice(name, force);
+          if (data.item && Object.is(old, prices.get(name))) {
+            setPrice(name, data);
+            manual.delete(name);
+            changed = true;
+            success++;
+            if (!timer) timer = setTimeout(flush, 120);
+          }
+        } catch { /* Keep existing entries on a failed manual refresh. */ }
+        completed++;
+        find('Quote').textContent = completed + ' / ' + missing.length + '개 조회 중';
+      }
+    }
+    if (missing.length) {
+      await Promise.all([worker(), worker(), worker()]);
+      clearTimeout(timer);
+      flush();
+      if (!root.isConnected) return;
+    }
+    const summary = success + ' / ' + prices.size + '개 반영' + (manual.size ? ' · 직접 입력 ' + manual.size + '개' : '');
+    find('Quote').textContent = summary;
     find('Fetch').disabled = false;
-    find('Loading').textContent =
-      success === prices.size
-        ? ''
-        : '시세 ' + success + '/' + prices.size + '개 갱신 · 미조회 항목은 기존 입력을 유지합니다.';
-  };
-  draw();
-  if (prices.size) find('Fetch').click();
+    find('Status').textContent = '빈칸은 미확인, 보유 재료는 0을 입력하세요.';
+    find('Loading').textContent = success + manual.size === prices.size ? '' : '시세 ' + summary + ' · 미조회 항목은 기존 입력을 유지합니다.';
+  }
+  find('Fetch').onclick = () => refresh(true);
+  root.addEventListener('guide-resume', () => refresh());
+  refresh();
 }

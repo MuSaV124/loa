@@ -1,6 +1,6 @@
 import { baseline, orbSummary } from './upgrade.js';
 import { buildControls, simulate } from './build-model.js';
-import { VERSION } from './part2-rules.js';
+import { marketPrice } from './market-price.js';
 import { esc, fmt, powerGainText } from './view-helpers.js';
 
 function editor(c) {
@@ -73,12 +73,9 @@ export function mountBuild(root, data) {
   async function quote(name) {
     if (requested.has(name)) return;
     requested.add(name);
-    const gem = name.endsWith('보석');
-    const query = new URLSearchParams({mode:'part2', kind: gem ? 'gem' : 'material', name, level: gem ? parseInt(name) : '', v:VERSION});
     try {
-      const d = await (await fetch('/api/market-prices?' + query)).json();
-      const price = d.item?.price / d.item?.bundleCount;
-      prices[name] = d.ok && d.name === name && d.apiVersion === VERSION && price > 0 && Number.isFinite(price) ? price : null;
+      const { item } = await marketPrice(name);
+      prices[name] = item ? item.price / item.bundleCount : null;
     } catch { prices[name] = null; }
     draw();
   }

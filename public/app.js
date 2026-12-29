@@ -229,8 +229,10 @@ async function render(force = false) {
     }
     activeView = page;
     const saved = views.get(page);
-    if (saved && !saved.querySelector('#upFetch:disabled')) $('part2Panel').replaceWith(saved);
-    else renderPart2($('part2Panel'), data, route);
+    if (saved && !saved.querySelector('#upFetch:disabled')) {
+      $('part2Panel').replaceWith(saved);
+      saved.querySelector('#upgrades')?.dispatchEvent(new Event('guide-resume'));
+    } else renderPart2($('part2Panel'), data, route);
   } catch (error) {
     if (id === request) message(error.message, true);
   }
@@ -239,6 +241,7 @@ function market(kind) {
   const gem = kind === 'gem';
   const panel = $(gem ? 'part2GemMarket' : 'part2MaterialMarket');
   if (!panel.childElementCount) initPart2Market(panel, gem ? 'gem' : 'material');
+  else panel.dispatchEvent(new Event('market-resume'));
   $('part2GemMarket').hidden = kind !== 'gem';
   $('part2MaterialMarket').hidden = kind === 'gem';
   document
