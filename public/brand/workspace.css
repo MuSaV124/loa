@@ -1700,7 +1700,7 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 }
 #statOptimizer .optOutput > details[open] > summary::after, #statOptimizer #opt-support > .optIdentity[open] > summary::after { transform:rotate(225deg); margin-top:4px; }
 #statOptimizer .optOutput > details[open] { padding-bottom:12px; }
-#opt-rankInfo { color:var(--pick-muted); font-weight:400; font-size:12px; }
+#opt-period, #opt-rankInfo { color:var(--pick-muted); font-weight:400; font-size:12px; }
 #opt-warning:not([hidden]) { color:var(--pick-purple-text); }
 @media(max-width:600px) {
   .optQuick { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:12px; padding:12px 0; }

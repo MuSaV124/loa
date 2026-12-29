@@ -124,6 +124,9 @@ async function verifyPart2(width) {
     },name);
     const dealer=structuredClone(fixture);
     dealer.profile.CharacterName='딜러표본';
+    dealer.skills[0].Tripods=[{Name:'빠른 준비',IsSelected:true,Tooltip:'재사용 대기시간이 3초 감소한다.'}];
+    dealer.skills[0].HasteGem.Tooltip='재사용 대기시간 20% 감소, 스킬 시전 속도 10% 증가';
+    dealer.part2.skills=[{name:'아리아',api:30}];
     dealer.arkPassive.Title='진실된 용맹';
     dealer.part2.books=[{name:'아드레날린',description:'치명타 적중률이 추가로 20.00% 증가한다.'}];
     dealer.profile.Stats.find(s=>s.Type==='특화').Tooltip=['각성 스킬의 피해량이 33% 증가합니다.'];
@@ -131,6 +134,11 @@ async function verifyPart2(width) {
     await page.goto(routingOrigin+pagePath({page:'nodes',name:'딜러표본'}));
     await page.locator('#opt-best strong').first().waitFor({timeout:5000});
     assert.equal(await page.locator('#statOptimizer details[open]').count(),0);
+    assert.equal(await page.locator('#opt-charge').count(),0);
+    await page.locator('#opt-timing > summary').click();
+    assert.deepEqual((await page.locator('#opt-times tbody td').allTextContents()).slice(0,5),
+      ['아리아','30초','27초','20%','13.95초']);
+    await page.locator('#opt-timing > summary').click();
     await page.locator('#opt-cases > summary').click();
     await page.locator('.optCases button').first().waitFor({timeout:5000});
     const cases=page.locator('.optCases button');

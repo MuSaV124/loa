@@ -17,6 +17,7 @@ const SUITES = [
   'test-polish.mjs',
   'test-stat-optimizer.mjs',
   'test-stat-styles.mjs',
+  'test-stat-cycles.mjs',
   'test-party-damage.mjs',
   'test-support-identity.mjs',
   'test-damage-math.mjs',

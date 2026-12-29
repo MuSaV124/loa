@@ -350,7 +350,7 @@ function shareTable(m,c) {
   if(rows.length<2) return '';
   const info=scope?scopeLabel(scope):'치명·기량 등 공통 효과만 적용';
   return '<div class="optCases">'+
-    '<p class="hint">'+(info?info+' · ':'')+(scope?.separate?'주기 중 쿨감 적용 '+fmt(c.charge)+'% · ':'')+
+    '<p class="hint">'+(info?info+' · ':'')+
     '비중을 선택하면 추천에 반영됩니다.</p>'+
     '<div class="p2Table"><table><thead><tr><th>비중</th><th>치명</th><th>특화</th><th>신속</th><th>기량</th><th>현재 대비</th></tr></thead><tbody>'+
     rows.map(r=>'<tr class="'+(r.selected?'optSelected':'')+'"><td><button type="button" data-share="'+r.share+'" aria-pressed="'+r.selected+'" aria-label="'+name+' '+fmt(r.share)+'% 적용">'+fmt(r.share)+'%</button></td>'+
@@ -363,8 +363,26 @@ function quickControls(d) {
     '" min="0" max="100" step="any" value="0"><i>%</i></span></label>';
   return '<div class="optQuick">'+
     percent(scope?'skill0':'fixed',scope?esc(scope.name)+' 비중':'쿨감 무관 피해 비중')+
-    (scope?.separate?percent('charge','주기 중 쿨감 적용'):'')+
     '</div>';
+}
+
+function timingTable(m,{current,best,fixedScore}) {
+  const time=n=>fmt(n)+'초';
+  const pair=(a,b)=>time(a)+' → '+time(b);
+  const conditional=current.skills.some(s=>s.conditional);
+  const scope=m.role==='dealer'&&m.dealer.skills.some(s=>s.separate);
+  const note=current.period
+    ? '<p class="hint">'+current.note+(current.alternatePeriod && current.alternatePeriod!==current.period
+      ? ' · 적중 보너스 제외 시 '+pair(current.alternatePeriod,best.alternatePeriod):'')+'</p>'
+    : scope?'<p class="hint">별도 공격은 '+(current.group?'해당 계열':'일반')+' 스킬 사용 빈도에 비례한다고 가정합니다. 변신 시간과 게이지 제한은 제외합니다.'+
+      (fixedScore!=null?' 별도 공격 주기가 고정되면 같은 배분의 기대 피해는 현재 대비 '+delta(fixedScore)+'입니다.':'')+'</p>':'';
+  const linked=current.skills.some(s=>s.refund);
+  return note+'<div class="p2Table"><table><thead><tr><th>스킬</th><th>기본</th><th>트포 적용</th><th>가속</th><th>현재</th><th>추천</th></tr></thead><tbody>'+
+    current.skills.map((s,i)=>'<tr><td>'+esc(s.name)+(s.conditional?' *':'')+(s.refund?' †':'')+'</td><td>'+time(s.base)+'</td><td>'+
+      (s.base===s.cd?'–':time(s.cd))+'</td><td>'+(s.haste?fmt(s.haste)+'%':'–')+'</td><td>'+time(s.time)+'</td><td>'+time(best.skills[i].time)+'</td></tr>').join('')+
+    '</tbody></table></div><p class="hint">선택 트포, 가속 보석, 확인된 패시브와 신속을 적용한 이론값입니다. 시전 동작과 스킬 간 대기 시간은 제외합니다.'+
+    (conditional?' * 적중·확률·상태 조건과 초기화는 표에서 제외합니다.':'')+
+    (linked?' † 연계 스킬을 쿨마다 사용해 남은 시간을 줄인 추정치입니다.':'')+'</p>';
 }
 
 function optimizerLayout(m) {
@@ -376,6 +394,7 @@ function optimizerLayout(m) {
     '<details id="opt-ranks"><summary>추천 순위 <span id="opt-rankInfo"></span></summary>'+
     '<p class="hint">현재 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(m.values[i])).join(' / ')+'</p>'+
     '<div id="opt-results"></div></details>'+
+    '<details id="opt-timing"><summary>스킬 쿨타임 <span id="opt-period"></span></summary><div id="opt-times"></div></details>'+
     (support?'':dealerInputs(m))+'</div>';
 }
 
@@ -399,16 +418,14 @@ function dealerInputs(m) {
     '<button type="button" id="opt-reset">초기화</button><h3>전투 조건</h3>'+
     (notes.length?'<details><summary>적용된 효과</summary><p class="hint">'+notes.join('<br>')+'</p></details>':'')+
     group(knob('extra','추가 치적 (패시브 포함 %p)',1000)+knob('critical','치피 (예둔 포함 %)',2000,100)+
-      knob('rotation','일반 쿨타임 활용률 (%)')+
+      knob('rotation','쿨타임 활용률 (%)')+
       (d.scope?knob('fixed','기타 쿨감 무관 피해 비중 (%)'):'')+
-      (!d.scope?.separate && d.skills.some(s=>s.separate)?knob('charge','주기 중 쿨감이 적용되는 시간 (%)'):'')+
       (d.adrenaline?knob('uptime','아드레날린 풀중첩 비율 (%)'):'')+
       (d.captain?knob('moveExtra','신속 외 이속 증가 (%p)',200)+knob('moveCap','이속 증가 상한 (%p)',200):'')+
       (d.stream?knob('stream','스트림 평균 치적 (최대 '+fmt(d.stream)+'%p)',d.stream):'')+
       d.buffs.map((b,i)=>field('buff'+i,esc(b.name)+(b.kind==='crit'?' 치적':' 치피')+' 활용률 (%)',100)).join(''))+
     '<details><summary>계산 방법</summary><p class="hint">추가 치적은 아드레날린과 자동 감지한 스킬 효과를 제외한 값입니다. 쿨타임 활용률 0%는 단발, 100%는 쿨마다 사용하는 경우입니다.</p>'+
     (d.buffs.length?'<p class="hint">시간제 버프는 지속시간과 예상 쿨타임으로 구한 가동률에 활용률을 곱합니다. 같은 치적 시너지는 가장 높은 값 한 개만 적용합니다.</p>':'')+
-    (d.skills.some(s=>s.separate)?'<p class="hint">별도 주기는 게이지 수급과 공격 시간을 나눕니다. 수급이 한 주기 20초 중 8초이고 쿨감에 비례하면 40%를 입력하세요. 기본 0%에서는 주기가 고정됩니다.</p>':'')+
     '</details>'+
     (d.skills.length>(d.scope?1:0)?'<h3>스킬별 현재 피해 비중 (%)</h3><p class="hint">같은 피해를 두 번 넣지 마세요. 기타 쿨감 무관 비중과 합쳐 100% 이내로 입력하고, 나머지는 일반 쿨타임을 적용합니다.</p>'+
       group(d.skills.map((s,i)=>i===0&&d.scope?'':field('skill'+i,esc(s.name)+(scopeLabel(s)?' · '+scopeLabel(s):''),0)).join('')):'')+
@@ -420,7 +437,7 @@ function dealerInputs(m) {
 
 function dealerValues(m,get,num) {
   const c=dealerSettings(m);
-  for (const key of ['extra','critical','rotation','fixed','charge','uptime','moveExtra','moveCap','stream','share'])
+  for (const key of ['extra','critical','rotation','fixed','uptime','moveExtra','moveCap','stream','share'])
     if(get(key)) c[key]=num(key);
   c.shares=c.shares.map((_,i)=>num('skill'+i));
   c.buffRates=c.buffRates.map((_,i)=>num('buff'+i));
@@ -463,6 +480,17 @@ export function mountOptimizer(root, data) {
     const box = get('best');
     box.replaceChildren();
     get('ranks').hidden=!first;
+    get('timing').hidden=!first;
+    const timing=result.projection;
+    if(first && timing) {
+      const {current,best}=timing;
+      get('period').textContent=current.period?current.label+' 추정 '+fmt(current.period)+'초 → '+fmt(best.period)+'초':
+        current.skills.length+'개 자동 계산';
+      get('times').innerHTML=timingTable(m,timing);
+    } else {
+      get('period').textContent='정보 부족';
+      get('times').textContent='스킬 정보가 없어 신속의 쿨감 비율만 비교합니다. 별도 공격은 주기를 고정합니다.';
+    }
     if(cases) cases.hidden=!first;
     message.hidden=true;
     if (!first) return;
@@ -544,7 +572,7 @@ export function mountOptimizer(root, data) {
     const a=result.applied;
     const assumptions=[
       c.effect===-2?'핸드건 특화 비교':c.effect<0?'특화 고정':'특화 대상 '+fmt(c.share)+'%',
-      '일반 쿨타임 활용 '+fmt(c.rotation)+'%',
+      '쿨타임 활용 '+fmt(c.rotation)+'%',
       c.fixed && '쿨감 무관 '+fmt(c.fixed)+'%',
       m.dealer.adrenaline && '아드레날린 풀중첩 '+fmt(c.uptime)+'%',
       m.dealer.stream && '스트림 치적 +'+fmt(c.stream)+'%p',

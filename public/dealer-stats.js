@@ -1,3 +1,4 @@
+import { statTimings } from './stat-cycles.js';
 import { statClassEffects, statScope, statTripodEffects, tripodCritCoversPartialHits } from './class-damage-rules.js';
 import { expectedCriticalDamage } from './damage-math.js';
 
@@ -20,14 +21,12 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   const keen=book('예리한 둔기',/치명타 피해(?:량이|가) ([\d.]+)%/);
   const captain=book('돌격대장',/이동\s*속도 증가량의 ([\d.]+)%/);
   const skills=scope?[scope,...other]:other;
+  const timing=statTimings(data,learned,passive.cooldown);
   const buffs=[];
   let stream=0;
   for(const s of data.skills??[]) {
     const picks=(s.Tripods??[]).filter(t=>t.IsSelected);
-    const info=data.part2?.skills?.find(x=>x.name===s.Name);
-    const fast=read(picks.map(t=>t.Tooltip).join(' '),/재사용 대기시간이 ([\d.]+)\s*초 감소/);
-    const haste=read(s.HasteGem?.Tooltip,/재사용 대기시간 ([\d.]+)%/);
-    const cd=(Number(info?.api||info?.patch||0)-fast)*(1-haste/100)*(1-passive.cooldown/100);
+    const cd=timing.rows.find(x=>x.name===s.Name)?.seconds;
     const skill={name:s.Name,crit:0,damage:0};
     for(const t of picks) {
       const text=clean(t.Tooltip);
@@ -46,12 +45,12 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       skills.push(skill);
     }
   }
-  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,stream,scope};
+  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,stream,scope,timing};
 }
 
 export function dealerSettings(m) {
   const d=m.dealer;
-  return {effect:-1,share:0,extra:d.passive.crit,critical:200+d.keen+d.passive.damage,rotation:100,charge:0,fixed:0,
+  return {effect:-1,share:0,extra:d.passive.crit,critical:200+d.keen+d.passive.damage,rotation:100,fixed:0,
     uptime:100,moveExtra:d.passive.speed,moveCap:40,stream:0,
     shares:d.skills.map(()=>0),buffRates:d.buffs.map(()=>100)};
 }
@@ -59,7 +58,7 @@ export function dealerSettings(m) {
 const valid=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
 export function dealerCalculator(m,c) {
   const d=m.dealer;
-  if (!valid(c.charge,100)||!valid(c.fixed,100)||!valid(c.uptime,100)||!valid(c.moveExtra,200)||!valid(c.moveCap,200)||!valid(c.stream,d.stream)||
+  if (!valid(c.fixed,100)||!valid(c.uptime,100)||!valid(c.moveExtra,200)||!valid(c.moveCap,200)||!valid(c.stream,d.stream)||
       !Array.isArray(c.shares)||c.shares.length!==d.skills.length||!c.shares.every(x=>valid(x,100))||
       !Array.isArray(c.buffRates)||c.buffRates.length!==d.buffs.length||!c.buffRates.every(x=>valid(x,100))) return null;
   const share=c.shares.reduce((a,b)=>a+b,0);
@@ -96,19 +95,21 @@ export function dealerCalculator(m,c) {
       crit:crit+d.adrenaline*c.uptime/100,critical,movement,synergy,bonus};
   }
   const current=value(m.values,m.cdr);
-  return {current, evaluate(stats,reduction,frequency) {
+  return {current, evaluate(stats,reduction,frequency,special=1,byName) {
     const next=value(stats,reduction);
     // Shares are observed damage fractions, not raw skill coefficients.
     const common=next.base/current.base;
     const regular=1+(frequency-1)*c.rotation/100;
-    // Only the recharge portion of a gauge cycle can shrink with ordinary cooldowns.
-    const gated=1/(1-c.charge/100+c.charge/100/regular);
+    const gated=1+(special-1)*c.rotation/100;
     let hit=common*(1-share/100);
     let weighted=common*((100-share-c.fixed)*regular+c.fixed)/100;
     for(let i=0;i<c.shares.length;i++) {
       const part=c.shares[i]/100*(next.skills[i]/current.skills[i]);
       hit+=part;
-      weighted+=part*(d.skills[i].separate?gated:regular);
+      const skill=d.skills[i];
+      const own=byName?.get(skill.name);
+      const multiplier=skill.separate?gated:own==null?regular:1+(own-1)*c.rotation/100;
+      weighted+=part*multiplier;
     }
     return {hit,cycle:weighted/hit,captain:next.captain/current.captain};
   }};

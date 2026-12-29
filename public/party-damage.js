@@ -1,3 +1,4 @@
+import { skillTiming } from './stat-cycles.js';
 import { proficiency } from './part2-rules.js';
 
 const pairs = {
@@ -39,10 +40,7 @@ export function partyProfile(data,job) {
     mana:read(mana?.description,/재사용 대기시간이 추가로\s*([\d.]+)%/),
     identityBase:10,brandBase:10,interval:0,active:0,skills:[]};
   function parse(s,fallback=0) {
-    const tripod=(s?.Tripods??[]).filter(t=>t.IsSelected).map(t=>clean(t.Tooltip)).join(' ');
-    const info=part2?.skills?.find(x=>x.name===s?.Name);
-    const cd=Number(info?.api||info?.patch||fallback)-read(tripod,/재사용 대기시간이\s*([\d.]+)\s*초 감소/);
-    return {cd,haste:read(s?.HasteGem?.Tooltip,/재사용 대기시간\s*([\d.]+)%/),tripod};
+    return skillTiming(s,part2?.skills?.find(x=>x.name===s?.Name),fallback);
   }
   for(const [name,baseCd,time] of pairs[job]) {
     const s=skills.find(x=>x.Name?.endsWith(name));

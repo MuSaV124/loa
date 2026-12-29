@@ -45,11 +45,12 @@ const normal=(1+crit/100)/(1+1.0071)*(1+579*.000286)/(1+679*.000286);
 const special=normal*(1+2*crit/100)/3;
 near(choices({shares:[0]}).rows[0].score,normal*freq);
 near(choices({shares:[100]}).rows[0].score,special);
-near(choices({shares:[50],charge:40}).rows[0].score,.5*normal*freq+.5*special/(.6+.4/freq));
+// No skills in this fixture. The special portion stays fixed without cooldown evidence.
+near(choices({shares:[50]}).rows[0].score,.5*normal*freq+.5*special);
 near(choices({fixed:100}).rows[0].score,normal);
-near(choices({shares:[100],charge:100}).rows[0].score,special*freq);
+assert.equal(choices({shares:[100]}).projection,null);
 assert.ok(choices({fixed:51,shares:[50]}).reason);
-assert.ok(choices({charge:101}).reason);
+assert.ok(choices({rotation:101}).reason);
 const rain=sample('기상술사','이슬비',{'단련':'우산 스킬 사용 후 치명타 적중률이 8.0 초간 5.0% 증가하고, 기상 스킬 사용 후 치명타 피해량이 8.0 초간 20.0% 증가한다.'});
 assert.ok(rankStats(rain,{...base,shares:[70,40]}).reason);
 assert.deepEqual(rain.dealer.skills.map(x=>[x.crit||0,x.damage||0]),[[5,0],[0,20]]);

@@ -1,3 +1,4 @@
+import { timingCalculator } from './stat-cycles.js';
 import { partyProfile,partyCalculator } from './party-damage.js';
 import { dealerProfile, dealerSettings, dealerCalculator } from './dealer-stats.js';
 const supportStyles = new Set(['절실한 구원','만개','축복의 오라','해방자','빛의 수호자']);
@@ -100,6 +101,7 @@ export function rankStats(model, config) {
   const base = proficiency(values[3]);
   const party=dealer?null:partyCalculator(model,config,plan,rates);
   if (!dealer&&!party) return fail('공격력과 버프 수치, 스킬 시간을 확인하세요. 아덴 지속·주기는 모두 0 또는 지속 ≤ 주기로 입력하세요.');
+  const timing=timingCalculator(model,dealer?null:config.party??model.party);
   const rows=[];
   for (const allocation of allocations(minimum)) {
     if (fixedSpec && allocation[1]!==points[1]) continue;
@@ -107,12 +109,12 @@ export function rankStats(model, config) {
     if (stats.some(v=>v<0)) continue;
     const reduction = stats[2]===values[2] ? cdr : cdr*stats[2]/values[2];
     if (reduction>=100) continue;
-    const frequency = (100-cdr)/(100-reduction);
+    const {normal:frequency,special,byName}=timing?.ratios(reduction)??{normal:(100-cdr)/(100-reduction),special:1};
     const specFactor = effect => effect && stats[1]!==values[1] ? (100+effect.value*stats[1]/values[1])/(100+effect.value) : 1;
     const prof = proficiency(stats[3]);
     let score,parts,projection;
     if (dealer) {
-      const applied=effects.evaluate(stats,reduction,frequency);
+      const applied=effects.evaluate(stats,reduction,frequency,special,byName);
       const hit = applied.hit*(100+prof.damage)/(100+base.damage);
       const skill = fixedSpec || handgunSpec ? 1 : 1+(specFactor(selected)-1)*weight/100;
       const cycle = applied.cycle;
@@ -128,7 +130,16 @@ export function rankStats(model, config) {
   if (!rows.length) return fail('현재 특화 고정 조건과 최소 포인트를 동시에 만족하는 조합이 없습니다.');
   rows.sort((a,b)=>b.score-a.score || (dealer ? 0 : a.allocation[0]-b.allocation[0]) || a.distance-b.distance);
   const rank = rows.findIndex(row=>row.distance===0)+1;
-  if (dealer) return {count:rows.length,rows:rows.slice(0,5),rank,applied:effects?.current};
+  const first=rows[0];
+  const bestCdr=first.stats[2]===values[2]?cdr:cdr*first.stats[2]/values[2];
+  const projection=timing && {current:timing.current,best:timing.at(bestCdr)};
+  if(dealer && projection && !projection.current.period && model.dealer.skills.some((s,i)=>s.separate&&config.shares[i])) {
+    // Same points and damage shares, but a fixed identity period instead of the cooldown-only estimate.
+    const {normal,byName}=timing.ratios(bestCdr);
+    const fixed=effects.evaluate(first.stats,bestCdr,normal,1,byName);
+    projection.fixedScore=first.score*fixed.cycle/first.parts[2];
+  }
+  if (dealer) return {count:rows.length,rows:rows.slice(0,5),rank,projection,applied:effects?.current};
   // At identical specialization and prowess, haste weakly dominates crit for these effects.
   const seen = new Set();
   const distinct = [];
@@ -141,7 +152,7 @@ export function rankStats(model, config) {
   }
   // Report position against the same distinct alternatives shown in the table.
   const supportRank = rank ? 1+distinct.filter(row=>row.score>rows[rank-1].score).length : 0;
-  return {count:rows.length,rows:distinct.slice(0,5),rank:supportRank,
+  return {count:rows.length,rows:distinct.slice(0,5),rank:supportRank,projection,
     fixedSpec, rates, ...party.details, ceiling, mix:plan.current, target:plan.target,
     changedCast:plan.current!==plan.target,
     specBonus:plan.projection.power==null ? null : [values[1],distinct[0].stats[1]].map(stat=>
