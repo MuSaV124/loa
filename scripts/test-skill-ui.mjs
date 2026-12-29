@@ -113,7 +113,12 @@ async function verifyPart2(width) {
       }
     },name);
     await page.goto(routingOrigin);
-    await page.locator('[data-home-search="character"]').click();
+    const homeOrder = await page.locator('#lostarkNoticeCardTop, #homeHeading, #searchForm, #homeRanking')
+      .evaluateAll(nodes => nodes.map(node => node.id));
+    assert.deepEqual(homeOrder, ['lostarkNoticeCardTop', 'homeHeading', 'searchForm', 'homeRanking']);
+    assert.equal(await page.locator('#homeTools, #hero .eyebrow').count(), 0);
+    await page.locator('#findName').click();
+    assert.ok(await page.locator('#characterName').evaluate(node => node === document.activeElement));
     await page.locator('#characterName').fill(name);
     await page.locator('#searchButton').click();
     await page.waitForURL(routingOrigin+pagePath({page:'character',name}),{timeout:4000});

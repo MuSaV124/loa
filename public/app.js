@@ -251,11 +251,6 @@ document.addEventListener('click', (event) => {
     event.preventDefault();
     navigate(link.pathname + link.search);
   }
-  const tool = event.target.closest('[data-home-search]');
-  if (tool) {
-    openSearch(tool.dataset.homeSearch);
-    focusSearch();
-  }
   const tab = event.target.closest('[data-market-tab]');
   if (tab) navigate(pagePath({ page: 'market', category: tab.dataset.marketTab }));
 });

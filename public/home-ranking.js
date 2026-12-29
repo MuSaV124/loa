@@ -16,8 +16,13 @@ export function rankEngravings(entries) {
 const number = value => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const range = (min, max = min) => min === max ? number(min) : number(min) + ' ~ ' + number(max);
 
+const identity = (name, job, icon) => `<img width="34" height="34" alt="" loading="lazy" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${icon}">
+            <span class="rankName">${name}<small>${job}</small></span>`;
+
 export function mountRanking(panel) {
   const rows = rankEngravings(engravings);
+  const pending = engravings.filter(entry => !entry.samples.length)
+    .sort((a, b) => a.job.localeCompare(b.job, 'ko') || a.name.localeCompare(b.name, 'ko'));
   panel.innerHTML = `
     <header><h2>직업각인 허수 배율</h2><span>최대 배율순 ↓</span><button type="button" aria-controls="rankList" aria-expanded="false">전체 보기</button></header>
     <div id="rankList" class="rankList" role="region" aria-label="직업각인 순위" tabindex="0">
@@ -26,8 +31,7 @@ export function mountRanking(panel) {
         return `<details>
           <summary>
             <b class="rankNo" data-rank="${rank}">${rank}</b>
-            <img width="34" height="34" alt="" loading="lazy" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${icon}">
-            <span class="rankName">${name}<small>${job}</small></span>
+            ${identity(name, job, icon)}
             <strong>${range(min, max)}${secondary ? '<sup aria-label="종합표 포함">*</sup>' : ''}</strong>
           </summary>
           <div class="rankSources">${samples.map(([build, id, low, high]) =>
@@ -36,8 +40,17 @@ export function mountRanking(panel) {
             </a>`).join('')}</div>
         </details>`;
       }).join('')}
+      ${pending.length ? `<section class="rankPending" aria-label="배율 자료 수집 중">
+        <h3>자료 수집 중 · ${pending.length}종</h3>
+        ${pending.map(({ name, job, icon }) => `
+          <div class="pendingRow">
+            <span class="rankNo" aria-hidden="true">–</span>
+            ${identity(name, job, icon)}
+            <span>자료 수집 중</span>
+          </div>`).join('')}
+      </section>` : ''}
     </div>
-    <footer><span>${rankingDate} · 인벤 제보 ${rows.length}종</span><span>* 최고값에 종합표 포함</span></footer>
+    <footer><span>${rankingDate} · 배율 ${rows.length} / ${engravings.length}종</span><span>* 최고값에 종합표 포함</span></footer>
     <p>세팅과 측정 시간이 다릅니다. 직각을 눌러 세팅별 기록과 출처를 확인하세요.</p>`;
   const toggle = panel.querySelector("button");
   toggle.addEventListener("click", () => {

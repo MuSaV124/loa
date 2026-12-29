@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const SUITES = [
+  'test-home-ranking.mjs',
   'test-part2.mjs',
   'test-upgrade.mjs',
   'test-stat-optimizer.mjs',
