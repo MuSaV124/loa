@@ -78,8 +78,22 @@ export function mountUpgrades(root, data) {
   root.insertAdjacentHTML(
     'beforeend',
     `
-    <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1%당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
-    <div class="upGoal"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
+    <div class="upGoal upOverview"><div id="upTotals" class="p2Tiles" aria-live="polite"></div>
+    </div>
+    <div class="upTitle"><h3 id="upTopTitle">추천 스펙업 TOP 5</h3>
+      <button type="button" id="upPlan">목표·예산 설정 ↓</button></div>
+    <div id="upLoading" role="status"></div><div id="upTop"></div>
+    <div class="upTitle"><h3>전체 효율 순위</h3><span id="upBalance"></span></div>
+    <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
+      <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option>${k}</option>`).join('')}</select></label>
+      <label>정렬<select id="upSort"><option value="efficiency">1%당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
+      <span id="upCount"></span><button id="upAdd" type="button">직접 비교 추가</button></div>
+    <div id="upChips" aria-label="성장 항목 빠른 필터"></div>
+    <div id="upEdit" hidden></div><div id="upList"></div>
+    <div id="upSettings" class="planBox">
+      <div class="upTitle"><h3>목표와 예산</h3><button type="button" id="upReturn">추천으로 ↑</button></div>
+      <label>보유 골드<input id="upBudget" type="number" min="0" placeholder="선택 비용과 비교"></label>
+      <p id="upRemaining" role="status"></p>
       <div class="goalBar">
         <label>목표 전투력<input data-key="target" type="number" min="0.01" step="0.01" placeholder="원하는 전투력 입력"></label>
         <div role="status"><small id="upSource"></small><strong id="upGap"></strong>
@@ -105,16 +119,26 @@ export function mountUpgrades(root, data) {
     </details>
     <label><input type="checkbox" id="upResell" checked> 거래 가능한 기존 보석 매각 순수입 반영 (시세의 95% 내림)</label>
     <p class="hint">매각 시세가 없으면 비용을 보류합니다. 상세에서 직접 입력한 매각액은 자동 계산보다 우선합니다. 지원 마력 효과는 확인된 조합에 로아랩 전투력 환산값을 적용하며 나머지는 표기값으로 추정합니다.</p>
-    <div class="upActions"><label>비교 단위<select id="upMode"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select></label>
-      <label>성장 항목 <select id="upFilter"><option value="">전체</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option>${k}</option>`).join('')}</select></label>
-      <label>정렬<select id="upSort"><option value="efficiency">1%당 최저 비용</option><option value="gain">전투력 증가순</option><option value="gold">순비용 낮은 순</option></select></label>
-      <span id="upCount"></span><button id="upAdd" type="button">직접 비교 추가</button></div>
-    <div id="upChips" aria-label="성장 항목 빠른 필터"></div>
-    <div id="upEdit" hidden></div><div id="upList"></div>
+    <details class="guide"><summary>효율 순위와 비용 계산 기준</summary><p class="hint">전투력 1%당 골드가 낮은 순서입니다. 각인 비법서와 실링은 골드로 환산하지 않습니다. 0골드 동순위는 전투력 증가량 순으로 표시합니다. 묶음은 등급별 연마와 같은 번호의 옵션을 함께 변경합니다. 변환은 1·2·4번 무기 공격력, 3·5번은 장비와 장신구의 직업별 특수 옵션을 비교합니다. 보석과 각인은 대상 한 곳만 계산합니다.</p></details>
     <div id="upDock" hidden><button id="upBack" type="button">실행 취소</button><button id="upForward" type="button">다시 실행</button><button id="upJump" type="button"></button></div>
     <p class="hint">비교 단위별로 선택과 수정값을 따로 유지합니다. 조율석은 보유 가정이며 골드 외 재화는 순위에서 제외합니다. 위상은 경험치 0에서 즉시 상승과 천장을 반영한 기댓값입니다. ‘일부 반영’은 다음 단계가 확인된 효과만 합산해 순위가 낮게 나올 수 있습니다. 상세에서 제외된 효과를 확인하고 전체 변경량을 입력할 수 있습니다.</p>`,
   );
   const find = (id) => root.querySelector('#up' + id);
+  find('Plan').onclick = () => find('Settings').scrollIntoView({ block: 'start' });
+  find('Return').onclick = () => find('Totals').scrollIntoView({ block: 'start' });
+  find('Top').onclick = (event) => {
+    const button = event.target.closest('button[data-recommend]');
+    if (!button) return;
+    const id = Number(button.dataset.recommend);
+    rememberSelection();
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    draw();
+    find('Top')
+      .querySelector('[data-recommend="' + id + '"]')
+      ?.focus({ preventScroll: true });
+  };
+  find('Budget').oninput = draw;
   const historyByMode = new Map(Object.values(selections).map((set) => [set, { undo: [], redo: [] }]));
   function rememberSelection() {
     const { undo, redo } = historyByMode.get(selected);
@@ -226,6 +250,32 @@ export function mountUpgrades(root, data) {
         r.efficiency !== null &&
         (ranked[i - 1]?.efficiency === r.efficiency || ranked[i + 1]?.efficiency === r.efficiency);
     });
+    const recommendations = ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
+    find('TopTitle').textContent =
+      (relative ? '보주 제외 · ' : '') +
+      (category || '추천 스펙업') +
+      ' TOP ' +
+      (recommendations.length || 5);
+    find('Top').innerHTML =
+      recommendations
+        .map(
+          (r) => `
+      <button type="button" data-recommend="${r.id}" aria-pressed="${selected.has(r.id)}">
+        <small>${r.tied ? '공동 ' : ''}${r.rank}위 · ${esc(r.kind)} ${selected.has(r.id) ? '✓' : ''}</small>
+        <strong>${esc(r.name)}</strong><span>${esc(r.step)}</span>
+        <b>+${fmt(r.percent, 3)}%</b><span>${fmt(r.gold, 0)} G</span>
+        ${r.requirement ? '<small>' + esc(r.requirement) + '</small>' : ''}
+      </button>`,
+        )
+        .join('') ||
+      '<p class="hint">추천 가능한 항목이 없습니다. 아래에서 시세와 계산 조건을 확인하세요.</p>';
+    const budget = find('Budget').valueAsNumber;
+    const balance = !(budget >= 0)
+      ? ''
+      : paid === null
+        ? '선택 비용 미확인'
+        : (paid > budget ? '부족 ' : '잔여 ') + fmt(Math.abs(budget - paid), 0) + ' G';
+    find('Remaining').textContent = find('Balance').textContent = balance;
     if (find('Sort').value === 'gain')
       ranked.sort((a, b) => (b.percent ?? -Infinity) - (a.percent ?? -Infinity));
     if (find('Sort').value === 'gold') ranked.sort((a, b) => (a.gold ?? Infinity) - (b.gold ?? Infinity));
@@ -364,6 +414,7 @@ export function mountUpgrades(root, data) {
     });
   find('Fetch').onclick = async () => {
     find('Fetch').disabled = true;
+    find('Loading').textContent = '시세 조회 중 · 확인된 비용부터 순위에 반영합니다.';
     let success = 0;
     for (const k of prices.keys()) {
       if (!root.isConnected) return;
@@ -400,6 +451,10 @@ export function mountUpgrades(root, data) {
     find('Status').textContent = `${success}/${prices.size}개 갱신 · 미조회 항목은 기존 입력 유지`;
     find('Quote').textContent = success + ' / ' + prices.size + '개 갱신';
     find('Fetch').disabled = false;
+    find('Loading').textContent =
+      success === prices.size
+        ? ''
+        : '시세 ' + success + '/' + prices.size + '개 갱신 · 미조회 항목은 기존 입력을 유지합니다.';
   };
   draw();
   if (prices.size) find('Fetch').click();

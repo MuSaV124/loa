@@ -14,13 +14,12 @@ const assets = [
   'brand/icon-512.png',
   'brand/share.png',
   'brand/site.webmanifest',
-  'brand/skyline.svg',
   'brand/part2.css',
   'brand/upgrade.css',
   'brand/workspace.css',
 ];
 await mkdir(new URL('brand/', output), { recursive: true });
-for (const stale of ['style.css', 'brand/site.css']) {
+for (const stale of ['style.css', 'brand/site.css', 'brand/skyline.svg']) {
   await rm(new URL(stale, output), { force: true });
 }
 await Promise.all(assets.map((name) => cp(new URL(name, publicDir), new URL(name, output))));

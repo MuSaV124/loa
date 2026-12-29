@@ -197,7 +197,7 @@ body[data-site-page='home'] #hero {
   margin-top: 10px;
   padding: 46px 5%;
   border-radius: 24px;
-  background: #141936 url(skyline.svg) center/cover;
+  background: var(--pick-panel);
   border: 1px solid #393c68;
   color: white;
 }
@@ -629,10 +629,7 @@ html {
   .tabButtonGroup {
     gap: 18px;
   }
-  body[data-site-page='home'] #hero {
-    background-position: 63% center;
-    background-size: cover;
-  }
+
   body[data-site-page='home'] #searchWorkspace {
     width: 65%;
   }
@@ -678,17 +675,6 @@ html {
     border-radius: 17px;
     padding: 28px 18px 18px;
     margin-top: 2px;
-    background-image:
-      linear-gradient(0deg, #11152fe6, transparent 62%), linear-gradient(90deg, #111730e6, transparent 75%),
-      url(skyline.svg);
-    background-size:
-      100% 100%,
-      100% 100%,
-      auto 100%;
-    background-position:
-      center,
-      center,
-      78% center;
   }
   body[data-site-page='home'] #searchWorkspace {
     width: 100%;
@@ -1068,15 +1054,17 @@ html {
   place-items: center;
   color: white;
   margin: 3px auto;
-  background: linear-gradient(145deg, #8dcfff, #394dc8 60%, #202f87);
-  clip-path: polygon(50% 0, 100% 29%, 88% 80%, 50% 100%, 12% 80%, 0 29%);
+  background: var(--pick-card);
+  color: var(--pick-blue);
+  border: 1px solid var(--line);
+  border-radius: 7px;
   width: 40px;
   height: 42px;
   font-size: 16px;
   text-shadow: 0 1px 4px #17174d;
 }
 .xpGem.hit b:only-child {
-  background: linear-gradient(145deg, #ffcd75, #c84c2a 60%, #932850);
+  color: var(--gold);
 }
 .xpGem strong {
   display: block;
@@ -1519,10 +1507,22 @@ html {
   margin-top: 14px;
   font-size: 13px;
 }
-.skCopy span { color: var(--pick-muted); }
-.skCopy a { color: var(--pick-purple-text); }
-.skCopy button { background: var(--accent); color: white; padding: 10px 16px; border-radius: 8px; }
-.skCopy button:disabled { cursor: wait; opacity: .65; }
+.skCopy span {
+  color: var(--pick-muted);
+}
+.skCopy a {
+  color: var(--pick-purple-text);
+}
+.skCopy button {
+  background: var(--accent);
+  color: white;
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+.skCopy button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .skCopy textarea {
   width: 100%;
   padding: 10px;
@@ -1531,4 +1531,286 @@ html {
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow-wrap: anywhere;
+}
+
+.optStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.optStat img {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+th .optStat img {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 600px) {
+  th .optStat {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+body[data-site-page='home'] #hero {
+  text-align: center;
+  background: none;
+  border: 0;
+  padding: 40px 0 22px;
+}
+#hero .eyebrow {
+  justify-content: center;
+  color: var(--pick-muted);
+  letter-spacing: 0.04em;
+}
+#hero h1#homeHeading {
+  color: var(--ink);
+  margin: 14px 0 24px;
+  font-size: clamp(44px, 6vw, 70px);
+}
+#hero #homeHeading span {
+  background: none;
+  color: var(--pick-purple-text);
+  -webkit-text-fill-color: currentColor;
+}
+body[data-site-page='home'] #searchWorkspace {
+  margin: auto;
+  width: 100%;
+  max-width: 620px;
+}
+body[data-site-page='home'] #searchForm {
+  border: 2px solid var(--pick-purple);
+  box-shadow: none;
+}
+body[data-site-page='home'] #recent {
+  justify-content: center;
+  color: var(--pick-muted);
+}
+#upSettings,
+#upTotals,
+#opt-best {
+  scroll-margin-top: 76px;
+}
+#upgrades .upTitle,
+.optLead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 16px 0 10px;
+  flex-wrap: wrap;
+}
+#upgrades .upTitle h3 {
+  font-size: 16px;
+  margin: 0;
+}
+#upgrades .upTitle button {
+  padding: 7px 10px;
+  background: var(--pick-card);
+  color: var(--pick-purple-text);
+  font-size: 12px;
+}
+#upTop {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 8px;
+}
+#upgrades #upTop button {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: start;
+  white-space: normal;
+  gap: 3px;
+  padding: 12px;
+  background: var(--panel2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+#upTop button strong {
+  font-size: 14px;
+}
+#upTop button small,
+#upTop button span {
+  color: var(--pick-muted);
+  font-weight: 500;
+}
+#upTop button b {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 17px;
+  color: var(--mint);
+}
+#upTop button:first-child small:first-child {
+  color: var(--pick-purple-text);
+  font-weight: 800;
+}
+#upgrades #upTop button:is(:hover, [aria-pressed='true']) {
+  background: var(--pick-card);
+  border-color: var(--pick-purple);
+}
+#upBalance,
+#upRemaining {
+  color: var(--pick-purple-text);
+  font-weight: 700;
+}
+#upSettings label {
+  max-width: 280px;
+}
+#upSettings input {
+  width: 100%;
+}
+.optSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 22px;
+  align-items: start;
+}
+.optControls,
+.optOutput {
+  min-width: 0;
+}
+.optOutput {
+  position: sticky;
+  top: 65px;
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#statOptimizer .optRankings {
+  grid-template-columns: 1fr;
+}
+#opt-best:not(:empty) {
+  border-radius: 12px;
+  background: var(--pick-card);
+  padding: 14px;
+}
+.optLead {
+  margin: 0 0 12px;
+}
+.optLead b {
+  font-size: 22px;
+  color: var(--mint);
+}
+.optDiff {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: center;
+}
+.optDiff > div + div {
+  border-left: 1px solid var(--line);
+}
+.optDiff strong,
+.optDiff small {
+  display: block;
+}
+.optDiff strong {
+  font-size: 18px;
+}
+.optDiff small {
+  color: var(--pick-muted);
+}
+.optDiff .more {
+  color: var(--mint);
+}
+.optDiff .less {
+  color: var(--pick-purple-text);
+}
+#opt-dock {
+  display: none;
+}
+@media (max-width: 940px) {
+  .optSplit {
+    display: block;
+  }
+  .optOutput {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-top: 18px;
+  }
+  #statOptimizer #opt-dock:not([hidden]) {
+    display: block;
+    position: sticky;
+    bottom: 10px;
+    z-index: 4;
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  body:has(#opt-dock:not([hidden])) #toTop {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #upTop {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  #upgrades #upTop button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    padding: 8px 10px;
+  }
+  #upTop button b {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    text-align: right;
+    font-size: 14px;
+  }
+  #upTop button span:last-of-type {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+  }
+  #upTop button small:last-child {
+    grid-column: 1/-1;
+  }
+  .optDiff .optStat {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .optDiff .optStat img {
+    width: 16px;
+    height: 16px;
+  }
+  .optDiff strong {
+    font-size: 15px;
+  }
+}
+
+#upLoading:not(:empty) {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--pick-muted);
+}
+#upSettings {
+  margin: 20px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#upSettings .upTitle {
+  margin-top: 0;
+}
+#upgrades .upOverview {
+  background: var(--panel2);
+  border-color: var(--line);
+}
+#upTop button:focus-visible {
+  outline: 2px solid var(--pick-purple);
+}
+#upgrades #upTop button[aria-pressed='true'] small:first-child {
+  color: var(--mint);
 }
