@@ -5,11 +5,11 @@ const supportStyles = new Set(['절실한 구원','만개','축복의 오라','�
 import { identityRule,identityPlan } from './support-identity.js';
 import { proficiency } from './part2-rules.js';
 
-export const STAT_NAMES = ['치명','특화','신속','기량'];
+import { STAT_NAMES, petProfile, petSettings, petDelta } from './pet-effects.js';
+export { STAT_NAMES };
 const inRange = (n,min,max) => Number.isFinite(n) && n >= min && n <= max;
 const validPoints = n => Number.isInteger(n) && inRange(n,0,16);
 const sum = values => values.reduce((a,b)=>a+b,0);
-const numeric = v => typeof v === 'number' ? v : typeof v === 'string' && /^\d+(,\d{3})*$/.test(v) ? Number(v.replaceAll(',','')) : NaN;
 
 function percentages(stat) {
   const lines = Array.isArray(stat?.Tooltip) ? stat.Tooltip : [];
@@ -21,20 +21,25 @@ function percentages(stat) {
 }
 
 export function optimizerProfile(data) {
-  const { profile, arkPassive, part2 } = data;
-  if (part2?.legacy || !Array.isArray(profile?.Stats) || !Array.isArray(arkPassive?.Stats)) return null;
+  const { profile, arkPassive } = data;
+  const combat = petProfile(data);
+  if (!combat) return null;
   const job = profile.CharacterClassName;
   const style = arkPassive.Title;
   const role = supportStyles.has(style?.trim()) ? 'support' : 'dealer';
-  const find = name => profile.Stats.find(s=>s.Type===name);
-  const points = STAT_NAMES.map(name => numeric(arkPassive.Stats.find(s=>s.Name===name)?.Point));
-  const values = STAT_NAMES.map(name => numeric(find(name)?.Value));
-  if (!points.every(validPoints) || sum(points) !== 32 || values.some((v,i)=>!Number.isSafeInteger(v) || v<100*points[i])) return null;
-  const spec = percentages(find('특화')).filter(x=>/증가/.test(x.text));
-  const crit = percentages(find('치명')).find(x=>/치명타\s*적중률/.test(x.text))?.value;
-  const cdr = percentages(find('신속')).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
-  const move = percentages(find('신속')).find(x=>/이동\s*속도.*증가/.test(x.text))?.value;
-  const attackSpeed=percentages(find('신속')).find(x=>/공격\s*속도.*증가/.test(x.text))?.value;
+  const find = name => profile.Stats.find(s=>s?.Type===name);
+  const {points,values:original} = combat;
+  const delta = petDelta(petSettings(data));
+  const values = original.map((v,i) => v + delta[i]);
+  // Tooltip percentages refer to the original totals. Scale once before
+  // deriving class effects, cooldowns, support buffs and critical chance.
+  const effects = i => percentages(find(STAT_NAMES[i])).map(x => !delta[i] ? x :
+    {...x, value:original[i] ? x.value*values[i]/original[i] : NaN});
+  const spec = effects(1).filter(x=>/증가/.test(x.text));
+  const crit = effects(0).find(x=>/치명타\s*적중률/.test(x.text))?.value;
+  const cdr = effects(2).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
+  const move = effects(2).find(x=>/이동\s*속도.*증가/.test(x.text))?.value;
+  const attackSpeed=effects(2).find(x=>/공격\s*속도.*증가/.test(x.text))?.value;
   const dealer=dealerProfile(data,move,attackSpeed,spec);
   const identity=identityRule(job,arkPassive.Styles);
   const buff = identity && spec.find(x=>x.text.includes(identity.name)&&x.text.includes('효율'));

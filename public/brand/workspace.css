@@ -2091,3 +2091,17 @@ body.part2Mode #searchHeading.intro {
   .evLegend > span { flex-direction:column; gap:4px; }
   .evLegend i { width:7px; height:7px; }
 }
+
+#part2Panel .petEffects {
+  margin: 10px 0;
+  padding: 0 4px;
+  color: var(--pick-muted);
+  font-size: 13px;
+}
+#part2Panel .petEffects summary { cursor: pointer; padding: 6px 0; color: var(--pick-purple-text); }
+#part2Panel .petEffects summary span { margin-left: 6px; color: var(--pick-muted); font-weight: 400; }
+.petEffects > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 10px; margin: 8px 0; }
+.petEffects label { display: grid; gap: 5px; }
+#part2Panel .petEffects select { width: 100%; min-width: 0; font-size: 14px; padding: 7px 9px; }
+#part2Panel .petEffects p { margin: 4px 0; }
+#part2Panel .petEffects [aria-live] { color: var(--ink); }

@@ -1,3 +1,4 @@
+import { mountPet } from './pet-view.js';
 import { powerGainText } from './view-helpers.js';
 import { engravingIcon } from './engraving-icons.js';
 import { infusionSlots } from './infusion-rolls.js';
@@ -249,7 +250,7 @@ export function mountUpgrades(root, data) {
     const valid = Number.isFinite(goal) && goal > 0 && input.validity.valid;
     const source = find('Source'), gap = find('Gap'), count = find('PathCount');
     const total = find('PathCost'), steps = find('Steps'), note = find('PathNote');
-    source.textContent = '현재 ' + fmt(base.power) + (valid ? ' → 목표 ' + fmt(goal) : '');
+    source.textContent = (base.petAdjusted ? '펫 변경 기준 ' : '현재 ') + fmt(base.power) + (valid ? ' → 목표 ' + fmt(goal) : '');
     count.textContent = total.textContent = note.textContent = '';
     steps.replaceChildren();
     if (!valid) {
@@ -462,6 +463,11 @@ export function mountUpgrades(root, data) {
     loading.setAttribute('aria-busy', 'false');
     draw();
   }
+  mountPet(root,data,() => {
+    Object.assign(base,baseline(data));
+    if (!find('Paths').open) find('PathRows').replaceChildren();
+    draw();
+  },base);
   root.addEventListener('guide-resume', () => refresh());
   refresh();
 }

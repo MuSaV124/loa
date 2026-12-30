@@ -1,3 +1,4 @@
+import { mountPet } from './pet-view.js';
 import { coreChoices, coreRanking, shareOptions } from './core-optimizer.js';
 import { cycleHint, dealerCycles } from './dealer-cycles.js';
 import { currentCritBreakdown } from './dealer-stats.js';
@@ -228,6 +229,20 @@ function partyValues(p, num, get) {
   return { ...read(p, ''), skills: p.skills.map((s, i) => read(s, 's' + i)) };
 }
 
+function specHint(m,projection = supportProjection(m)) {
+  if (projection.power != null && projection.gain != null) {
+    const stat = m.values[1];
+    return '<p class="hint" id="opt-specHint">계산 특화 ' +
+      fmt(stat) +
+      '에서 100 추가 시 아덴 강도 ' +
+      delta(projection.powerAt(stat + 100) / projection.powerAt(stat)) +
+      ' · 게이지 획득량 ' +
+      delta(projection.gainAt(stat + 100) / projection.gainAt(stat)) +
+      ' (상대 변화, 추가 효과 제외)</p>';
+  }
+  return '';
+}
+
 function identityForm(m) {
   const rule = m.identity;
   if (!rule) return '';
@@ -249,17 +264,7 @@ function identityForm(m) {
     (['power', 'gain'].some((k) => projection[k] != null && projection[k] !== specRate(rule, k))
       ? '<p class="hint">환산치와 다른 효과는 현재 캐릭터의 툴팁 비율을 사용합니다.</p>'
       : '');
-  if (projection.power != null && projection.gain != null) {
-    const stat = m.values[1];
-    html +=
-      '<p class="hint">현재 특화 ' +
-      fmt(stat) +
-      '에서 100 추가 시 아덴 강도 ' +
-      delta(projection.powerAt(stat + 100) / projection.powerAt(stat)) +
-      ' · 게이지 획득량 ' +
-      delta(projection.gainAt(stat + 100) / projection.gainAt(stat)) +
-      ' (상대 변화, 추가 효과 제외)</p>';
-  }
+  html += specHint(m,projection);
   if (!rule.unit)
     return (
       html +
@@ -465,6 +470,11 @@ function mountDealer(root, model, data, icons) {
   };
   reset.onclick=()=>loadCore(true);
   select.onchange=()=>loadCore();
+  mountPet(root,data,()=>{
+    Object.assign(model,optimizerProfile(data));
+    root.querySelector('.critPanel').outerHTML=critPanel(model);
+    loadCore();
+  });
   loadCore();
 }
 
@@ -472,7 +482,7 @@ function optimizerLayout(m) {
   return '<div class="optOutput"><div id="opt-best" aria-live="polite"></div>'+supportInputs(m)+
     '<p class="hint" id="opt-warning" role="status" hidden></p>'+
     '<details id="opt-ranks"><summary>추천 순위 <span id="opt-rankInfo"></span></summary>'+
-    '<p class="hint">현재 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(m.values[i])).join(' / ')+'</p>'+
+    '<p class="hint" id="opt-stats">계산 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(m.values[i])).join(' / ')+'</p>'+
     '<div id="opt-results"></div></details>'+
     '<details id="opt-timing"><summary>스킬 쿨타임 <span id="opt-period"></span></summary><div id="opt-times"></div></details></div>';
 }
@@ -575,6 +585,13 @@ export function mountOptimizer(root, data) {
       (measured.rows.length ? '</details>' : '') +
       '</div>';
   };
+  mountPet(root,data,()=>{
+    Object.assign(m,optimizerProfile(data));
+    if (get('specHint')) get('specHint').outerHTML=specHint(m);
+    get('stats').textContent='계산 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(m.values[i])).join(' / ');
+    root.querySelector('.critPanel').outerHTML=critPanel(m);
+    draw();
+  });
   root.oninput = draw;
   if (get('reset')) get('reset').onclick = () => {
     for (const input of root.querySelectorAll('input')) {

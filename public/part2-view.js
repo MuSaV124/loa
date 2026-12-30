@@ -125,8 +125,8 @@ function profileHeader({ profile: p, part2: m, arkPassive }, compact) {
       : tiles(
           metric('공식 전투력', esc(p.CombatPower || '미확인')),
           metric('아이템 레벨', esc(p.ItemAvgLevel || '미확인')),
-          metric('기량', fmt(m.proficiency)),
-          metric('기량 피해 증가', value ? '+' + fmt(value.damage) + '%' : '미확인'),
+          metric('기량', '<span data-pet-stat>'+fmt(m.proficiency)+'</span>'),
+          metric('기량 피해 증가', '<span data-pet-damage>'+(value ? '+' + fmt(value.damage) + '%' : '미확인')+'</span>'),
         )) +
     (m.legacy
       ? note(

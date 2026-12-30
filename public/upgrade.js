@@ -1,3 +1,4 @@
+import { petSettings, petDelta } from './pet-effects.js';
 import {itemGrowth,gridAttack,avatarBonus,infusionScore,phaseSeries,optionChanges,combine} from './upgrade-growth.js';
 import { savedRoll } from './infusion-rolls.js';
 import { honingStep } from './slot-growth.js';
@@ -176,7 +177,8 @@ function equippedSkill(items, gear) {
   return +skill.toFixed(2);
 }
 
-export function baseline(data) {
+export function baseline(data, orbOverride) {
+  const pet = petSettings(data);
   const gear = data.equipment??[], m=data.part2;
   const text = gear.filter(x=>x.Type!=='보주').map(parts).join('\n');
   const core=gridAttack(data.arkGrid);
@@ -191,17 +193,28 @@ export function baseline(data) {
   const main = sum(text,/힘(?:\s*\/\s*민첩\s*\/\s*지능)?\s*\+(\d+)/g);
   const weapon = sum(text,/무기 공격력\s*\+(\d+)(?![\d.%])/g);
   const bonus = gemBonus+sum(text,/기본 공격력\s*\+([\d.]+)%/g);
-  return {
+  const base = {
     power:Number(clean(data.profile.CombatPower)),
-    orb:orb.points,
+    orb:orbOverride ?? orb.points,
     gemEffect:m.gems.reduce((n,g)=>n+(gemEffects[g.level]??NaN),0),
-    observed, main, mainPct:avatarBonus(data.raw?.ArmoryAvatars)+1,
+    observed, main, mainPct:avatarBonus(data.raw?.ArmoryAvatars)+pet.mainPct,
     weapon:weapon+core.weapon,weaponPct:core.weaponPct+sum(text,/무기 공격력\s*\+([\d.]+)%/g),
     critical:sum(polish,/(?:극대화|가호)\s*\+(\d+)/g),mastery:sum(polish,/(?:숙련도|성흔)\s*\+(\d+)/g),
-    fixed:orb.fixed+sum(text,/기본 공격력\s*\+(\d+)(?![\d.%])/g), bonus:bonus+1, chaos:core.chaos,
+    fixed:orb.fixed+sum(text,/기본 공격력\s*\+(\d+)(?![\d.%])/g), bonus:bonus+pet.attackPct, chaos:core.chaos,
     amp:sum(text,/공격 증폭력\s*\+(\d+)/g), stats,
     skill:equippedSkill(m.gear,gear)
   };
+  // Swapping two pets preserves total stats. Only enabling/disabling
+  // changes the power basis, and the additive orb must stay outside it.
+  const change = petDelta(pet).reduce((a,b)=>a+b,0);
+  base.petAdjusted = false;
+  if (change) {
+    const result = project(base,[{stats:change}]);
+    base.petAdjusted = !!result;
+    if (result) base.power = result.after;
+    base.stats += change;
+  }
+  return base;
 }
 
 

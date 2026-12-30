@@ -272,6 +272,7 @@ async function render(force = false) {
     const saved = views.get(page);
     if (saved) {
       $('part2Panel').replaceWith(saved);
+      saved.querySelector('.petEffects')?.dispatchEvent(new Event('pet-resume'));
       saved.querySelector('#upgrades')?.dispatchEvent(new Event('guide-resume'));
     } else renderPart2($('part2Panel'), data, route);
   } catch (error) {

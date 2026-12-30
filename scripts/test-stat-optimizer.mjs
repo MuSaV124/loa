@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { petProfile, petSettings, setPetSettings } from '../public/pet-effects.js';
+import { baseline, project } from '../public/upgrade.js';
 import {currentCritBreakdown} from '../public/dealer-stats.js';
 import {STAT_NAMES,allocations,optimizerProfile,rankStats,rankSupport} from '../public/stat-optimizer.js';
 
@@ -19,6 +21,49 @@ const mock = {
     {Type:'기량',Value:'479'}]},
   arkPassive:{Title:'절실한 구원', Stats:STAT_NAMES.map((Name,i)=>({Name,Point:[0,12,16,4][i]}))}
 };
+// One +160 pet in profile totals. Switching it never changes the 32P budget.
+{
+  const data=structuredClone(mock);
+  data.profile.CombatPower='10,000';
+  data.part2={stats:data.profile.Stats.map(x=>({name:x.Type,value:x.Value})),gear:[],gems:[]};
+  const original=structuredClone(data);
+  const base=baseline(data,100);
+  assert.equal(petProfile(data).source,'신속');
+  assert.deepEqual(optimizerProfile(data).values,[76,1275,1837,479]);
+  const choose=to=>setPetSettings(data,{...petSettings(data),to});
+  for(const to of STAT_NAMES) {
+    assert.ok(choose(to));
+    const model=optimizerProfile(data);
+    assert.deepEqual(model.values,[76,1275,1677,479].map((v,i)=>v+(STAT_NAMES[i]===to?160:0)));
+    assert.equal(model.crit, to==='치명'?2.72*236/76:2.72);
+    assert.equal(model.cdr, to==='신속'?39.44:39.44*1677/1837);
+    assert.equal(model.buff.value, to==='특화'?23.71*1435/1275:23.71);
+    assert.equal(baseline(data,100).power,base.power);
+    assert.equal(baseline(data,100).stats,base.stats);
+  }
+  assert.ok(choose(''));
+  assert.equal(baseline(data,100).power,project(base,[{stats:-160}]).after);
+  assert.ok(!choose('체력'));
+  assert.ok(!setPetSettings(data,{...petSettings(data),from:'치명'}));
+  assert.ok(setPetSettings(data,{...petSettings(data),mainPct:0,attackPct:.7,to:null}));
+  assert.equal(baseline(data,100).mainPct,base.mainPct-1);
+  assert.equal(baseline(data,100).bonus,.7);
+  assert.deepEqual(data,original);
+  assert.equal(petSettings(original).attackPct,1);
+  original.profile.Stats[2].Value='1677';
+  original.part2.stats[2].value='1677';
+  const off=baseline(original,100);
+  assert.equal(petProfile(original).source,'');
+  assert.ok(setPetSettings(original,{...petSettings(original),to:'기량'}));
+  assert.equal(baseline(original,100).power,project(off,[{stats:160}]).after);
+  const unclear=structuredClone(data);
+  unclear.profile.Stats[0].Value='236';
+  assert.equal(petProfile(unclear).source,null);
+  assert.ok(!setPetSettings(unclear,{...petSettings(unclear),to:'기량'}));
+  const dex=structuredClone(original);
+  dex.profile.Stats[3].Value='639';
+  assert.equal(petProfile(dex).source,'기량');
+}
 const m=optimizerProfile(mock);
 m.party.skills[0].cd=24;
 m.party.skills[0].haste=m.party.skills[1].haste=24;

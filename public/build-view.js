@@ -1,3 +1,4 @@
+import { mountPet } from './pet-view.js';
 import { baseline, orbSummary, priceKeys } from './upgrade.js';
 import { buildControls, simulate } from './build-model.js';
 import { marketPrice } from './market-price.js';
@@ -32,7 +33,7 @@ export function mountBuild(root, data) {
     return;
   }
   const base = baseline(data);
-  const summary = orbSummary(data.equipment?.find(x => x.Type === '보주'), base);
+  const summary = () => orbSummary(data.equipment?.find(x => x.Type === '보주'), base);
   const items = buildControls(data);
   const controls = items.flatMap(x => x.controls);
   const gems = items.filter(x => x.type === '보석').map(x => x.controls[0]);
@@ -46,7 +47,7 @@ export function mountBuild(root, data) {
     <aside class="labBox labSummary">
       <div class="labTools"><h2>시뮬레이터</h2><button data-action="reset">초기화</button><button data-action="undo">이전</button><button data-action="redo">다음</button></div>
       <div class="labResult" aria-live="polite"></div>
-      ${summary ? `<p class="hint">${esc(summary)}</p>` : ''}
+      <p class="hint labOrbSummary" hidden></p>
       ${Number.isNaN(base.orb) ? '<label class="labOrb">보주 점수 <input type="number" min="0" step="any" placeholder="입력 시 전투력 계산"></label>' : ''}
       <div class="labChanges"></div>
     </aside>
@@ -77,6 +78,9 @@ export function mountBuild(root, data) {
     draw();
   }
   function draw() {
+    const note = get('.labOrbSummary');
+    note.textContent = summary();
+    note.hidden = !note.textContent;
     const { picked, result, gold } = simulate(base, controls, selection, prices);
     const needed = new Set(picked.flatMap(x => [...priceKeys(x), x.saleKey].filter(Boolean)));
     for (const k of needed) quote(k);
@@ -86,7 +90,7 @@ export function mountBuild(root, data) {
     const value = relative ? gain : fmt(result?.after);
     get('.labResult').innerHTML = `
       <div><small>${relative ? '증가량 · 보주 0점 가정' : '예상 전투력'}</small><strong>${value}</strong>
-        <span>${picked.length && !relative ? gain : (picked.length ? '현재 ' + fmt(base.power) : '현재 세팅')}</span></div>
+        <span>${picked.length && !relative ? gain : (picked.length ? '현재 ' + fmt(base.power) : (base.petAdjusted ? '펫 변경 기준' : '현재 세팅'))}</span></div>
       <div><small>예상 순비용</small><b>${gold === null ? loading ? '시세 조회 중' : '시세 미확인' : fmt(Math.round(gold)) + ' G'}</b></div>`;
     const dock = get('.labDock');
     dock.hidden = !picked.length;
@@ -136,9 +140,13 @@ export function mountBuild(root, data) {
     if (id != null) commit({ ...selection, [id]: Number(e.target.checked) });
   };
   const orb = get('.labOrb input');
-  if (orb) orb.oninput = () => {
-    base.orb = orb.valueAsNumber >= 0 && orb.valueAsNumber < base.power ? orb.valueAsNumber : NaN;
+  function recalculate() {
+    const points = !orb ? undefined : orb.valueAsNumber >= 0 &&
+      orb.valueAsNumber < Number(String(data.profile.CombatPower).replaceAll(',','')) ? orb.valueAsNumber : NaN;
+    Object.assign(base, baseline(data,points));
     draw();
-  };
+  }
+  const sync = mountPet(root,data,recalculate,base);
+  if (orb) orb.oninput = () => { recalculate(); sync?.(); };
   draw();
 }
