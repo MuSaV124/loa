@@ -197,6 +197,27 @@ const slotCosts=[
   [300,1_000_000],[360,2_000_000],[450,5_000_000]
 ];
 
+export function honingStep(type, tier, level) {
+  const weapon=WEAPON_SLOTS.includes(type);
+  const preset=tier===4 && honing[(weapon?'weapon':'armor')+level];
+  if(!preset || (weapon && type!=='완갑')) return null;
+  const [amp,gold,stones,fusion,extra]=preset;
+  const needs=[[MATERIALS[weapon?0:1],stones],[MATERIALS[2],fusion]];
+  if(extra) needs.push([MATERIALS[weapon?3:4],extra]);
+  return {gold,needs,change:{amp},note:'장인의 기운 0% · 보조 재료 '+(extra?'사용':'미사용')+' · 표본 추정'};
+}
+
+export function bookStep(l) {
+  if(!slotCosts[l]) return null;
+  const [manuals,silver]=slotCosts[l];
+  return {gold:0,manuals,silver,requirement:'비법서 '+manuals+'개 · '+silver.toLocaleString('ko-KR')+' 실링',
+    change:{ratio:1+.0075/(1.18+.0075*l)}};
+}
+
+export function gemStepChange(l) {
+  return gemEffects[l] && gemEffects[l+1] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null;
+}
+
 export function candidates(data) {
   const m = data.part2, rows = [], counts = {};
   for(const x of m.gear) {
@@ -214,18 +235,11 @@ export function candidates(data) {
         rows.push({kind:'마력 주입',name:label+' 위상',step:phase+' → '+(phase+1)+(partial?' · 일부 반영':detail?' · 표본 추정':''),...phaseCost(phase,relic),change,fields:['bonus','skill','main','fixed'],note:'현재 효과와 품질 유지 · 경험치 0 가정'+(detail?' · '+detail:'')});
       }
     } else if (Number.isInteger(l) && l>=0 && l<25) {
-      const row = {kind:'재련',name:label,step:l+' → '+(l+1),fields:['amp']};
-      const preset = x.enhanceTier===4 && honing[(weapon?'weapon':'armor')+l];
-      if (preset && (!weapon || type==='완갑')) {
-        const [amp,gold,stones,fusion,extra] = preset;
-        const needs = [[MATERIALS[weapon?0:1],stones],[MATERIALS[2],fusion]];
-        if(extra) needs.push([MATERIALS[weapon?3:4],extra]);
-        Object.assign(row,{gold,needs,change:{amp},note:'장인의 기운 0% · 보조 재료 '+(extra?'사용':'미사용')+' · 표본 추정'});
-      }
-      rows.push(row);
+      rows.push({kind:'재련',name:label,from:l,tier:x.enhanceTier,step:l+' → '+(l+1),fields:['amp'],
+        ...honingStep(type,x.enhanceTier,l)});
     }
     if (Number.isInteger(level) && level>=0 && level<5) {
-      const row={kind:'연마',group:group+' 연마 · '+x.grade,name:label+' · '+x.grade,step:level+' → 5',fields:['main','weapon','fixed']};
+      const row={kind:'연마',group:group+' 연마 · '+x.grade,name:label+' · '+x.grade,from:level,step:level+' → 5',fields:['main','weapon','fixed']};
       const costPer=x.grade==='유물'?1500:x.grade==='고대'?(weapon||relic?15000:4500):null;
       if(costPer) Object.assign(row,{change:itemGrowth(item,5-level),gold:(5-level)*costPer,
         note:(p==null?'고대 1800 기준 0연마 추정 · ':'')+'동일 장비 '+(5-level)+'개 보유 가정'});
@@ -247,11 +261,10 @@ export function candidates(data) {
   for(const [i,b] of m.books.entries()) {
     const l=b.enhanceLevel;
     if(!Number.isInteger(l)||l<0||l>=slotCosts.length) continue;
-    const [manuals,silver]=slotCosts[l];
-    const requirement='비법서 '+manuals+'개 · '+silver.toLocaleString('ko-KR')+' 실링';
-    const row={gold:0,requirement,note:requirement,kind:'각인',name:(i+1)+' · '+b.name,step:l+' → '+(l+1),fields:['ratio']};
+    const {change,requirement}=bookStep(l);
+    const row={gold:0,requirement,note:requirement,kind:'각인',name:(i+1)+' · '+b.name,from:l,step:l+' → '+(l+1),fields:['ratio']};
     if (b.grade==='유물' && b.level===4) {
-      row.change={ratio:1+.0075/(1.18+.0075*l)};
+      row.change=change;
       row.note='유물 Lv.4 · 슬롯당 0.75%p 추정';
       row.note+=' · '+requirement;
     }
@@ -266,8 +279,8 @@ export function candidates(data) {
     const plan = gemPlan(l, l + 1, bound);
     if (!plan) continue;
     const direct = {needs:[[gemName(l+1),1]], saleKey:!bound && /거래\s*가능/.test(text) ? gemName(l) : null};
-    rows.push({kind:'보석',name:gem.skill+' · '+gem.slot,step:l+' → '+(l+1),gold:0,
-      ...plan, bound, direct, change:gemEffects[l] ? {bonus:.2,gemEffect:gemEffects[l+1]-gemEffects[l]} : null,
+    rows.push({kind:'보석',name:gem.skill+' · '+gem.slot,from:l,step:l+' → '+(l+1),gold:0,
+      ...plan, bound, direct, change:gemStepChange(l),
       fields:['bonus','gemEffect','ratio']});
   }
   return rows;

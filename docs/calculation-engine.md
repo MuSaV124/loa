@@ -1,5 +1,18 @@
 # XXAPICK 계산 구조
 
+### 2026-12-30 스펙업 가이드 목표별 순서
+
+- 기준 태그 `backup/pre-target-guide-9dfc4f6`. [12월 23일 2부 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)의 슬롯 재련 재료와 보석 합성 규칙을 따른다. 24~30일 수정 공지 및 핫픽스 링크는 아래 딜러 주기 항목과 같다. 이번 변경은 경로 탐색과 표시 방식에 해당한다. 기존 재련·보석 전투력 계수와 서버 응답 형식은 유지한다.
+- `public/upgrade-view.js`는 목표 미입력 시 현재 점수를 넘는 첫 500점 단위 목표로 시작한다. 목표별 순서는 추천 순위 탭의 수동 선택과 별개다. `public/upgrade-path.js`에서 각 부위의 다음 단계만 비교하고 `public/upgrade.js`의 project로 누적 전투력을 다시 계산한다. 남은 점수와 단계별 증가량 중 작은 값으로 비용을 나누며, 동일 비용 효율이면 증가량이 큰 단계를 우선한다. 단계별 추정이므로 전체 최소 골드를 보장하지 않는다.
+- 골드만 사용은 시세가 확인된 재련·보석·마력 주입 위상 상승으로 제한한다. 비법서와 실링이 드는 각인, 동일 장비가 드는 연마와 승급, 조율석이 드는 옵션 변환은 일반 경로에만 포함한다. 위상은 경험치 0에서 옵션을 유지하는 한 단계 기대비용이다. 변성·제어기·특정 옵션 재현은 제외한다. 재련은 기존 T4 완갑 18→19와 방어구 19→22 표본이 있는 구간만 이어서 계산한다.
+- 보석은 8→12 구간에서 완제품 가격과 장착분을 제외한 추가 합성 비용을 비교한다. 귀속 보석은 합성에서 제외하고 보석 판매 대금은 공제하지 않는다. 11→12만 2개, 나머지는 3개 합성이다. 시세와 상승량을 확인할 수 없는 단계는 제외한다. 도달하지 못한 경우 실제 계산된 범위의 비용과 부족 점수를 표시한다.
+- `scripts/test-upgrade-path.mjs`와 `scripts/test-skill-ui.mjs`에서 누적 점수·골드, 후속 단계, 귀속, 거래 불가, 목표 초과·부족, 시세 누락, 수동 선택 분리 및 모바일 화면을 확인한다. 무사브 응답 9,312.18점과 12월 30일 시세를 로컬에서 재생한 결과 골드만 사용으로 10,000점 목표 시 18단계, 10,007.75점, 약 5,456,097 G였다. 게임 내 성공 횟수나 실측 결과는 검증하지 않았다.
+
+### 2026-12-30 전 직업 치명타 트라이포드 재검토
+
+- 기준 태그 `backup/pre-crit-tripods-9dfc4f6`. [12월 23일 2부 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623) 이후 [공식 전투 스킬 응답](https://developer-lostark.game.onstove.com/getting-started#API-ARMORIES) 기준이다. 24~30일 수정 공지와 핫픽스 링크는 아래 딜러 주기 항목과 같다. 이번 변경은 툴팁 인식과 적용 범위 수정이다.
+- [31개 직업별 확인표와 재현 절차](crit-tripods-2026-12-30.md). `public/class-damage-rules.js`, `public/dealer-stats.js`, `public/stat-optimizer-view.js`에서 선택한 스킬 전용 증가, 확정 치명과 피해 환산, 지속형 자기 버프, 조건부 효과를 구분한다. API와 저장 형식은 그대로이며 앱 쿼리만 ui38로 갱신했다.
+
 ### 2026-12-30 딜러 주력기 지분과 아덴 주기
 
 - 기준 태그 `backup/pre-dealer-cycle-cefcb53`. [12월 23일 2부 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 [12월 24일 수련장 스탯 수정](https://lostark.game.onstove.com/News/Notice/Views/13631), [12월 25일](https://lostark.game.onstove.com/News/Notice/Views/13634) 및 [26일 임시 점검](https://lostark.game.onstove.com/News/Notice/Views/13636)·[긴급 점검](https://lostark.game.onstove.com/News/Notice/Views/13639), [30일 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13645)·[알려진 이슈](https://lostark.game.onstove.com/News/Notice/Views/13643)를 확인했다. 수련장 자원 회복 버튼 수정은 전투 중 초당 수급으로 반영하지 않는다.

@@ -2,6 +2,7 @@ import { powerGainText } from './view-helpers.js';
 import { engravingIcon } from './engraving-icons.js';
 import { baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
 import { cachedPrice, marketPrice } from './market-price.js';
+import { pathPriceKeys, planUpgrades } from './upgrade-path.js';
 
 const fmt = (n, d = 2) =>
   Number.isFinite(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: d }) : '—';
@@ -59,6 +60,20 @@ function guideRoute(rows, data, selected, power) {
   return [...groups].map(([key, entries]) => `<div class="guideLine"><b>${esc(key)}</b><div>${entries.join('')}</div></div>`).join('');
 }
 
+function pathRows(steps, data) {
+  return steps.map((row, i) => {
+    const name = actionName(row).replace(/ 위상$/, '');
+    const kind = categoryName(row.kind);
+    return `<li data-kind="${row.kind}">
+      <span class="pathIndex">${i + 1}</span>${recommendationArt(row,data)}
+      <span class="pathAction"><strong>${esc(name)}${name.includes(kind) ? '' : ' · ' + kind}</strong>
+        <span>${esc(row.step)}</span><small>${esc(row.detail)}</small></span>
+      <span class="pathCost">${fmt(row.gold,0)} G<small>누적 ${fmt(row.cumulative,0)} G</small></span>
+      <span class="pathPower">${fmt(row.after)}점<small>+${fmt(row.gain)}점</small></span>
+    </li>`;
+  }).join('');
+}
+
 export function mountUpgrades(root, data) {
   const title = '<h2>스펙업 가이드</h2>';
   if (!data || data.part2.legacy) {
@@ -76,7 +91,10 @@ export function mountUpgrades(root, data) {
   const selections = { bundle: new Set(), piece: new Set() };
   let rows = modes.bundle,
     selected = selections.bundle;
-  const prices = new Map(pieces.flatMap(r => (r.needs ?? []).map(([key]) => [key, null])));
+  const prices = new Map(pathPriceKeys(pieces).map(key => [key, null]));
+  const nextGoal = (Math.floor(base.power / 500) + 1) * 500;
+  const goals = [0, 500, 1000, 1500, 2000].map(n => nextGoal + n);
+  let goldOnly = false;
 
   const raids = [
     ['지평의 성당', 1000, 2350, 3900],
@@ -94,7 +112,7 @@ export function mountUpgrades(root, data) {
       <output id="upTargetStatus" for="upTarget" hidden></output>
       <div class="upSections" role="group" aria-label="스펙업 가이드 메뉴">
         <button type="button" aria-controls="upRecommendations" aria-pressed="true">추천 순위</button>
-        <button type="button" aria-controls="upSettings" aria-pressed="false">목표와 예산</button>
+        <button type="button" aria-controls="upSettings" aria-pressed="false">목표별 순서</button>
       </div>
     </div>
     <div id="upLoading" role="status"></div>
@@ -110,18 +128,23 @@ export function mountUpgrades(root, data) {
       </details>
     </div>
     <div id="upSettings" class="planBox" hidden>
-      <label>보유 골드<input id="upBudget" type="number" min="0" placeholder="선택 비용과 비교"></label>
-      <p id="upRemaining" role="status"></p>
-      <div class="goalBar">
-        <div role="status"><small id="upSource"></small><strong id="upGap"></strong>
-          <progress id="upProgress" aria-label="목표 전투력 달성률" max="100" value="0"></progress></div>
-        <button type="button" id="upClear">선택 해제</button>
+      <div class="pathTools">
+        <div id="upGoals" role="group" aria-label="목표 전투력 선택">${goals.map(v=>`<button type="button" data-power="${v}" aria-pressed="false">${fmt(v)}</button>`).join('')}</div>
+        <button type="button" id="upGoldOnly" aria-pressed="false">골드만 사용</button>
       </div>
-      <div class="raidTitle"><strong>레이드 입장 목표</strong><small>난이도를 누르면 목표에 반영됩니다.</small></div>
+      <details class="pathRaids"><summary>레이드 입장 목표</summary>
       <div id="upRaids">${raids.map(([name, ...values]) => `<div class="raidLine"><strong>${name}</strong>${values.map((v, i) => `<button type="button" data-power="${v}" aria-pressed="false" aria-label="${name} ${difficulties[i]} ${fmt(v)}"><span>${difficulties[i]}</span>${fmt(v)}</button>`).join('')}</div>`).join('')}</div>
+      </details>
+      <div class="pathSummary" role="status">
+        <div><small id="upSource"></small><strong id="upGap"></strong></div>
+        <div><small id="upPathCount"></small><strong id="upPathCost"></strong></div>
+      </div>
+      <p id="upPathNote"></p>
+      <ol id="upSteps" aria-label="추천 스펙업 순서"></ol>
     </div>
     <div id="upDock" hidden>
       <div id="upTotals" aria-live="polite"></div>
+      <button type="button" id="upClear">선택 해제</button>
       <button id="upBack" type="button">실행 취소</button><button id="upForward" type="button">다시 실행</button>
     </div>`;
   const find = (id) => root.querySelector('#up' + id);
@@ -150,7 +173,7 @@ export function mountUpgrades(root, data) {
       draw();
     };
   }
-  find('Top').addEventListener('error', event => {
+  for (const list of [find('Top'),find('Steps')]) list.addEventListener('error', event => {
     if (event.target.matches('.upArt img')) event.target.remove();
   }, true);
   find('Top').onclick = (event) => {
@@ -165,7 +188,11 @@ export function mountUpgrades(root, data) {
       .querySelector('[data-recommend="' + id + '"]')
       ?.focus({ preventScroll: true });
   };
-  find('Budget').oninput = draw;
+  find('GoldOnly').onclick = () => {
+    goldOnly = !goldOnly;
+    find('GoldOnly').setAttribute('aria-pressed',String(goldOnly));
+    draw();
+  };
   const historyByMode = new Map(Object.values(selections).map((set) => [set, { undo: [], redo: [] }]));
   function rememberSelection() {
     const { undo, redo } = historyByMode.get(selected);
@@ -183,9 +210,66 @@ export function mountUpgrades(root, data) {
   }
   find('Back').onclick = () => restore('undo', 'redo');
   find('Forward').onclick = () => restore('redo', 'undo');
+  function drawPath(units) {
+    const input = find('Target');
+    const goal = input.value === '' && !input.validity.badInput ? nextGoal : target;
+    const valid = Number.isFinite(goal) && goal > 0 && input.validity.valid;
+    for (const button of find('Settings').querySelectorAll('[data-power]')) {
+      const active = raid ? button.ariaLabel === raid : Number(button.dataset.power) === goal;
+      button.setAttribute('aria-pressed', String(active));
+    }
+    const source = find('Source'), gap = find('Gap'), count = find('PathCount');
+    const total = find('PathCost'), steps = find('Steps'), note = find('PathNote');
+    source.textContent = '현재 ' + fmt(base.power) + (valid ? ' → ' + (raid || '목표 ' + fmt(goal)) : '');
+    count.textContent = total.textContent = note.textContent = '';
+    steps.replaceChildren();
+    if (!valid) {
+      gap.textContent = '목표 전투력을 소수 둘째 자리까지 입력하세요.';
+      return;
+    }
+    if (goal <= base.power) {
+      gap.textContent = '전투력 충족 · 여유 ' + fmt(base.power - goal) + '점';
+      total.textContent = '0 G';
+      return;
+    }
+    if (find('Loading').getAttribute('aria-busy') === 'true') {
+      gap.textContent = '거래소 시세 확인 중…';
+      return;
+    }
+    const plan = planUpgrades(base, pieces, data.equipment ?? [], units, goal, goldOnly);
+    if (plan.unavailable) {
+      gap.textContent = '보주 또는 전투력 기준값을 확인할 수 없습니다.';
+      return;
+    }
+    const reached = plan.after >= goal;
+    gap.textContent = (reached ? '목표 달성 예상 ' : '예상 ') + fmt(plan.after) +
+      (reached ? '점' : '점 · ' + fmt(goal - plan.after) + '점 부족');
+    count.textContent = plan.steps.length + '단계 · ' + (reached ? '예상 비용' : '일부 비용');
+    total.textContent = plan.steps.length ? fmt(plan.gold,0) + ' G' : '계산 불가';
+    const notes = [];
+    if (!reached) notes.push(plan.steps.length ? '확인된 단계까지만 계산했습니다.' : '현재 조건에서 계산 가능한 단계가 없습니다.');
+    if (plan.missing) notes.push('시세가 없는 단계는 제외했습니다.');
+    if (plan.unknown) notes.push('상승량이나 재료가 미확인인 항목은 제외했습니다.');
+    if (goldOnly) notes.push('거래소 시세 기준 · 재련, 보석, 위상 상승');
+    else {
+      if (plan.manuals) notes.push('비법서 ' + fmt(plan.manuals,0) + '개 · ' + fmt(plan.silver,0) + ' 실링 필요.');
+      if (plan.steps.some(r=>['승급','연마','옵션 변환'].includes(r.kind))) notes.push('동일 장비와 조율석은 보유 가정입니다.');
+    }
+    if (plan.steps.length && !goldOnly) notes.push('단계별 1점당 비용 기준 추정입니다.');
+    note.textContent = notes.join(' ');
+    steps.innerHTML = pathRows(plan.steps, data);
+  }
   function draw() {
     const relative = Number.isNaN(base.orb);
     const units = Object.fromEntries(prices);
+    const planning = !find('Settings').hidden;
+    find('Filters').hidden = planning;
+    if (planning) {
+      find('Dock').hidden = true;
+      find('TargetStatus').hidden = true;
+      drawPath(units);
+      return;
+    }
     const comparison = rows.map(r => evaluate(base, r, units));
     const picks = comparison.filter((r) => selected.has(r.id));
     const result = picks.every((r) => r.change)
@@ -206,21 +290,7 @@ export function mountUpgrades(root, data) {
       ? `<span>선택 ${picks.length}개 · ${paid === null ? '비용 미확인' : fmt(paid, 0) + ' G'}</span>
          <strong>예상 전투력 ${expected} <b>${powerGainText(result, base.power)}</b></strong>`
       : '선택 0개';
-    for (const button of find('Raids').querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.ariaLabel === raid));
-    }
-    find('Source').textContent = raid || (target > 0 ? '직접 입력' : '목표 설정');
-    find('Progress').hidden = !((!picks.length || result?.after) && target > 0);
-    find('Progress').value =
-      target > 0 ? Math.min(100, (100 * (picks.length ? (result?.after ?? 0) : base.power)) / target) : 0;
     const power = picks.length ? result?.after : base.power;
-    find('Gap').textContent = !(target > 0)
-      ? '전투력을 입력하거나 레이드를 선택하세요.'
-      : !power
-        ? '보주와 공격력 기준값을 확인하세요.'
-        : power >= target
-          ? (picks.length ? '목표 달성 예상' : '전투력 충족') + ' · 여유 ' + fmt(power - target)
-          : '추가 ' + fmt(target - power) + ' 필요 · ' + fmt(((target - power) * 100) / power, 2) + '%';
     const status = find('TargetStatus');
     status.hidden = !(target > 0) || !find('Settings').hidden;
     status.textContent = status.hidden ? '' : !power ? '전투력 미확인' :
@@ -246,7 +316,6 @@ export function mountUpgrades(root, data) {
         '<p class="hint">비용과 효과가 확인된 부위가 없습니다.</p>';
       paths.querySelectorAll('.guideLine > div').forEach((el,i) => { el.scrollLeft = offsets[i] || 0; });
     }
-    find('Filters').hidden = !find('Settings').hidden;
     const recommendations = ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
     find('TopTitle').textContent = (relative ? '보주 0점 가정 · ' : '') +
       '전투력 1점당 골드가 적은 순';
@@ -264,23 +333,19 @@ export function mountUpgrades(root, data) {
         <span class="upCheck" aria-hidden="true"></span>
       </button>`;
     }).join('') || '<p class="hint">현재 추천 가능한 항목이 없습니다.</p>';
-    const budget = find('Budget').valueAsNumber;
-    const balance = !(budget >= 0)
-      ? ''
-      : paid === null
-        ? '선택 비용 미확인'
-        : (paid > budget ? '부족 ' : '잔여 ') + fmt(Math.abs(budget - paid), 0) + ' G';
-    find('Remaining').textContent = balance;
   }
   find('Target').oninput = () => {
     target = find('Target').valueAsNumber;
     raid = '';
     draw();
   };
-  find('Raids').onclick = (e) => {
+  find('Target').onkeydown = e => {
+    if (e.key === 'Enter' && find('Target').validity.valid) sections[1].click();
+  };
+  find('Goals').onclick = find('Raids').onclick = (e) => {
     const button = e.target.closest('button[data-power]');
     if (!button) return;
-    raid = button.ariaLabel;
+    raid = button.ariaLabel || '';
     target = Number(button.dataset.power);
     find('Target').value = target;
     draw();

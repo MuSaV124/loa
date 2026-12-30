@@ -1,5 +1,5 @@
 import { statTimings } from './stat-cycles.js';
-import { statClassEffects, statScope, statTripodEffects, tripodCritCoversPartialHits } from './class-damage-rules.js';
+import { statClassEffects, statScope, statTripodEffects, statTripodCrit, timedSkillCrit } from './class-damage-rules.js';
 import { expectedCriticalDamage } from './damage-math.js';
 
 const clean = x=>String(x??'').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ').trim();
@@ -7,6 +7,13 @@ const read = (s,re)=>Number(clean(s).match(re)?.[1]??0);
 function passiveText(row) {
   try { return clean(JSON.parse(row.Tooltip).Element_002.value); }
   catch { return clean(row.Tooltip); }
+}
+
+function skillDescription(tooltip) {
+  try {
+    const elements=Object.values(JSON.parse(tooltip));
+    return clean(elements.find(e=>typeof e?.value==='string' && /스킬 시전 시|슈르디는/.test(e.value))?.value);
+  } catch { return clean(tooltip); }
 }
 
 // Timed party and self buffs are separate from the critical bonuses of the casting skill.
@@ -25,13 +32,17 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   const timing=statTimings(data,learned,passive.cooldown);
   const buffs=[];
   const marks=[];
+  const conditionalCrit=[];
   let stream=0;
   for(const s of data.skills??[]) {
-    const picks=(s.Tripods??[]).filter(t=>t.IsSelected);
+    const picks=(s.Tripods??[]).filter(t=>t.IsSelected).map(t=>({name:t.Name,text:clean(t.Tooltip)}));
     const cd=timing.rows.find(x=>x.name===s.Name)?.seconds;
+    if(cd>0 && ['청룡진','용맹의 포효','번개의 속삭임','슈르디','천상의 연주'].includes(s.Name)) {
+      const self=timedSkillCrit(job,s.Name,skillDescription(s.Tooltip),picks);
+      if(self) buffs.push({...self,cd});
+    }
     const skill={name:s.Name,crit:0,damage:0};
-    for(const t of picks) {
-      const text=clean(t.Tooltip);
+    for(const {name,text} of picks) {
       const mark=text.match(/치명타 저항률이 ([\d.]+)\s*초\s*간 ([\d.]+)% 감소/);
       if (mark) {
         const effect={name:s.Name,kind:'crit',duration:+mark[1],value:+mark[2]};
@@ -41,17 +52,30 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       const specific=statTripodEffects(job,s.Name,text);
       if (specific.buff && cd>0) buffs.push({...specific.buff,cd});
       if (specific.stream) stream=specific.stream;
-      if (tripodCritCoversPartialHits(s.Name,t.Name)) continue;
-      // Require a direct, skill-local clause. Do not promote conditional or timed bonuses.
-      skill.crit+=read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 적중률이 ([\d.]+)% 증가/);
-      skill.damage+=read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 피해(?:량이|가) ([\d.]+)% 증가/);
+      const effect=statTripodCrit(job,s.Name,name,text);
+      if(effect.extra) conditionalCrit.push({name:s.Name,...effect.extra});
+      if(effect.condition) {
+        if(effect.crit || effect.forced) conditionalCrit.push({name:s.Name,...effect});
+        continue;
+      }
+      if(effect.forced) {
+        skill.forced=true;
+        skill.perCrit=effect.perCrit;
+        skill.damage+=effect.damage;
+        continue;
+      }
+      skill.crit+=effect.crit||0;
+      // A paired local bonus can share the final verb. Do not pick up
+      // a later on-hit buff such as Return's timed critical damage.
+      const paired=effect.crit && read(text,/치명타 (?:적중률|적중 확률|확률)이? [\d.]+%\s*(?:증가하고)?\s*,?\s*치명타 피해(?:량이|가) ([\d.]+)% 증가/);
+      skill.damage+=paired||read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 피해(?:량이|가) ([\d.]+)% 증가/);
     }
-    if ((skill.crit || skill.damage) && s.SkillType!==101 && s.Name!==scope?.name) {
+    if ((skill.crit || skill.damage || skill.forced) && Number(s.SkillType)!==101 && s.Name!==scope?.name) {
       if (s.SkillType===102) skill.separate=true;
       skills.push(skill);
     }
   }
-  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing,identity,
+  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing,identity,conditionalCrit,
     identityNames:identitySkills.map(s=>s.Name)};
 }
 
@@ -83,6 +107,7 @@ export function currentCritBreakdown({dealer:d,crit,values},stats=values) {
     add([...names].join(' / '),'치명타 저항 감소',best);
   }
   add('스트림 오브 엣지','',d.stream);
+  for (const buff of d.buffs) if(buff.kind==='selfCrit') add(buff.name,'자신에게 적용',buff.value);
   const total=rows.reduce((sum,row)=>sum+row.value,0);
   const local=d.skills.filter(s=>s.forced || (Number.isFinite(s.crit)&&s.crit>0));
   return {rows,local,rate:total};
@@ -106,15 +131,16 @@ export function dealerCalculator(m,c) {
   const rate=m.crit/m.values[0], speed=(d.move??0)/m.values[2];
   function value(stats,reduction) {
     // Repeated applications of one critical resistance debuff do not stack.
-    let synergy=0, bonus=0;
+    let synergy=0, bonus=0, selfCrit=0;
     d.buffs.forEach((b,i)=>{
       const coverage=Math.min(1,b.duration/(b.cd*(1-reduction/100)))*c.buffRates[i]/100;
       if(b.kind==='crit') synergy=Math.max(synergy,b.value*coverage);
+      else if(b.kind==='selfCrit') selfCrit+=b.value*coverage;
       else bonus+=b.value*coverage;
     });
     const movement=Math.min(c.moveCap,c.moveExtra+speed*stats[2]);
     const attack=(d.attackSpeed??0)*stats[2]/m.values[2];
-    const crit=rate*stats[0]+c.extra+synergy+c.stream+speed*stats[2]*(d.passive.msToCrit||0)/100;
+    const crit=rate*stats[0]+c.extra+synergy+selfCrit+c.stream+speed*stats[2]*(d.passive.msToCrit||0)/100;
     const critical=c.critical+bonus+attack*(d.passive.asToDamage||0)/100;
     const hit=(skill={})=>{
       function at(add) {

@@ -130,8 +130,11 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='창술사' && row==='절정') scope=group('난무 전환 효과 중 공격',{damage:damage('절정 II')});
   if(job==='환수사' && row==='환수 각성') scope=group('각성 중 환수 스킬',{damage:damage('환수의 정기')});
   if(job==='인파이터' && row==='극의: 체술') scope=group('기력 스킬',{category:'[기력 스킬]',damage:damage('날카로운 타격')});
-  if(job==='건슬링어' && row==='피스메이커') scope=group('샷건 전환 효과 중 공격',{
-    crit:read('피스메이커 - 샷건',/치명타 적중률이 ([\d.]+)%/)});
+  if(job==='건슬링어' && row==='피스메이커') {
+    const replaces=/평화주의자.*변경되고 모든 스탠스/.test(text('평화주의자'));
+    scope=replaces ? group('평화주의자 효과 중 공격',{crit:read('평화주의자',/치명타 적중률이? ([\d.]+)%/)})
+      : group('샷건 전환 효과 중 공격',{crit:read('피스메이커 - 샷건',/치명타 적중률이 ([\d.]+)%/)});
+  }
   if(job==='리퍼' && row==='갈증') scope=group('강화된 혼돈 중 공격',{crit:read('피냄새',/치명타 적중률이 ([\d.]+)%\s*로 변경/)});
   if(job==='서머너') {
     trait.speed=read('고대의 바람',/^이동 속도가 ([\d.]+)% 증가/);
@@ -231,6 +234,91 @@ export function statScope(job,style,learned,identity,base,spec) {
   };
   for(const skill of [scope,...other]) if(skill && categories[skill.name]) skill.category=categories[skill.name];
   return {trait,scope,other};
+}
+
+// Part 2 armory. These longer descriptions refer to the entire skill. Keep
+// the scope keyed to the actual tripod and take the value from its tooltip.
+const LOCAL_CRIT = new Set([
+  '디스트로이어/체인 스트라이크/집중 공격','버서커/메일스톰/뇌진탕','서머너/전류 방출/전류 강화',
+  '브레이커/성운멸쇄권/충격 폭발','브레이커/연의붕권/한계 돌파',
+  '브레이커/천기심권/한계 돌파','브레이커/파천섬광/한계 돌파',
+  '데모닉/브루탈 크로스/크리티컬 크로스','도화가/묵법 : 먹오름/헤어날 수 없는 늪',
+  '디스트로이어/점핑 스매쉬/어둠의 불꽃','디스트로이어/헤비 크러쉬/암흑물질',
+  '리퍼/댄싱 오브 퓨리/치명적인 단검','리퍼/라스트 그래피티/유언',
+  '리퍼/레이지 스피어/치명적인 단검','리퍼/사일런트 스매셔/지면 강타',
+  '바드/리듬 벅샷/날렵한 시전','소서리스/돌풍/번개 회오리',
+  '배틀마스터/삼연권/암흑 공격','배틀마스터/초풍각/뇌풍각',
+  '스트라이커/삼연권/암흑 공격','스트라이커/초풍각/뇌풍각','스트라이커/오의 : 호왕출현/암흑 공격',
+  '스카우터/기동 타격/섬광 사격','스카우터/명령 : 레이드 미사일/대형 미사일',
+  '아르카나/더 데빌/악마의 눈속임','아르카나/셀레스티얼 레인/급소 타격',
+  '아르카나/시크릿 가든/급소 타격','아르카나/포 카드/풀 하우스',
+  '호크아이/애로우 샤워/꿰뚫는 화살','호크아이/애로우 해일/급소 타격','호크아이/회피 사격/회심의 일격',
+  '홀리나이트/정의의 검/뇌검 소환'
+]);
+const FORCED_CRIT = new Set([
+  '건슬링어/퀵 스텝/급소 사격','창술사/굉열파/파괴하는 창','창술사/사두룡격/그림자 찌르기',
+  '창술사/유성강천/강력한 마무리','창술사/적룡포/파괴하는 창','창술사/적룡필살/관통 필살'
+]);
+
+// Expose the condition without assuming a hit share or success rate.
+const CONDITIONAL_CRIT = new Map([
+  ['퍼펙트 존 성공 시','퍼펙트 존 성공'],['오버차지 시','오버차지'],
+  ['백어택 적중 시','백어택'],
+  ['피격이상 중인 적','피격이상 중'],['공중에 뜬 적','공중 공격'],
+  ['연사 시','연사'],['추가 타격은','추가 타격'],['폭발 공격의','폭발 공격'],
+  ['사격 공격의','사격 공격'],['스카우터의 공격은','본체 공격'],['마리린의 기본 공격','기본 공격']
+]);
+
+export function statTripodCrit(job,skill,name,text) {
+  const key=job+'/'+skill+'/'+name;
+  const partial=tripodCritCoversPartialHits(skill,name);
+  const forced=/(?:항상|반드시) 치명타로 적중/.test(text);
+  const rate=text.match(/치명타 (?:적중률|적중 확률|확률)이? (\d+(?:\.\d+)?)\s*%\s*(?:증가|,\s*(?:적에게 주는 |치명타 )?피해(?:량이|가) [\d.]+%\s*증가)/);
+  const crit=Number(rate?.[1]??0);
+  if (partial && skill==='댄싱 오브 스파인플라워') {
+    const max=text.match(/치명타 적중률이 스킬 지속시간에 따라 .*최대 ([\d.]+)%/);
+    return max?{condition:'지속시간에 따라 최대',crit:+max[1]}:{};
+  }
+  if (partial) return {condition:'일부 타격',crit,forced};
+  if (forced && FORCED_CRIT.has(key)) {
+    const perCrit=text.match(/모든 치명타 발생 확률 1(?:\.0+)?% 당 피해량이 ([\d.]+)% 증가/);
+    return {forced:true,perCrit:Number(perCrit?.[1]??0),
+      damage:Number(text.match(/치명타 피해(?:가|량이) ([\d.]+)% 증가/)?.[1]??0)};
+  }
+  if (!crit) return {};
+  const prefix=text.slice(0,rate.index);
+  if (job==='데모닉' && name==='잠식 해방' && text.includes('잠식 게이지')) return {condition:'잠식 게이지 소모',crit};
+  const hp=prefix.match(/생명력이 ([\d.]+)% 이하/);
+  if (hp) return {condition:'생명력 '+Number(hp[1])+'% 이하',crit};
+  for(const [phrase,condition] of CONDITIONAL_CRIT) if(prefix.includes(phrase)) return {condition,crit};
+  if (LOCAL_CRIT.has(key) || /^(?:\[[^\]]+\] 속성으로 변경(?:되며|되고|되어|된다\.),? )?$/.test(prefix)) {
+    const extra=text.match(/오버차지하여 피격이상 면역인 대상에게 적중 시 치명타 적중률이 추가로 ([\d.]+)%/);
+    return {crit,extra:extra?{condition:'오버차지·피격이상 면역',crit:+extra[1]}:null};
+  }
+  return {};
+}
+
+// Only active skills with an explicit duration can supply a timed self buff.
+export function timedSkillCrit(job,skill,description,picks) {
+  const key=job+'/'+skill;
+  const selected=name=>picks.find(t=>t.name===name)?.text??'';
+  const extension=re=>Number(picks.map(t=>t.text.match(re)).find(Boolean)?.[1]??0);
+  let duration,value;
+  if (['배틀마스터/용맹의 포효','창술사/청룡진','스트라이커/번개의 속삭임'].includes(key)) {
+    const match=description.match(/스킬 시전 시 (?:연가공법을 발동시켜 )?([\d.]+) 초 동안 치명타 적중률이 ([\d.]+)% 증가/);
+    if (!match) return;
+    duration=+match[1]+extension(/효과의 지속시간이 ([\d.]+) 초 증가/);
+    value=+match[2];
+  } else if (key==='서머너/슈르디') {
+    duration=Number(description.match(/슈르디는 ([\d.]+) 초 동안/)?.[1])+extension(/소환 유지시간이 ([\d.]+) 초 증가/);
+    value=Number(selected('빛의 성장').match(/소환 중 마스터의 치명타 적중률을 ([\d.]+)% 증가/)?.[1]);
+  } else if (key==='바드/천상의 연주') {
+    const match=selected('나를 위한 연주').match(/자신의 치명타 적중률이 ([\d.]+) 초 동안 ([\d.]+)% 증가/);
+    if (!match) return;
+    duration=+match[1];
+    value=+match[2];
+  }
+  if (duration>0 && value>0) return {name:skill,kind:'selfCrit',duration,value};
 }
 
 export function statTripodEffects(job,skill,text) {

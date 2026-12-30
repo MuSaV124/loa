@@ -1305,18 +1305,11 @@ body[data-site-page='home'] #recent {
   margin: 16px 0 10px;
   flex-wrap: wrap;
 }
-#upBalance,
-#upRemaining {
+#upBalance {
   color: var(--pick-purple-text);
   font-weight: 700;
 }
 #upSettings #upGap {color: var(--pick-blue)}
-#upSettings label {
-  max-width: 280px;
-}
-#upSettings input {
-  width: 100%;
-}
 .optOutput { margin-top:16px; min-width:0; }
 #statOptimizer .optRankings {
   grid-template-columns: 1fr;
@@ -1763,21 +1756,21 @@ body.part2Mode #searchHeading.intro {
   color: var(--pick-purple-text); width: 28px; line-height: 28px;
   background: var(--pick-card); border-radius: 8px;
 }
-#upTop .upArt {
+:is(#upTop, #upSteps) .upArt {
   position: relative; width: 100%; aspect-ratio: 1; display: grid; place-items: center;
   background: var(--panel2); border-radius: 10px; color: var(--pick-muted); font-size: 11px;
 }
-#upTop .upArt:empty::before { content: attr(data-fallback); }
-#upTop .upArt img {
+:is(#upTop, #upSteps) .upArt:empty::before { content: attr(data-fallback); }
+:is(#upTop, #upSteps) .upArt img {
   position: absolute; width: 100%; height: 100%; border-radius: inherit; object-fit: cover;
   background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line);
 }
 #upTop .upArt:not(.upGemArt):has(img + img) { background: transparent; }
 #upTop .upArt:not(.upGemArt) img:first-child:not(:only-child) { width: 78%; height: 78%; top: 0; left: 0; }
-#upTop .upArt img + img {
+:is(#upTop, #upSteps) .upArt img + img {
   width: 72%; height: 72%; bottom: -1px; right: -1px; border-radius: 7px; border: 2px solid var(--pick-panel);
 }
-#upTop .upGemArt img + img { width: 56%; height: 56%; bottom: -3px; right: -3px; }
+:is(#upTop, #upSteps) .upGemArt img + img { width: 56%; height: 56%; bottom: -3px; right: -3px; }
 #upTop .upName { display: grid; gap: 3px; overflow-wrap: anywhere; }
 #upTop .upName strong { font-size: 15px; }
 #upTop .upName small { font-weight: 400; }
@@ -1793,6 +1786,55 @@ body.part2Mode #searchHeading.intro {
 }
 #upTop button:focus-visible { outline: 2px solid var(--pick-purple); }
 #upgrades #upDock { margin: 10px 0; }
+.pathTools, #upGoals, .pathSummary { display:flex; gap:8px; align-items:center; }
+.pathTools, .pathSummary { justify-content:space-between; flex-wrap:wrap; }
+#upgrades .pathTools button {
+  background:var(--panel2); border:1px solid var(--line); color:var(--pick-muted); font-size:14px;
+}
+#upgrades .pathTools button:hover { border-color:var(--pick-purple); color:var(--ink); }
+#upgrades .pathTools button[aria-pressed=true] { background:#6551dc; color:white; border-color:transparent; }
+#upGoldOnly::before { content:''; display:inline-block; width:13px; height:13px; border:1px solid currentColor;
+  margin-right:7px; border-radius:4px; vertical-align:-2px; }
+#upGoldOnly[aria-pressed=true]::before { content:'✓'; line-height:13px; font-size:12px; vertical-align:1px; }
+#upgrades .pathRaids { margin:10px 0; padding:0; background:transparent; border:none; }
+#upgrades .pathRaids summary { cursor:pointer; padding:4px 0; font-size:13px; color:var(--pick-muted); }
+.pathSummary { padding:16px; border-radius:10px; background:var(--pick-card); }
+.pathSummary > div { display:grid; gap:5px; }
+.pathSummary > div:last-child { margin-left:auto; text-align:right; }
+#upSettings .pathSummary strong { font-size:18px; margin:0; }
+#upPathCost { color:var(--gold); }
+#upgrades #upPathNote { margin:10px 0; }
+#upPathNote:empty { display:none; }
+#upSteps { list-style:none; padding:0; margin:0; }
+#upSteps li {
+  display:grid; grid-template-columns:32px 40px minmax(0,1fr) minmax(155px,20%) minmax(110px,14%);
+  align-items:center; gap:14px; padding:13px 8px; border-top:1px solid var(--line); font-size:14px;
+}
+.pathIndex { color:var(--pick-muted); text-align:center; }
+#upSteps li:first-child .pathIndex { background:var(--pick-card); color:var(--pick-purple-text); border-radius:8px; line-height:30px; }
+.pathAction { overflow-wrap:anywhere; }
+.pathAction > span { display:inline-block; margin-left:8px; color:var(--pick-purple-text); font-weight:700; }
+.pathCost, .pathPower { text-align:right; font-weight:650; }
+#upSteps small, .pathSummary small, #upPathNote {
+  display:block; color:var(--pick-muted); font-size:12px; font-weight:400; line-height:1.5;
+}
+#upSteps small { margin-top:3px; }
+#upSteps .pathPower small { color:var(--mint); font-size:13px; font-weight:650; }
+@media (max-width:760px) {
+  #upGoals { display:grid; width:100%; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+  #upgrades #upGoals button { padding:9px 0; font-size:12px; }
+  #upgrades #upGoldOnly { width:100%; }
+  #upgrades #upSettings { padding:10px; }
+  .pathSummary { padding:12px; align-items:stretch; }
+  .pathSummary > div { width:100%; }
+  .pathSummary > div:last-child { display:flex; justify-content:space-between; align-items:center; }
+  .pathSummary > div:empty, .pathSummary > div:last-child:has(strong:empty) { display:none; }
+  #upSettings .pathSummary strong { font-size:16px; }
+  #upSteps li { grid-template-columns:24px 34px minmax(0,1fr) auto; gap:8px; padding:12px 0; font-size:13px; }
+  .pathAction { grid-column:3/-1; }
+  .pathCost { grid-column:2/4; text-align:left; }
+  .pathPower { grid-column:4; }
+}
 #upgrades #upPaths { margin: 0; padding: 0; }
 #upgrades #upPaths > summary {
   display: flex; justify-content: space-between; align-items: center;
