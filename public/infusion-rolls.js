@@ -3,9 +3,9 @@ import { INFUSION_SLOTS } from './part2-rules.js';
 
 // Official line and grade probabilities, fractions. The last 60% are
 // maximum MP and the two defenses, which do not affect this power model.
-const types = [.045,.07,.105,.18];
-const infusionGrades = [.32,.28,.24,.105,.055];
-const grades = ['최하','하','중','상','최상'];
+export const types = [.045,.07,.105,.18];
+export const infusionGrades = [.32,.28,.24,.105,.055];
+export const grades = ['최하','하','중','상','최상'];
 const keys = ['skill','skill','fixed','main'];
 // Phase 11. Skill rows are power contributions, not displayed tooltip values.
 // Support power inferred separately from relative power deltas on a Bard.
@@ -18,7 +18,7 @@ const artifact = [
   [1300,1725,2150,4325,8125], [6375,8500,10625,21250,42500]
 ];
 
-function rollTable(relic, support) {
+export function rollTable(relic, support) {
   const table = relic ? artifact : accessory;
   if (!support) return table;
   const power = relic ? [1.11,1.51,1.89,3.74,5.06] : [.37,.50,.60,1.24,1.68];

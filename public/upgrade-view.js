@@ -62,6 +62,11 @@ function guideRoute(rows, data, selected, power) {
   return [...groups].map(([key, entries]) => `<div class="guideLine"><b>${esc(key)}</b><div>${entries.join('')}</div></div>`).join('');
 }
 
+const poolLabel = pool => pool==='relic' ? '보구' : '장신구';
+const usedText = n => n>0 && n<.01 ? '0.01개 미만' : fmt(n)+'개';
+function controllerText(c) {
+  return poolLabel(c.pool)+' 제어기 최대 '+fmt(c.count)+'개 · 평균 '+usedText(c.used)+' · 약 '+fmt(c.saved,0)+' G 절약';
+}
 function pathRows(steps, data) {
   return steps.map((row, i) => {
     const name = actionName(row).replace(/ 위상$/, '');
@@ -69,7 +74,8 @@ function pathRows(steps, data) {
     return `<li data-kind="${row.kind}">
       <span class="pathIndex">${i + 1}</span>${recommendationArt(row,data)}
       <span class="pathAction"><strong>${esc(name)}${name.includes(kind) ? '' : ' · ' + kind}</strong>
-        <span>${esc(row.step)}</span><small>${esc(row.detail)}</small></span>
+        <span>${esc(row.step)}</span><small>${esc(row.detail)}</small>
+        ${row.controller ? '<small class="ctrlSaving">'+esc(controllerText(row.controller))+'</small><small>예시 · '+esc(row.controller.example)+'</small>' : ''}</span>
       <span class="pathCost">${fmt(row.gold,0)} G<small>누적 ${fmt(row.cumulative,0)} G</small></span>
       <span class="pathPower">${fmt(row.after)}점<small>+${fmt(row.gain)}점</small></span>
     </li>`;
@@ -129,6 +135,10 @@ export function mountUpgrades(root, data) {
     <div id="upSettings" class="planBox" hidden>
       <div class="pathTools">
         <label class="upTarget">목표 전투력<input id="upTarget" data-key="target" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="직접 입력"></label>
+        <div class="ctrlInputs" role="group" aria-label="마력 제어기 보유량">
+          <label>보구 마력 제어기<input id="upRelic" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="보구 마력 제어기 보유량">개</label>
+          <label>장신구 마력 제어기<input id="upAccessory" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="장신구 마력 제어기 보유량">개</label>
+        </div>
         <button type="button" id="upGoldOnly" aria-pressed="false">골드만 사용</button>
       </div>
       <details class="pathRaids"><summary>레이드 입장 목표</summary>
@@ -139,8 +149,14 @@ export function mountUpgrades(root, data) {
         <div><small id="upPathCount"></small><strong id="upPathCost"></strong></div>
       </div>
       <p id="upPathNote"></p>
+      <div id="upAllocation" hidden></div>
+      <details id="upCompare" hidden>
+        <summary>한 부위에 모두 쓸 때 · 예상 절약액순</summary>
+        <p>부위별로 따로 계산한 11위상 이후 추가 비용입니다. 주입당 최대 3회 변성할 수 있고, 저장 후에는 변성할 수 없습니다.</p>
+        <div id="upCompareRows"></div>
+      </details>
       <details id="upRolls" hidden>
-        <summary>마력 주입 · 옵션 개선 확률과 비용</summary>
+        <summary>마력 주입 · 제어기 없이 옵션 개선</summary>
         <p>현재 위상에서 세 줄을 교체해 전투력이 오를 추정 확률입니다. 변성 없이 첫 상승까지 계산하며, 위상 상승 비용과 단순 합산하지 않습니다.</p>
         <div id="upRollRows"></div>
       </details>
@@ -232,7 +248,48 @@ export function mountUpgrades(root, data) {
         <strong>${value}<small>${quote.reason?'':'성공 시 평균 +'+fmt(quote.gain)+'점'}</small></strong></div>`;
     }).join('');
   }
+  function drawControllers(plan,stock) {
+    const assigned=plan.steps.filter(s=>s.controller);
+    const blocks=[];
+    for (const pool of ['relic','accessory']) {
+      if (!stock[pool]) continue;
+      const rows=assigned.filter(s=>s.controller.pool===pool);
+      const left=stock[pool]-rows.reduce((n,s)=>n+s.controller.count,0);
+      const labels=rows.map(s=>{
+        const n=plan.steps.indexOf(s)+1;
+        return '<button type="button" data-order="'+n+'">'+esc(s.name)+' '+fmt(s.controller.count)+'개 ↘</button>';
+      });
+      if (left) labels.push('<span>보류 '+fmt(left)+'개</span>');
+      blocks.push('<div><b>'+poolLabel(pool)+' 제어기 추천</b>'+labels.join('')+'</div>');
+    }
+    find('Allocation').hidden=!blocks.length;
+    find('Allocation').innerHTML=blocks.join('');
+    find('Compare').hidden=!plan.previews?.length;
+    if (!plan.previews?.length) return;
+    const saving=p=>p.best?.controller?.saved??0;
+    find('CompareRows').innerHTML=plan.previews.sort((a,b)=>saving(b)-saving(a)).map(p=>{
+      const c=p.best?.controller;
+      const label=esc(p.name)+(p.phase<11?' · '+p.phase+' → 11위상':'');
+      const example=c?'<small>예시 · '+esc(c.example)+'</small>':'';
+      return '<div><span><b>'+label+'</b><small class="ctrlSaving">'+
+        esc(c?controllerText(c):p.reason||'변성 보류')+'</small>'+example+'</span>'+
+        (p.best?'<strong>'+fmt(p.best.gold,0)+' G<small>미사용 '+fmt(p.plain.gold,0)+' G</small></strong>':'')+'</div>';
+    }).join('');
+  }
+  let worker, timer;
+  find('Allocation').onclick=event=>{
+    const order=event.target.closest('button[data-order]')?.dataset.order;
+    const row=find('Steps').children[Number(order)-1];
+    if (!row) return;
+    row.tabIndex=-1;
+    row.focus({preventScroll:true});
+    row.scrollIntoView({block:'center'});
+  };
   function drawPath(units) {
+    clearTimeout(timer);
+    worker?.terminate();
+    worker=null;
+    find('Allocation').hidden=find('Compare').hidden=true;
     drawOptions(units);
     const input = find('Target');
     const goal = input.valueAsNumber;
@@ -259,20 +316,48 @@ export function mountUpgrades(root, data) {
       gap.textContent = '거래소 시세 확인 중…';
       return;
     }
-    const plan = planUpgrades(base, pieces, data.equipment ?? [], units, goal, goldOnly, slots);
+    const inputs=[find('Relic'),find('Accessory')];
+    if (inputs.some(el=>!el.validity.valid || (el.value!=='' && !Number.isSafeInteger(el.valueAsNumber)))) {
+      gap.textContent='제어기 보유량은 0 이상의 정수로 입력하세요.';
+      return;
+    }
+    const stock={relic:Number(inputs[0].value),accessory:Number(inputs[1].value)};
+    const args=[base,pieces,data.equipment??[],units,goal,goldOnly,slots,stock];
+    const render=plan=>showPlan(plan,stock,goal,gap,count,total,note,steps);
+    if (!stock.relic && !stock.accessory) return render(planUpgrades(...args));
+    gap.textContent='제어기 배정 계산 중…';
+    timer=setTimeout(()=>{
+      const fallback=()=>render(planUpgrades(...args));
+      try {
+        const job=worker=new Worker('/upgrade-worker.js?v=ui41',{type:'module'});
+        job.onmessage=event=>{
+          job.terminate();
+          if (worker===job) { worker=null; render(event.data); }
+        };
+        job.onerror=()=>{
+          job.terminate();
+          if (worker===job) { worker=null; fallback(); }
+        };
+        job.postMessage(args);
+      } catch { worker?.terminate(); worker=null; fallback(); }
+    },120);
+  }
+  function showPlan(plan,stock,goal,gap,count,total,note,steps) {
     if (plan.unavailable) {
       gap.textContent = '보주 또는 전투력 기준값을 확인할 수 없습니다.';
       return;
     }
     const reached = plan.after >= goal;
+    drawControllers(plan,stock);
     gap.textContent = (reached ? '목표 달성 예상 ' : '예상 ') + fmt(plan.after) +
       (reached ? '점' : '점 · ' + fmt(goal - plan.after) + '점 부족');
     count.textContent = plan.steps.length + '단계 · ' + (reached ? '예상 비용' : '일부 비용');
     total.textContent = plan.steps.length ? fmt(plan.gold,0) + ' G' : '계산 불가';
     const notes = [];
-    if (!reached && goldOnly && !plan.unknown && !plan.missing && plan.steps.length)
+    const controlling=stock.relic || stock.accessory;
+    if (!reached && goldOnly && !plan.unknown && !plan.missing && plan.steps.length && !controlling)
       notes.push('재련 25강·보석 12레벨·위상 11단계까지 계산했습니다.');
-    else if (!reached) notes.push(plan.steps.length ? '확인된 단계까지만 계산했습니다.' : '현재 조건에서 계산 가능한 단계가 없습니다.');
+    else if (!reached && (!controlling || !plan.steps.length)) notes.push(plan.steps.length ? '확인된 단계까지만 계산했습니다.' : '현재 조건에서 계산 가능한 단계가 없습니다.');
     if (plan.missing) notes.push('시세가 없는 단계는 제외했습니다.');
     if (plan.unknown) notes.push('상승량이나 재료가 미확인인 항목은 제외했습니다.');
     if (goldOnly) {
@@ -280,14 +365,16 @@ export function mountUpgrades(root, data) {
         const n = plan.steps.filter(s=>s.kind===kind).length;
         return n ? categoryName(kind)+' '+n+'단계' : '';
       }).filter(Boolean);
-      if (counts.length) notes.push(counts.join(' · '));
-      if (plan.steps.some(s=>s.kind==='마력 주입 옵션'))
+      if (counts.length && !controlling) notes.push(counts.join(' · '));
+      if (!stock.relic && !stock.accessory && plan.steps.some(s=>s.kind==='마력 주입 옵션'))
         notes.push('위상 상승 중 획득 확률을 뺀 추가 비용과 첫 성공 시 평균 효과를 반영했습니다. 실제 도달은 보장되지 않습니다.');
     }
     else {
       if (plan.manuals) notes.push('비법서 ' + fmt(plan.manuals,0) + '개 · ' + fmt(plan.silver,0) + ' 실링 필요.');
       if (plan.steps.some(r=>['승급','연마','옵션 변환'].includes(r.kind))) notes.push('동일 장비와 조율석은 보유 가정입니다.');
     }
+    if (controlling)
+      notes.push('11위상에서 새로 주입한 옵션만 변성합니다. 부위별 첫 상승까지의 추정치입니다.');
     if (plan.steps.length && !goldOnly) notes.push('단계별 1점당 비용 기준 추정입니다.');
     note.textContent = notes.join(' ');
     steps.innerHTML = pathRows(plan.steps, data);
@@ -361,6 +448,7 @@ export function mountUpgrades(root, data) {
       </button>`;
     }).join('') || '<p class="hint">현재 추천 가능한 항목이 없습니다.</p>';
   }
+  find('Relic').oninput = find('Accessory').oninput = draw;
   find('Target').oninput = () => {
     raid = '';
     draw();

@@ -23,12 +23,12 @@ for (const stale of ['style.css', 'brand/site.css', 'brand/skyline.svg']) {
 }
 await Promise.all(assets.map((name) => cp(new URL(name, publicDir), new URL(name, output))));
 await build({
-  entryPoints: ['public/app.js'],
+  entryPoints: ['public/app.js','public/upgrade-worker.js'],
   bundle: true,
   format: 'esm',
   platform: 'browser',
   target: 'es2022',
-  outfile: 'dist/app.js',
+  outdir: 'dist',
   treeShaking: true,
   charset: 'utf8',
 });
