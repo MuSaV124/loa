@@ -1,6 +1,5 @@
-import { dealerSettings } from './dealer-stats.js';
-import { STAT_NAMES, optimizerProfile, rankStats, rankSupport, compareStatShares } from './stat-optimizer.js';
-
+import { coreChoices, coreRanking } from './core-optimizer.js';
+import { STAT_NAMES, optimizerProfile, rankSupport } from './stat-optimizer.js';
 import { specRate, supportProjection, castMix } from './support-identity.js';
 
 const esc = (value) =>
@@ -34,7 +33,7 @@ function statLabels(data) {
   });
 }
 
-function rankingTable(result, labels) {
+function rankingTable(result, labels, compact=false) {
   return (
     '<div class="p2Table"><table><thead><tr><th>순위</th>' +
     labels.map((n) => '<th>' + n + '</th>').join('') +
@@ -54,9 +53,9 @@ function rankingTable(result, labels) {
           '</td></tr>',
       )
       .join('') +
-    '</tbody></table></div><p class="hint">1위 예상 특성 · ' +
+    '</tbody></table></div>'+ (compact ? '' : '<p class="hint">1위 예상 특성 · ' +
     STAT_NAMES.map((n, i) => n + ' ' + fmt(result.rows[0].stats[i])).join(' / ') +
-    '</p>'
+    '</p>')
   );
 }
 
@@ -335,37 +334,6 @@ function readIdentity(m, get, num) {
   return { counts, shares, major, targetLevel: Number(get('targetCast').value) };
 }
 
-function scopeLabel(s) {
-  return [s.forced && '확정 치명', s.perCrit && ('치적 1%p당 피해 +'+fmt(s.perCrit)+'%'+(s.cap?' (최대 '+fmt(s.cap)+'%)':'')),
-    s.critDamageRate && '치적 1%p당 치피 +'+fmt(s.critDamageRate)+'%p',
-    s.crit && '치적 +'+fmt(s.crit)+'%p', s.damage && '치피 +'+fmt(s.damage)+'%p',
-    s.specDamage && '특화 치피 +'+fmt(s.specDamage)+'%p',s.onCrit && '치명 시 피해 +'+fmt(s.onCrit)+'%',
-    s.speed && '이속 +'+fmt(s.speed)+'%p',s.separate && '별도 주기'].filter(Boolean).join(' · ');
-}
-
-function shareTable(m,c) {
-  const scope=m.dealer.scope;
-  const name=scope?esc(scope.name):'쿨감과 무관한 공격';
-  const rows=compareStatShares(m,c);
-  if(rows.length<2) return '';
-  const info=scope?scopeLabel(scope):'치명·기량 등 공통 효과만 적용';
-  return '<div class="optCases">'+
-    '<p class="hint">'+(info?info+' · ':'')+
-    '비중을 선택하면 추천에 반영됩니다.</p>'+
-    '<div class="p2Table"><table><thead><tr><th>비중</th><th>치명</th><th>특화</th><th>신속</th><th>기량</th><th>현재 대비</th></tr></thead><tbody>'+
-    rows.map(r=>'<tr class="'+(r.selected?'optSelected':'')+'"><td><button type="button" data-share="'+r.share+'" aria-pressed="'+r.selected+'" aria-label="'+name+' '+fmt(r.share)+'% 적용">'+fmt(r.share)+'%</button></td>'+
-      r.allocation.map(n=>'<td>'+n+'</td>').join('')+'<td>'+delta(r.score)+'</td></tr>').join('')+'</tbody></table></div></div>';
-}
-
-function quickControls(d) {
-  const scope=d.scope;
-  const percent=(id,label)=>'<label><span>'+label+(id==='skill0'?' <em id="opt-unused">미반영</em>':'')+'</span><span><input type="number" id="opt-'+id+
-    '" min="0" max="100" step="any" value="0"><i>%</i></span></label>';
-  return '<div class="optQuick">'+
-    percent(scope?'skill0':'fixed',scope?esc(scope.name)+' 비중':'쿨감 무관 피해 비중')+
-    '</div>';
-}
-
 function timingTable(m,{current,best,fixedScore}) {
   const time=n=>fmt(n)+'초';
   const pair=(a,b)=>time(a)+' → '+time(b);
@@ -385,68 +353,34 @@ function timingTable(m,{current,best,fixedScore}) {
     (linked?' † 연계 스킬을 쿨마다 사용해 남은 시간을 줄인 추정치입니다.':'')+'</p>';
 }
 
+function mountDealer(root, model, data, icons) {
+  const choices = coreChoices(model,data.arkGrid?.Slots);
+  const html = choices.map(({code,label,equipped,alias},i) =>
+    '<option value="'+i+'">'+(equipped?'장착 · ':'')+(alias?alias+' ':'')+(code?code+' · ':'')+esc(label)+'</option>'
+  ).join('');
+  root.innerHTML = '<h2>전투 특성 최적화 <small>'+esc(model.job)+' · '+esc(model.style)+'</small></h2>'+
+    '<div class="coreRanks"><label for="opt-core">질서 코어</label>'+
+    '<select id="opt-core">'+html+'</select>'+
+    '<div id="opt-results" aria-live="polite"></div></div>';
+  const select = root.querySelector('#opt-core');
+  const out = root.querySelector('#opt-results');
+  function draw() {
+    const {result,status,applied} = coreRanking(model,choices[select.selectedIndex].code);
+    const note = applied.length ? status+' 반영' : status+' · 기본 이론';
+    out.innerHTML = '<h3>추천 TOP 5 <small>'+note+'</small></h3>'+
+      (result.rows.length ? rankingTable(result,icons,true) : '<p role="status">'+esc(result.reason)+'</p>');
+  }
+  select.onchange=draw;
+  draw();
+}
+
 function optimizerLayout(m) {
-  const support=m.role==='support';
-  return '<div class="optOutput"><div id="opt-best" aria-live="polite"></div>'+
-    (support?supportInputs(m):quickControls(m.dealer))+
+  return '<div class="optOutput"><div id="opt-best" aria-live="polite"></div>'+supportInputs(m)+
     '<p class="hint" id="opt-warning" role="status" hidden></p>'+
-    (support?'':'<details id="opt-cases"><summary>피해 비중별 비교</summary><div id="opt-scenarios"></div></details>')+
     '<details id="opt-ranks"><summary>추천 순위 <span id="opt-rankInfo"></span></summary>'+
     '<p class="hint">현재 특성 · '+STAT_NAMES.map((n,i)=>n+' '+fmt(m.values[i])).join(' / ')+'</p>'+
     '<div id="opt-results"></div></details>'+
-    '<details id="opt-timing"><summary>스킬 쿨타임 <span id="opt-period"></span></summary><div id="opt-times"></div></details>'+
-    (support?'':dealerInputs(m))+'</div>';
-}
-
-function dealerInputs(m) {
-  const d=m.dealer, c=dealerSettings(m);
-  const notes=[
-    d.adrenaline && '아드레날린 최대 중첩 치적 +'+fmt(d.adrenaline)+'%p',
-    d.keen && '예리한 둔기 치피 +'+fmt(d.keen)+'%p',
-    d.passive.crit && '습득 패시브 치적 +'+fmt(d.passive.crit)+'%p',
-    d.captain && '돌격대장 이속 증가량의 '+fmt(d.captain)+'%',
-    d.passive.damage && '습득 패시브 치피 '+(d.passive.damage>0?'+':'')+fmt(d.passive.damage)+'%p',
-    d.passive.perCrit && '공통 치적 비례 피해 최대 +'+fmt(d.passive.cap)+'%',
-    d.passive.onCrit && '치명 시 피해 +'+fmt(d.passive.onCrit)+'%',
-    d.passive.msToCrit && '기민함 · 신속 이속의 '+fmt(d.passive.msToCrit)+'% → 치적, 공속의 '+fmt(d.passive.asToDamage)+'% → 치피',
-    d.passive.speed && '패시브 이속 +'+fmt(d.passive.speed)+'%p',
-    ...d.buffs.map(b=>esc(b.name)+(b.kind==='crit'?' 치적':' 치피')+' +'+fmt(b.value)+'%p · '+b.duration+'초'),
-  ].filter(Boolean);
-  const knob=(key,label,max=100,min=0)=>field(key,label,c[key],max,min);
-  const options=(d.skills.some(s=>s.specDamage)?'<option value="-2">핸드건 치피 · 스킬 비중 사용</option>':'')+m.damage.map((x,i)=>'<option value="'+i+'">'+esc(x.text)+'</option>').join('');
-  return '<details class="optIdentity" id="opt-dealer"><summary>세부 계산 설정</summary>'+
-    '<button type="button" id="opt-reset">초기화</button><h3>전투 조건</h3>'+
-    (notes.length?'<details><summary>적용된 효과</summary><p class="hint">'+notes.join('<br>')+'</p></details>':'')+
-    group(knob('extra','추가 치적 (패시브 포함 %p)',1000)+knob('critical','치피 (예둔 포함 %)',2000,100)+
-      knob('rotation','쿨타임 활용률 (%)')+
-      (d.scope?knob('fixed','기타 쿨감 무관 피해 비중 (%)'):'')+
-      (d.adrenaline?knob('uptime','아드레날린 풀중첩 비율 (%)'):'')+
-      (d.captain?knob('moveExtra','신속 외 이속 증가 (%p)',200)+knob('moveCap','이속 증가 상한 (%p)',200):'')+
-      (d.stream?knob('stream','스트림 평균 치적 (최대 '+fmt(d.stream)+'%p)',d.stream):'')+
-      d.buffs.map((b,i)=>field('buff'+i,esc(b.name)+(b.kind==='crit'?' 치적':' 치피')+' 활용률 (%)',100)).join(''))+
-    '<details><summary>계산 방법</summary><p class="hint">추가 치적은 아드레날린과 자동 감지한 스킬 효과를 제외한 값입니다. 쿨타임 활용률 0%는 단발, 100%는 쿨마다 사용하는 경우입니다.</p>'+
-    (d.buffs.length?'<p class="hint">시간제 버프는 지속시간과 예상 쿨타임으로 구한 가동률에 활용률을 곱합니다. 같은 치적 시너지는 가장 높은 값 한 개만 적용합니다.</p>':'')+
-    '</details>'+
-    (d.skills.length>(d.scope?1:0)?'<h3>스킬별 현재 피해 비중 (%)</h3><p class="hint">같은 피해를 두 번 넣지 마세요. 기타 쿨감 무관 비중과 합쳐 100% 이내로 입력하고, 나머지는 일반 쿨타임을 적용합니다.</p>'+
-      group(d.skills.map((s,i)=>i===0&&d.scope?'':field('skill'+i,esc(s.name)+(scopeLabel(s)?' · '+scopeLabel(s):''),0)).join('')):'')+
-    (options?'<h3>특화 비교</h3>'+group('<label>적용 대상<select id="opt-effect"><option value="-1">현재 포인트 고정</option>'+options+'</select></label>'+
-      knob('share','대상의 현재 피해 비중 (%)'))+
-      '<p class="hint">대상과 비중을 지정하면 특화도 재배분합니다. 선택한 효과를 비례 환산하며 특화에 따른 수급량 변화는 제외합니다.'+(d.skills.some(s=>s.specDamage)?' 핸드건 치피는 위 스킬 비중을 사용합니다.':'')+'</p>':'')+
-    '<p class="hint">인식한 효과만 적용한 이론 비교입니다. 스킬 비중과 특화 효과는 독립으로 가정하며, 마나와 시전 충돌, 별도로 설정하지 않은 조건부 효과는 제외합니다.</p></details>';
-}
-
-function dealerValues(m,get,num) {
-  const c=dealerSettings(m);
-  for (const key of ['extra','critical','rotation','fixed','uptime','moveExtra','moveCap','stream','share'])
-    if(get(key)) c[key]=num(key);
-  c.shares=c.shares.map((_,i)=>num('skill'+i));
-  c.buffRates=c.buffRates.map((_,i)=>num('buff'+i));
-  const target=get('effect');
-  if (target) {
-    c.effect=Number(target.value);
-    get('share').disabled=c.effect<0;
-  }
-  return c;
+    '<details id="opt-timing"><summary>스킬 쿨타임 <span id="opt-period"></span></summary><div id="opt-times"></div></details></div>';
 }
 
 export function mountOptimizer(root, data) {
@@ -457,6 +391,7 @@ export function mountOptimizer(root, data) {
     return;
   }
   const icons = statLabels(data);
+  if (m.role === 'dealer') return mountDealer(root,m,data,icons);
   root.innerHTML =
     '<h2>전투 특성 최적화 <small>' +
     esc(m.job) +
@@ -467,14 +402,7 @@ export function mountOptimizer(root, data) {
   const get = (id) => root.querySelector('#opt-' + id);
   const num = (id) => get(id).valueAsNumber;
   const out = get('results');
-  const cases = get('cases');
   const message = get('warning');
-  let activeSettings;
-  function refreshCases() {
-    if (cases?.open && activeSettings) get('scenarios').innerHTML=shareTable(m,activeSettings) ||
-      '<p class="hint">다른 공격의 비중을 낮추면 비교할 수 있습니다.</p>';
-  }
-  if(cases) cases.ontoggle=refreshCases;
   function best(result, label) {
     const first = result.rows[0];
     const box = get('best');
@@ -491,7 +419,6 @@ export function mountOptimizer(root, data) {
       get('period').textContent='정보 부족';
       get('times').textContent='스킬 정보가 없어 신속의 쿨감 비율만 비교합니다. 별도 공격은 주기를 고정합니다.';
     }
-    if(cases) cases.hidden=!first;
     message.hidden=true;
     if (!first) return;
     get('rankInfo').textContent=(result.rank?'현재 '+fmt(result.rank)+'위 · ':'')+fmt(result.count)+'개 비교';
@@ -522,77 +449,37 @@ export function mountOptimizer(root, data) {
   }
   const draw = () => {
     const common = { minimum: [0,0,0,0], step: [100,100,100,100] };
-    if (m.role === 'support') {
-      const mix = readIdentity(m, get, num);
-      const party = partyValues(m.party, num, get);
-      const { measured, theoretical } = rankSupport(m, {
-        ...common,
-        ...mix,
-        party,
-        attackEfficiency: num('attackEfficiency'),
-        identityEfficiency: num('identityEfficiency'),
-        brandEfficiency: num('brandEfficiency'),
-      });
-      if (measured.rows.length) best(measured, '실측 기반');
-      else best(theoretical, '이론');
-      const warning = !m.identity
-        ? ''
-        : !m.buff || !m.values[1]
-          ? '특화의 아덴 강화 효과를 확인할 수 없어 현재 특화 포인트를 고정했습니다.'
-          : !m.gauge
-            ? '게이지 획득량 툴팁이 없어 아덴 유효율에 시전 빈도 변화만 반영합니다.'
-            : '';
-      const partial=['attackEfficiency','identityEfficiency','brandEfficiency'].some(k=>get(k).value);
-      message.textContent=(!measured.rows.length && partial ? measured.reason : theoretical.reason)||warning;
-      message.hidden=!message.textContent;
-      out.innerHTML =
-        '<div class="optRankings">' +
-        (measured.rows.length || ['attackEfficiency', 'identityEfficiency', 'brandEfficiency'].some(k => get(k).value)
-          ? supportPanel(measured, false, icons)
-          : '<div id="opt-measured" hidden></div>') +
-        (measured.rows.length ? '<details><summary>이론 순위 비교</summary>' : '') +
-        supportPanel(theoretical, true, icons, party, m.identity?.major) +
-        (measured.rows.length ? '</details>' : '') +
-        '</div>';
-      return;
-    }
-    const c={...common,...dealerValues(m,get,num)};
-    if(get('unused')) get('unused').hidden=c.shares[0]!==0;
-    const result = rankStats(m, {...c,role:'dealer'});
-    activeSettings=result.reason?null:c;
-    best(result,'이론');
-    if (result.reason) {
-      message.hidden=false;
-      message.textContent=result.reason;
-      out.replaceChildren();
-      return;
-    }
-    refreshCases();
-    const labels = ['치명·기량', '특화 지분', '쿨타임','돌격대장'];
-    const a=result.applied;
-    const assumptions=[
-      c.effect===-2?'핸드건 특화 비교':c.effect<0?'특화 고정':'특화 대상 '+fmt(c.share)+'%',
-      '쿨타임 활용 '+fmt(c.rotation)+'%',
-      c.fixed && '쿨감 무관 '+fmt(c.fixed)+'%',
-      m.dealer.adrenaline && '아드레날린 풀중첩 '+fmt(c.uptime)+'%',
-      m.dealer.stream && '스트림 치적 +'+fmt(c.stream)+'%p',
-      m.dealer.skills.length && '스킬별 비중 입력 '+fmt(c.shares.reduce((x,y)=>x+y,0))+'%',
-    ].filter(Boolean);
+    const mix = readIdentity(m, get, num);
+    const party = partyValues(m.party, num, get);
+    const { measured, theoretical } = rankSupport(m, {
+      ...common,
+      ...mix,
+      party,
+      attackEfficiency: num('attackEfficiency'),
+      identityEfficiency: num('identityEfficiency'),
+      brandEfficiency: num('brandEfficiency'),
+    });
+    if (measured.rows.length) best(measured, '실측 기반');
+    else best(theoretical, '이론');
+    const warning = !m.identity
+      ? ''
+      : !m.buff || !m.values[1]
+        ? '특화의 아덴 강화 효과를 확인할 수 없어 현재 특화 포인트를 고정했습니다.'
+        : !m.gauge
+          ? '게이지 획득량 툴팁이 없어 아덴 유효율에 시전 빈도 변화만 반영합니다.'
+          : '';
+    const partial=['attackEfficiency','identityEfficiency','brandEfficiency'].some(k=>get(k).value);
+    message.textContent=(!measured.rows.length && partial ? measured.reason : theoretical.reason)||warning;
+    message.hidden=!message.textContent;
     out.innerHTML =
-      '<p class="hint">현재 공통 치적 '+fmt(a.crit)+'% · 치피 '+fmt(a.critical)+'%'+
-      (m.dealer.captain?' · 돌격대장 피해 +'+fmt((a.captain-1)*100)+'%':'')+
-      '</p><p class="hint">'+assumptions.join(' · ')+'</p>' +
-      rankingTable(result, icons) +
-      '<details><summary>효과별 기여도</summary><div class="p2Tags">' +
-      result.rows[0].parts.slice(0,m.dealer.captain?4:3).map((p, i) => '<span>' + labels[i] + ' ' + delta(p) + '</span>').join('') +
-      '</div></details>';
-  };
-  if(cases) cases.onclick=event=>{
-    const button=event.target.closest('button[data-share]');
-    if(!button) return;
-    get(m.dealer.scope?'skill0':'fixed').value=button.dataset.share;
-    draw();
-    cases.querySelector('.optSelected button')?.focus({preventScroll:true});
+      '<div class="optRankings">' +
+      (measured.rows.length || ['attackEfficiency', 'identityEfficiency', 'brandEfficiency'].some(k => get(k).value)
+        ? supportPanel(measured, false, icons)
+        : '<div id="opt-measured" hidden></div>') +
+      (measured.rows.length ? '<details><summary>이론 순위 비교</summary>' : '') +
+      supportPanel(theoretical, true, icons, party, m.identity?.major) +
+      (measured.rows.length ? '</details>' : '') +
+      '</div>';
   };
   root.oninput = draw;
   if (get('reset')) get('reset').onclick = () => {

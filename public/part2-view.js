@@ -307,10 +307,10 @@ function growth() {
       ) +
         `<div class="p2Inputs"><label>슬롯<select id="p2-slot">${options([...WEAPON_SLOTS, ...ARMOR_SLOTS])}</select></label>
     ${field('현재 단계', 'level', 0, 25)}${field('확률 (%)', 'chance', null, 100)}${field('현재 장인의 기운 (%)', 'artisan', 0, 100)}
-    ${field('실패당 증가 (%p)', 'gain', null, 100)}${field('시도당 총 골드', 'gold', null)}</div>
+    ${field('실패당 증가 (%p)', 'gain', null, 100)}${field('시도당 필수 비용 (골드)', 'gold', null)}${field('시도당 선택 재료비 (골드)', 'extraGold', 0)}</div>
     <p class="hint" id="p2-materials"></p><div id="p2-honing" aria-live="polite"></div>` +
         note(
-          '재련은 최대 25단계로 아이템 레벨에 영향을 주지 않습니다. 재료비를 포함한 시도 비용이 같다고 가정합니다.',
+          '재련은 최대 25단계로 아이템 레벨에 영향을 주지 않습니다. 필수 비용에는 재련 골드와 기본 재료비를 합산하세요.',
         ),
     ) +
     detail(
@@ -442,15 +442,24 @@ export function renderPart2(root, data, route) {
     }
     if (el('honing')) {
       const weapon = WEAPON_SLOTS.includes(el('slot').value);
+      const guaranteed = num('artisan') === 100;
+      for (const key of ['chance', 'gain', 'extraGold']) {
+        const input = el(key);
+        if (input.disabled === guaranteed) continue;
+        if (guaranteed) input.dataset.previous = input.value;
+        input.value = guaranteed ? (key === 'chance' ? '100' : '0') : input.dataset.previous;
+        input.disabled = guaranteed;
+      }
       el('materials').textContent = [
         MATERIALS[weapon ? 0 : 1],
         MATERIALS[2],
-        '선택 재료 ' + MATERIALS[weapon ? 3 : 4],
+        guaranteed ? '확정 성공 · 선택 재료 미소모' : '선택 재료 ' + MATERIALS[weapon ? 3 : 4],
       ].join(' · ');
       const h = slotHoning({
         level: num('level'),
         chance: num('chance'),
         artisan: num('artisan'),
+        extraGold: num('extraGold'),
         gain: el('gain').value ? num('gain') : 0,
         gold: num('gold'),
       });

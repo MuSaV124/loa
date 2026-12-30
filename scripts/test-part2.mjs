@@ -93,6 +93,15 @@ near(h.attempts,1+0.5+0.25);
 assert.equal(h.pity,3);
 near(h.expectedGold,175);
 assert.equal(slotHoning({...input,artisan:100,gain:0}).pity,1);
+// 성공률 50%, 실패당 50%p. 3번째 확정 시도는 필수 비용만 소모.
+const withExtra = slotHoning({...input,extraGold:20});
+near(withExtra.expectedGold,205);
+assert.equal(withExtra.maxGold,340);
+assert.deepEqual(slotHoning({...input,artisan:100,chance:NaN,gain:NaN,extraGold:20}),
+  {attempts:1,pity:1,expectedGold:100,maxGold:100});
+assert.equal(slotHoning({...input,chance:100,extraGold:20}).expectedGold,120);
+assert.equal(slotHoning({...input,artisan:99.99,extraGold:20}).maxGold,220);
+assert.equal(slotHoning({...input,extraGold:-1}),null);
 assert.equal(slotHoning({...input,chance:100,gain:0}).pity,1);
 assert.equal(slotHoning({...input,level:25}),null);
 assert.equal(slotHoning({...input,gain:0}),null);

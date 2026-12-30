@@ -102,15 +102,25 @@ export function infusionBudget(attempts, changes, injectionCost, changeCost) {
   return { totalChanges, injection, conversion, total };
 }
 
-export function slotHoning({ level, chance, artisan, gain, gold }) {
-  if (![level,chance,artisan,gain,gold].every(Number.isFinite) || !Number.isInteger(level) ||
+export function slotHoning({ level, chance, artisan, gain, gold, extraGold = 0 }) {
+  if (artisan === 100) {
+    chance = 100;
+    gain = 0;
+    extraGold = 0;
+  }
+  if (![level,chance,artisan,gain,gold,extraGold].every(Number.isFinite) || extraGold < 0 || !Number.isInteger(level) ||
     level < 0 || level >= 25 || chance <= 0 || chance > 100 || artisan < 0 || artisan > 100 ||
     gain < 0 || gain > 100 || (!gain && artisan < 100 && chance < 100) || gold < 0) return null;
   const pity = chance === 100 || artisan === 100 ? 1 : 1 + Math.ceil((100 - artisan) / gain - 1e-10);
   if (!Number.isSafeInteger(pity) || !Number.isFinite(pity * gold)) return null;
   const p = chance / 100;
   const attempts = pity === 1 ? 1 : -Math.expm1(pity * Math.log1p(-p)) / p;
-  return { attempts, pity, expectedGold: attempts * gold, maxGold: pity * gold };
+  // 장인의 기운으로 확정되는 마지막 시도에는 선택 재료가 들지 않는다.
+  const paidTries = artisan === 100 ? 0 : chance === 100 ? 1 : pity - 1;
+  const expectedPaid = paidTries === 0 ? 0 : -Math.expm1(paidTries * Math.log1p(-p)) / p;
+  const maxGold = pity * gold + paidTries * extraGold;
+  if (!Number.isFinite(maxGold)) return null;
+  return { attempts, pity, expectedGold: attempts * gold + expectedPaid * extraGold, maxGold };
 }
 
 // Standalone reference model. Current tooltips already contain the patch, so

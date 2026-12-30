@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { engravings } from '../public/home-ranking-data.js';
 import { optimizerProfile,rankStats,rankSupport,compareStatShares,STAT_NAMES } from '../public/stat-optimizer.js';
 import { dealerSettings } from '../public/dealer-stats.js';
+import { coreChoices,coreRanking } from '../public/core-optimizer.js';
+import { coreIndex,observations } from '../public/core-observations.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,actual+' vs '+expected);
 const base={step:[100,100,100,100],minimum:[0,0,0,0],role:'dealer'};
@@ -16,10 +18,47 @@ function sample(job,style,passives={},spec=[]) {
   });
 }
 assert.equal(engravings.length,58);
+assert.equal(Object.keys(coreIndex).length,58);
+const seen=new Set();
+for (const [style,code,target,rows] of observations) {
+  const id=style+code;
+  assert.ok(!seen.has(id),id);
+  seen.add(id);
+  assert.ok(coreIndex[style].codes.includes(code),id);
+  const names=[target].flat();
+  assert.equal(new Set(names).size,names.length,id);
+  assert.ok(rows.length>0,id);
+  for (const [post,mode,...values] of rows) {
+    assert.ok(Number.isInteger(post)&&mode,id);
+    assert.equal(values.length,names.length,id);
+    assert.ok(values.every(x=>x>0)&&values.reduce((a,b)=>a+b,0)<=100,id);
+  }
+}
 assert.equal(new Set(engravings.map(x=>x.job)).size,31);
 for(const {job,name} of engravings) {
   const m=sample(job,name);
   assert.equal(m.role,'dealer',name);
+  const catalog=coreIndex[name];
+  assert.equal(catalog.job,job);
+  assert.equal(catalog.names.length,9);
+  assert.ok(catalog.codes.length>0);
+  assert.equal(coreChoices(m,[])[0].code,'');
+  for(const code of catalog.codes) {
+    assert.match(code,/^[123]{3}$/);
+    const slots=Array.from(code,(n,i)=>({Name:'질서의 '+'해달별'[i]+' 코어 : '+catalog.names[3*i+Number(n)-1]})).reverse();
+    const choices=coreChoices(m,[{Name:'혼돈의 해 코어 : 공격'},...slots]);
+    assert.equal(choices[0].code,code,name);
+    assert.ok(choices[0].equipped);
+    assert.equal(choices.filter(c=>c.code===code).length,1);
+    assert.equal(coreChoices(m,slots.slice(1))[0].code,'');
+    const targets=observations.find(x=>x[0]===name&&x[1]===code)?.[2];
+    const skills=targets?[targets].flat().map(name=>({name})):[];
+    const testModel={...m,dealer:{...m.dealer,skills}};
+    const {result,applied}=coreRanking(testModel,code);
+    assert.equal(applied.length,skills.length,name);
+    assert.equal(result.rows.length,5,name);
+    assert.ok(result.rows.every((x,i)=>Number.isFinite(x.score)&&(!i||x.score<=result.rows[i-1].score)));
+  }
   const config={...base,...dealerSettings(m)};
   const cases=compareStatShares(m,config);
   assert.deepEqual(cases.map(x=>x.share),[0,25,50,75,100],name);
@@ -38,6 +77,18 @@ const sura=sample('브레이커','수라의 길',{
   '치명적인 주먹':'수라결 기본 공격은 모든 치명타 발생 확률 1.0% 당 적에게 주는 피해량이 2.0% 증가한다. 피해량 증가 효과는 최대 200.0%까지 적용된다.'
 },['권왕태세 시 충격 스킬의 피해량이 6.92% 증가합니다.']);
 assert.equal(sura.damage.length,0);
+assert.equal(coreRanking(sura,'322').applied.length,0);
+assert.deepEqual(coreRanking(sura,'322').result.rows,rankStats(sura,base).rows);
+const hawkSample=sample('호크아이','죽음의 습격',{
+  '날카로운 화살':'치명타 발생 확률 1%당 데들리 애로우의 치명타 피해량이 1% 증가하며 항상 치명타',
+});
+const hawk222=coreRanking(hawkSample,'222');
+near(hawk222.applied[0].value,21.39);
+near(coreRanking(hawkSample,'311').applied[0].value,45.94);
+assert.deepEqual(hawk222.result.rows,coreRanking(hawkSample,'222').result.rows);
+assert.notDeepEqual(hawk222.result.rows,coreRanking(hawkSample,'311').result.rows);
+assert.equal(coreRanking(hawkSample,'333').applied.length,0);
+assert.equal(coreRanking({...hawkSample,job:'브레이커'},'222').applied.length,0);
 const choices=over=>rankStats(sura,{...base,minimum:[11,0,16,5],extra:35,...over});
 const freq=(100-23.12)/(100-23.12*1677/1077);
 const crit=35+65.71*1336/1836;
