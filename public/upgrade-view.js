@@ -55,7 +55,7 @@ function guideRoute(rows, data, selected, power) {
     if (!groups.has(key)) groups.set(key, []);
     const group = groups.get(key);
     group.push(`<button type="button" data-piece="${row.id}" aria-pressed="${selected.has(row.id)}"
-      title="${esc(row.name)} · ${esc(row.step)} · ${powerGainText(row, power)} · ${fmt(row.gold,0)} G">
+      title="${esc(row.name)} · ${row.promotion ? esc(row.requirement)+' ' : ''}${esc(row.step)} · ${powerGainText(row, power)} · ${fmt(row.gold,0)} G">
       ${icon ? '<img alt="" src="' + esc(icon) + '">' : '<b>' + esc(slot) + '</b>'}
       <i>${group.length + 1}</i><span>${esc(row.kind === '보석' ? row.name : row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(' 위상',''))}</span>${row.kind === "보석" ? `<span class="gemStep">Lv.${esc(row.step)}</span>` : row.kind === "마력 주입" ? `<span class="gemStep">${esc(row.step.split(" · ")[0])}</span>` : ""}</button>`);
   }
@@ -278,7 +278,7 @@ export function mountUpgrades(root, data) {
     timer=setTimeout(()=>{
       const fallback=()=>render(planUpgrades(...args));
       try {
-        const job=worker=new Worker('/upgrade-worker.js?v=ui43',{type:'module'});
+        const job=worker=new Worker('/upgrade-worker.js?v=ui44',{type:'module'});
         job.onmessage=event=>{
           job.terminate();
           if (worker===job) { worker=null; render(event.data); }
@@ -383,16 +383,17 @@ export function mountUpgrades(root, data) {
         '<p class="hint">비용과 효과가 확인된 부위가 없습니다.</p>';
       paths.querySelectorAll('.guideLine > div').forEach((el,i) => { el.scrollLeft = offsets[i] || 0; });
     }
-    const recommendations = ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
-    find('TopTitle').textContent = (relative ? '보주 0점 가정 · ' : '') +
+    const swaps = category === '승급';
+    const recommendations = swaps ? ranked : ranked.filter((r) => Number.isFinite(r.efficiency) && r.percent > 0).slice(0, 5);
+    find('TopTitle').textContent = swaps ? '고대 장비 보유 시 교체 · 연마 별도' : (relative ? '보주 0점 가정 · ' : '') +
       '전투력 1점당 골드가 적은 순';
     find('Top').innerHTML = recommendations.map(r => {
       const name = actionName(r);
       const kind = categoryName(r.kind);
       const detail = [name.includes(kind) ? '' : kind, r.step].filter(Boolean).join(' · ');
-      const rank = (r.tied ? '공동 ' : '') + r.rank + '위';
+      const rank = swaps ? '교체' : (r.tied ? '공동 ' : '') + r.rank + '위';
       return `<button type="button" data-recommend="${r.id}" aria-pressed="${selected.has(r.id)}">
-        <span class="upRankNo${r.rank===1?' first':''}"><span class="srOnly">${rank}</span><span aria-hidden="true">${r.rank}</span></span>
+        <span class="upRankNo${!swaps && r.rank===1?' first':''}"><span class="srOnly">${rank}</span><span aria-hidden="true">${swaps?'–':r.rank}</span></span>
         ${recommendationArt(r, data)}
         <span class="upName"><strong>${esc(name)}</strong><small>${esc(detail)}${r.requirement ? '<span class="upNeed">' + esc(r.requirement) + '</span>' : ''}</small></span>
         <span class="upCost">${fmt(r.gold, 0)} G</span>

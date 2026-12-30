@@ -15,13 +15,11 @@ function editor(c) {
 
 function card(item) {
   const image = /^https:\/\//.test(item.icon) ? `<img alt="" src="${esc(item.icon)}">` : '';
-  const main = item.controls.filter(c => typeof c.level !== 'string');
+  const main = item.controls.filter(c => !c.name.endsWith('번'));
   const options = item.controls.filter(c => c.name.endsWith('번'));
-  const promotion = item.controls.find(c => c.name === '승급');
   return `<div class="labCard">
     <div class="labName xpItem" data-grade="${esc(item.grade)}">${image}<b>${esc(item.name)}</b></div>
     <div>${main.map(editor).join('')}</div>
-    ${promotion ? `<label class="labPromotion"><input type="checkbox" data-option="${promotion.id}">고대 5연마 승급</label>` : ''}
     ${options.length ? `<details><summary>연마 옵션</summary>${options.map(c => `<label>
       <input type="checkbox" data-option="${c.id}"><span>${esc(c.level)} → ${esc(c.choices[0].level)}</span>
     </label>`).join('')}</details>` : ''}

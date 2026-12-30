@@ -25,13 +25,34 @@ for(const goldOnly of [true,false]) {
     applied.push(step.change);
     assert.equal(step.after,project(base,applied).after);
     assert.equal(step.cumulative,gold+=step.gold);
-    assert.ok(step.after>previous);
+    if (step.kind==='승급') assert.deepEqual([step.after,step.gain,step.gold],[previous,0,0]);
+    else assert.ok(step.after>previous);
     previous=step.after;
     if(goldOnly) assert.ok(step.gold>0 && ['보석','재련','마력 주입'].includes(step.kind));
   }
   assert.equal(gold,plan.gold);
   assert.equal(plan.manuals===0,goldOnly);
   assert.equal(plan.silver===0,goldOnly);
+}
+for (const [type,name,unit] of [['상의','상의',4500],['귀걸이','귀걸이 2',4500],['무기','무기',15000],['인장','인장',15000]]) {
+  const sample=structuredClone(reference);
+  Object.assign(sample.part2.gear.filter(g=>g.type===type).at(-1),{grade:'유물',polishLevel:5,itemLevel:1800});
+  const rows=candidates(sample).filter(r=>r.promotion?.name===name || (r.kind==='승급' && r.name===name));
+  assert.equal(rows.length,2);
+  assert.equal(run(99999,true,rows).steps.length,0);
+  const full=run(99999,false,rows);
+  assert.deepEqual(full.steps.map(s=>s.step),['유물 5 → 고대 0','0 → 1','1 → 2','2 → 3','3 → 4','4 → 5']);
+  const control=buildControls(sample).find(i=>i.name===name).controls.find(c=>c.name==='연마');
+  assert.equal(control.level,'유물 5');
+  for (const [i,step] of full.steps.entries()) {
+    const sim=simulate(base,[control],{[control.id]:i+1},prices);
+    assert.equal(sim.picked[0].level,'고대 '+i);
+    assert.equal(step.cumulative,i*unit);
+    assert.equal(step.after,sim.result.after);
+    assert.equal(sim.gold,i*unit);
+  }
+  assert.equal(full.steps[0].after,base.power);
+  assert.equal(run(base.power+.01,false,rows).steps.length,2);
 }
 const far=run(99999,true);
 assert.equal(far.after,13901.31);

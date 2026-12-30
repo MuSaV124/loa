@@ -46,7 +46,7 @@ function polishSteps(row, equipment) {
   for (let level = row.from; level < 5; level++) {
     const total = itemGrowth(item, level - row.from + 1);
     if (!total) break;
-    steps.push({step:stepLabel(level), gold:row.gold / (5 - row.from),
+    steps.push({step:stepLabel(level), gold:row.costPer,
       change:{main:total.main - previous.main, weapon:total.weapon - previous.weapon},
       detail:'동일 장비 1개 필요' + (row.note?.includes('0연마 추정') && level===0 ? ' · 0연마 추정' : '')});
     previous = total;
@@ -61,7 +61,7 @@ function chainFor(row, equipment, prices) {
   if (row.kind === '옵션 변환') return (row.options ?? []).map(o => ({
     step:o.number+'번 · '+o.target, detail:'평균 '+o.attempts+'회 · 조율석 별도', gold:o.gold, change:o.change,
   }));
-  if (row.kind === '승급') return [{...row,detail:'동일 고대 장비 6개 필요'}];
+  if (row.kind === '승급') return []; // Shown only when its first polish is selected.
   if (row.kind === '마력 주입' || row.kind === '재련') {
     return growthSteps(row).map(next => {
       const priced = pricedStep(next, prices);
@@ -298,6 +298,11 @@ function rankSteps(base,pieces,equipment,prices,target,goldOnly,stock,choices,li
     }
     if (!best) break;
     const {chain,step,change,after,gain} = best;
+    const promotion=chain.row?.promotion;
+    if (promotion && chain.index===0) {
+      result.steps.push({kind:promotion.kind,name:promotion.name,step:promotion.step,detail:promotion.note,
+        change:promotion.change,gold:promotion.gold,cumulative:result.gold,after:result.after,gain:0});
+    }
     total = change;
     chain.index++;
     if (chain.choice) {

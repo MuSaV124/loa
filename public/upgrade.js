@@ -281,10 +281,11 @@ export function candidates(data) {
       rows.push({kind:'재련',name:label,from:l,tier:x.enhanceTier,step:l+' → '+(l+1),fields:['amp'],
         ...honingStep(type,x.enhanceTier,l)});
     }
+    const ancientCost=weapon||relic?15000:4500;
     if (Number.isInteger(level) && level>=0 && level<5) {
       const row={kind:'연마',group:group+' 연마 · '+x.grade,name:label+' · '+x.grade,from:level,step:level+' → 5',fields:['main','weapon','fixed']};
-      const costPer=x.grade==='유물'?1500:x.grade==='고대'?(weapon||relic?15000:4500):null;
-      if(costPer) Object.assign(row,{change:itemGrowth(item,5-level),gold:(5-level)*costPer,
+      const costPer=x.grade==='유물'?1500:x.grade==='고대'?ancientCost:null;
+      if(costPer) Object.assign(row,{change:itemGrowth(item,5-level),costPer,gold:(5-level)*costPer,
         note:(p==null?'고대 1800 기준 0연마 추정 · ':'')+'동일 장비 '+(5-level)+'개 보유 가정'});
       rows.push(row);
     }
@@ -297,9 +298,15 @@ export function candidates(data) {
         gold:ready?options.reduce((a,o)=>a+o.gold,0):null,change:ready?combine(options.map(o=>o.change)):null,
         note:ready?options.map(o=>o.number+'번 '+o.target+' · 평균 '+o.attempts+'회').join(' / '):'옵션 확인 필요'});
     }
-    if(p===5 && x.grade==='유물') rows.push({kind:'승급',group:group+' 고대 교체',name:label,
-      step:'유물 5 → 고대 5',fields:['main','weapon','fixed'],gold:5*(weapon||relic?15000:4500),
-      change:itemGrowth(item,5),note:'동일 고대 장비 6개 보유 · 5회 연마'});
+    if(p===5 && x.grade==='유물') {
+      // Both bases are ilvl 1800. Only subsequent polishing raises the base stats.
+      const promotion={kind:'승급',group:group+' 고대 교체',name:label,
+        step:'유물 5 → 고대 0',fields:['main','weapon'],gold:0,change:{main:0,weapon:0},
+        note:'해당 부위 고대 장비 1개 보유 가정 · 기본 효과 동일 추정'};
+      rows.push(promotion,{kind:'연마',group:group+' 고대 교체 후 연마',name:label+' · 고대',
+        from:0,step:'고대 0 → 1',fields:promotion.fields,costPer:ancientCost,gold:ancientCost,change:itemGrowth(item,1),
+        promotion,requirement:promotion.step+' 교체 후',note:'연마용 동일 고대 장비 1개 추가 필요'});
+    }
   }
   for(const [i,b] of m.books.entries()) {
     const l=b.enhanceLevel;
@@ -360,7 +367,8 @@ export function groupedCandidates(rows) {
     const gold=items.every(r=>Number.isFinite(r.gold))?items.reduce((s,r)=>s+r.gold,0):null;
     const change=combine(items.map(r=>r.change));
     singles.push({kind:first.kind,name:key,members:items.map(item=>item.name),fields:first.fields,gold,change,
-      step:items.length+'부위 · '+(first.kind==='연마'?'5연마':first.step),
+      step:items.length+'부위 · '+(first.kind==='연마'&&!first.promotion?'5연마':first.step),
+      ...(first.promotion && {requirement:first.requirement}),
       note:items.map(r=>(first.kind==='옵션 변환'?'':r.name+' '+r.step+' ')+(r.note??'')).join(' / ')});
   }
   return singles;

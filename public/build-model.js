@@ -39,7 +39,8 @@ export function buildControls(data) {
     const accessory = INFUSION_SLOTS.includes(gear.type);
     const name = ['귀걸이','반지'].includes(gear.type) ? gear.type + ' ' + (n + 1) : gear.type;
     const item = { name, type: accessory ? '장신구' : '장비', icon: raw?.Icon, grade: gear.grade, controls: [] };
-    const rows = pieces.filter(row => row.name === name || row.name === name + ' 위상' || row.name === name + ' · ' + gear.grade);
+    const rows = pieces.filter(row => row.name === name || row.name === name + ' 위상' ||
+      row.name === name + ' · ' + gear.grade || row.promotion?.name === name);
     const level = accessory ? gear.phase : gear.enhanceLevel;
     const next = rows.find(r => r.kind === (accessory ? '마력 주입' : '재련'));
     const progression = growthSteps(next);
@@ -49,17 +50,17 @@ export function buildControls(data) {
         note:accessory ? '위상 경험치 0 · 현재 옵션 유지 추정' : '장인의 기운 0% · 단계별 보조 재료 비용 비교'};
     });
     control(item, accessory ? '위상' : '재련', level, upgrades, upgrades[0]?.note);
+    const promotion = rows.find(r => r.kind === '승급');
     const polish = rows.find(r => r.kind === '연마');
-    const start = gear.polishLevel ?? (polish ? 0 : null);
-    const choices = [];
-    if (polish?.change && Number.isFinite(polish.gold)) {
+    const start = polish?.from ?? gear.polishLevel;
+    const choices = promotion ? [{...promotion, level:'고대 0'}] : [];
+    if (polish?.change && Number.isFinite(polish.costPer)) {
       for (let lv = start + 1; lv <= 5; lv++) {
-        choices.push({ level: lv, change: itemGrowth(raw, lv - start), gold: polish.gold / (5 - start) * (lv - start) });
+        choices.push({ level: promotion ? '고대 '+lv : lv, change: itemGrowth(raw, lv - start), gold: polish.costPer * (lv - start),
+          ...(promotion && {note:'고대 0으로 교체 후 '+lv+'회 연마 · 동일 고대 장비 '+(lv+1)+'개 보유 가정'}) });
       }
     }
-    control(item, '연마', start, choices, polish?.note);
-    const promotion = rows.find(r => r.kind === '승급');
-    if (promotion?.change) control(item, '승급', '유물 5', [{ ...promotion, level: '고대 5' }]);
+    control(item, '연마', promotion ? '유물 5' : start, choices, promotion?.note ?? polish?.note);
     item.options = rows.find(r => r.kind === '옵션 변환')?.options || [];
     for (const opt of item.options) {
       control(item, opt.number + '번', gear.polishEffects[opt.number - 1], [{ ...opt, level: opt.target }]);

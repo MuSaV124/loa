@@ -1590,7 +1590,6 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
   .buildStats { flex-wrap: wrap; gap: 8px 24px; }
 }
 
-.labPromotion { grid-column: 1/-1; }
 
 .optLead > span { display:flex; align-items:center; gap:8px; color:var(--pick-muted); font-size:13px; }
 .optPoints { display:flex; align-items:baseline; justify-content:center; gap:6px; margin-block:4px; font-variant-numeric:tabular-nums; }

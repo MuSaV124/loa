@@ -605,6 +605,11 @@ async function verifyUpgradeTable(width) {
     await page.locator('#upPaths > summary').click();
     assert.deepEqual(await page.locator('.upSections button').allTextContents(),['추천 순위','목표별 순서']);
     assert.equal(await page.locator('#upCustom, #upOptions, #upAdd, #upFetch').count(),0);
+    await page.locator('#upFilter').selectOption('승급');
+    assert.match(await page.locator('#upTop').innerText(),/유물 5 → 고대 0/);
+    assert.doesNotMatch(await page.locator('#upTop').innerText(),/고대 5/);
+    await page.locator('#upFilter').selectOption('연마');
+    assert.match(await page.locator('#upTop').innerText(),/고대 0 → 1/);
     await page.locator('#upFilter').selectOption('보석');
     assert.match(await page.locator('#upTop').innerText(), /2개 구매/);
     await page.locator('#upFilter').selectOption('');
@@ -651,6 +656,18 @@ async function verifyUpgradeTable(width) {
     await target.fill('11000');
     assert.equal(await target.inputValue(),'11000');
     assert.ok(await path.count()>5);
+    const swaps=page.locator('#upSteps li[data-kind="승급"]');
+    assert.equal(await swaps.count(),2);
+    for (const row of await swaps.all()) {
+      assert.match(await row.locator('.pathAction').innerText(),/유물 5 → 고대 0/);
+      assert.match(await row.locator('.pathCost').innerText(),/^0 G/);
+      assert.equal(await row.locator('.pathPower small').innerText(),'+0점');
+      const part=(await row.locator('strong').innerText()).split(' · ')[0];
+      const next=row.locator('xpath=following-sibling::li[1]');
+      assert.equal(await next.locator('strong').innerText(),part+' · 고대 · 연마');
+      assert.match(await next.locator('.pathAction').innerText(),/0 → 1/);
+      assert.match(await next.locator('.pathCost').innerText(),/^4,500 G/);
+    }
     assert.match(await page.locator('#upPathNote').innerText(),/비법서/);
     const costWithManuals=await page.locator('#upPathCost').innerText();
     await manuals.uncheck();
@@ -759,6 +776,14 @@ async function verifyUpgradeTable(width) {
     assert.equal(await page.inputValue('#upMode'), 'piece');
     await page.locator('#siteBuildLink').click();
     const changes = page.locator('.labChanges > div');
+    const chest=page.locator('[aria-label="상의 · 연마 높이기"]');
+    await chest.click();
+    assert.match(await changes.innerText(),/유물 5 → 고대 0/);
+    assert.match(await page.innerText('.labResult'),/\b0 G/);
+    await chest.click();
+    assert.match(await changes.innerText(),/고대 1/);
+    assert.match(await page.innerText('.labResult'),/4,500 G/);
+    await page.locator('[data-action="reset"]').click();
     await page.locator('[data-group="장신구"] [data-control]:first-child [data-step="1"]:enabled').first().click({timeout:4000});
     assert.match(await changes.first().innerText(), /위상/);
     assert.match(await page.innerText('.labResult'), /\+[\d,.]+점/);

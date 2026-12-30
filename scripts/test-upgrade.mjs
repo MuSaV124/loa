@@ -114,18 +114,22 @@ assert.equal(b.mainPct,9);
 assert.equal(b.skill,16.74);
 assert.equal(b.observed,855532);
 const pieces=candidates(reference);
-assert.equal(pieces.length,51);
+assert.equal(pieces.length,53);
 assert.ok(pieces.every(r=>Number.isFinite(evaluate(b,r,referencePrices).gain)));
 assert.equal(pieces.find(r=>r.name==='허리띠' && r.kind==='옵션 변환').gold,0);
 const grouped=groupedCandidates(pieces).map(r=>evaluate(b,r,referencePrices));
-assert.equal(grouped.length,29);
+assert.equal(grouped.length,30);
 assert.equal(grouped.filter(r=>r.efficiency===0).length,1);
 const priced=grouped.filter(r=>r.efficiency>0).sort((a,b)=>a.efficiency-b.efficiency);
-assert.deepEqual(priced.map(r=>r.gain),[122.47,45.77,256.27,102.89,219.69,79.49,63.64,60.89,26.2,55.58,
+assert.deepEqual(priced.map(r=>r.gain),[122.47,45.77,256.27,19.54,219.69,79.49,63.64,60.89,26.2,55.58,
   40.82,18.59,51.05,17.38,17.38,17.38,17.38,17.38,48.4,21.31,21.31,21.31,17.29,22.11,22.11]);
-assert.deepEqual(priced.map(r=>Math.round(r.efficiency)),[14206,14620,38644,39021,42033,43774,82715,131434,
+assert.deepEqual(priced.map(r=>Math.round(r.efficiency)),[14206,14620,38644,41094,42033,43774,82715,131434,
   132808,143991,697649,804270,806821,838248,838248,838248,838248,838248,854998,1198176,1198176,1198176,1413493,1839761,1839761]);
-assert.deepEqual(grouped.filter(r=>r.efficiency===null).map(r=>r.gain).sort((a,b)=>a-b),[51.99,53.69,55.96]);
+assert.deepEqual(grouped.filter(r=>r.efficiency===null).map(r=>r.gain).sort((a,b)=>a-b),[0,51.99,53.69,55.96]);
+const swap=grouped.find(r=>r.kind==='승급');
+assert.deepEqual([swap.step,swap.gold,swap.gain,swap.efficiency],['2부위 · 유물 5 → 고대 0',0,0,null]);
+const firstPolish=grouped.find(r=>r.name==='장비 고대 교체 후 연마');
+assert.deepEqual([firstPolish.step,firstPolish.gold],['2부위 · 고대 0 → 1',9000]);
 const gem=grouped.find(x=>x.gain===51.99);
 assert.equal(gem.upperGain,52.37);
 assert.equal(project({...b,observed:0},[gem.change]).gain,52.37);
@@ -181,7 +185,7 @@ assert.deepEqual(bracelet.change,{bonus:.08,main:211,skill:.15});
 const partial=structuredClone(reference);
 partial.part2.gear.find(x=>x.type==='목걸이').infusionEffects=['스킬 위력 +9%'];
 assert.equal(candidates(partial).find(x=>x.name==='목걸이 위상').change,null);
-console.log('51 item rows, 29 grouped gains and 26 ranked costs passed');
+console.log('53 item rows, 30 grouped gains and 26 ranked costs passed');
 
 // Match each guide row against the corresponding simulator controls.
 const lab = buildControls(reference);
@@ -189,9 +193,9 @@ const controls = lab.flatMap(item => item.controls);
 for (const row of pieces) {
   const name = row.kind === '각인' ? row.name.split(' · ')[1] : row.name.split(' · ')[0].replace(/ 위상$/, '');
   const item = lab.find(x => x.name === name && (row.kind !== '보석' || row.name.endsWith(x.controls[0].name)));
-  const field = {'마력 주입':'위상', 각인:'슬롯', 보석:row.name.split(' · ')[1]}[row.kind] || row.kind;
+  const field = {'마력 주입':'위상', 각인:'슬롯', 승급:'연마', 보석:row.name.split(' · ')[1]}[row.kind] || row.kind;
   const targets = item.controls.filter(c => row.kind === '옵션 변환' ? c.name.endsWith('번') : c.name === field);
-  const selection = Object.fromEntries(targets.map(c => [c.id, row.kind === '연마' ? c.choices.length : 1]));
+  const selection = Object.fromEntries(targets.map(c => [c.id, row.promotion ? 2 : row.kind === '연마' ? c.choices.length : 1]));
   const actual = simulate(b, controls, selection, referencePrices);
   const expected = evaluate(b, row, referencePrices);
   assert.equal(actual.gold, expected.gold, row.name + field);
