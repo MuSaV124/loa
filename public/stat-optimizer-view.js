@@ -34,10 +34,18 @@ function statLabels(data) {
   });
 }
 
-function rankingTable(result, labels, compact=false) {
+function projectedCrit(model,stats) {
+  const info=currentCritBreakdown(model,stats);
+  if (!info) return '<td class="rankCrit">—</td>';
+  const extra=info.excess>=0.005?' · 초과 '+fmt(info.excess)+'%p':'';
+  return '<td class="rankCrit" title="현재 치적 내역과 같은 조건'+extra+'">'+fmt(info.rate)+'%</td>';
+}
+
+function rankingTable(result, labels, model) {
   return (
-    '<div class="p2Table"><table><thead><tr><th>순위</th>' +
+    '<div class="p2Table optTopTable"><table><thead><tr><th>순위</th>' +
     labels.map((n) => '<th>' + n + '</th>').join('') +
+    '<th class="rankCrit" title="추천 배분 적용 시 본인 치명타 적중률">예상 치적</th>' +
     '<th>' +
     (result.reference ? '파티 딜 변화' : '현재 대비') +
     '</th></tr></thead><tbody>' +
@@ -46,21 +54,22 @@ function rankingTable(result, labels, compact=false) {
         (r, i) =>
           '<tr><td>' +
           (i + 1) +
-          (r.distance ? '' : result.changedCast ? ' · 동일P' : ' · 현재') +
+          (r.distance ? '' : '<span class="rankCurrent">'+(result.changedCast?'동일P':'현재')+'</span>') +
           '</td>' +
           r.allocation.map((p) => '<td>' + p + '</td>').join('') +
+          projectedCrit(model,r.stats) +
           '<td>' +
           delta(r.score) +
           '</td></tr>',
       )
       .join('') +
-    '</tbody></table></div>'+ (compact ? '' : '<p class="hint">1위 예상 특성 · ' +
+    '</tbody></table></div>'+ (model.role==='dealer' ? '' : '<p class="hint">1위 예상 특성 · ' +
     STAT_NAMES.map((n, i) => n + ' ' + fmt(result.rows[0].stats[i])).join(' / ') +
     '</p>')
   );
 }
 
-function supportPanel(result, theoretical, icons, party, major) {
+function supportPanel(result, theoretical, icons, model, party, major) {
   const title = theoretical ? '이론상 최대 효율' : '실측 기반';
   const caption = theoretical
     ? '공증·낙인 완벽 교대 · 최대 단계 아덴 ' +
@@ -91,7 +100,7 @@ function supportPanel(result, theoretical, icons, party, major) {
   return (
     open +
     heading +
-    rankingTable(result, icons) +
+    rankingTable(result, icons, model) +
     '<details><summary>버프 강도와 가동률 상세</summary>' +
     '<p class="hint">' +
     caption +
@@ -385,7 +394,7 @@ function mountDealer(root, model, data, icons) {
     const {result,status,applied} = coreRanking(model,choices[select.selectedIndex].code);
     const note = applied.length ? status+' 반영' : status+' · 기본 이론';
     out.innerHTML = '<h3>추천 TOP 5 <small>'+note+'</small></h3>'+
-      (result.rows.length ? rankingTable(result,icons,true) : '<p role="status">'+esc(result.reason)+'</p>');
+      (result.rows.length ? rankingTable(result,icons,model) : '<p role="status">'+esc(result.reason)+'</p>');
   }
   select.onchange=draw;
   draw();
@@ -491,10 +500,10 @@ export function mountOptimizer(root, data) {
     out.innerHTML =
       '<div class="optRankings">' +
       (measured.rows.length || ['attackEfficiency', 'identityEfficiency', 'brandEfficiency'].some(k => get(k).value)
-        ? supportPanel(measured, false, icons)
+        ? supportPanel(measured, false, icons, m)
         : '<div id="opt-measured" hidden></div>') +
       (measured.rows.length ? '<details><summary>이론 순위 비교</summary>' : '') +
-      supportPanel(theoretical, true, icons, party, m.identity?.major) +
+      supportPanel(theoretical, true, icons, m, party, m.identity?.major) +
       (measured.rows.length ? '</details>' : '') +
       '</div>';
   };

@@ -133,8 +133,17 @@ async function verifyPart2(width) {
     await page.route('**/api/character?*',route=>route.fulfill({json:dealer}),{times:1});
     await page.goto(routingOrigin+pagePath({page:'nodes',name:'딜러표본'}));
     const ranks=page.locator('#opt-results tbody tr');
+    async function checkProjectedCrit(rows,bonus) {
+      assert.equal(await rows.locator('td.rankCrit').count(),5);
+      for(const row of await rows.all()) {
+        const points=Number(await row.locator('td').nth(1).innerText());
+        const expected=Math.min(100,2.7*(75+100*points)/75+bonus);
+        assert.equal(await row.locator('td.rankCrit').innerText(),expected.toLocaleString('ko-KR',{maximumFractionDigits:2})+'%');
+      }
+    }
     await ranks.first().waitFor({timeout:5000});
     assert.equal(await ranks.count(),5);
+    await checkProjectedCrit(ranks,20);
     assert.equal(await page.locator('#statOptimizer details,#statOptimizer input,#opt-best').count(),0);
     assert.match(await page.locator('#opt-results h3').innerText(),/지분 미확인/);
     assert.match(await page.locator('#opt-core option:checked').innerText(),/장착/);
@@ -164,6 +173,7 @@ async function verifyPart2(width) {
     const labels=await core.locator('option').allTextContents();
     await core.selectOption({index:labels.findIndex(t=>t.startsWith('311'))});
     assert.notDeepEqual(await ranks.allTextContents(),initial);
+    await checkProjectedCrit(ranks,20);
     assert.equal(await crit.innerText(),breakdown);
     await core.selectOption({index:0});
     assert.deepEqual(await ranks.allTextContents(),initial);
@@ -260,8 +270,12 @@ async function verifyPart2(width) {
     assert.equal(await ideal.textContent(),idealText);
     if (process.env.PART2_SCREENSHOTS) await page.screenshot({ path:'tmp/efficiency-'+width+'.png', fullPage:true });
     await page.locator('#opt-ranks > summary').click();
+    await checkProjectedCrit(measured.locator('tbody tr'),0);
+    assert.ok(await measured.locator('.optTopTable').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await panel.getByText('이론 순위 비교').click();
     assert.ok(await ideal.isVisible());
+    await checkProjectedCrit(ideal.locator('tbody tr'),0);
+    assert.ok(await ideal.locator('.optTopTable').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.locator('#opt-cast').selectOption('1');
     assert.match(await measured.textContent(),/5% → 5%/);
     assert.notEqual(await measured.textContent(),measuredText);
@@ -630,7 +644,79 @@ async function verifyUpgradeTable(width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   } finally { await page.close(); }
 }
+async function verifySiteInfo(width) {
+  const page = await browser.newPage({ viewport:{ width, height:800 } });
+  const footer = page.locator('.pickFooter');
+  const verifyLayout = async current => {
+    assert.equal(await current.locator('.pickFooter a').count(),4);
+    assert.ok(await current.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  };
+  try {
+    await page.route('**/api/**', r=>r.fulfill({json:{}}));
+    await page.goto(routingOrigin);
+    assert.equal(await page.locator('script[data-sdkn]').count(),0);
+    await verifyLayout(page);
+    const popup = page.waitForEvent('popup',{timeout:5000});
+    await footer.getByText('개인정보처리방침').click();
+    const privacy = await popup;
+    await privacy.waitForLoadState();
+    assert.equal(privacy.url(),routingOrigin+'/privacy');
+    assert.match(await privacy.locator('article').innerText(),/Vercel Web Analytics/);
+    assert.match(await privacy.locator('article').innerText(),/현재 Google 광고는 게재하지 않습니다/);
+    await verifyLayout(privacy);
+    await privacy.close();
+    await footer.getByText('서비스 소개').click();
+    assert.equal(page.url(),routingOrigin+'/about');
+    assert.match(await page.locator('article').innerText(),/비공식 팬메이드/);
+    await footer.getByText('문의 및 오류 제보').click();
+    assert.equal(page.url(),routingOrigin+'/about#contact');
+    assert.equal(await page.locator('#contact a').getAttribute('href'),'mailto:zjazj124@gmail.com');
+    await footer.getByText('데이터 출처').click();
+    assert.equal(page.url(),routingOrigin+'/about#sources');
+    assert.match(await page.locator('#sources').innerText(),/Open API[\s\S]*인벤/);
+    await verifyLayout(page);
+    assert.equal((await page.goto(routingOrigin+'/missing-page')).status(),404);
+    await verifyLayout(page);
+  } finally { await page.close(); }
+}
+async function verifyAnalytics() {
+  const page = await browser.newPage();
+  const origin = 'https://xxapick.app';
+  const scripts = [];
+  // Exercise the production host with the local build. No test traffic leaves the browser.
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/_vercel/insights/script.js') {
+      scripts.push(url.pathname);
+      return route.fulfill({ contentType:'application/javascript', body:'/* inspect the SDK queue */' });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ status:503, json:{} });
+    if (route.request().isNavigationRequest()) return route.fulfill({path:join(publicRoot,'index.html')});
+    if (url.pathname === '/app.js' || url.pathname.startsWith('/brand/'))
+      return route.fulfill({path:join(publicRoot,url.pathname)});
+    return route.abort();
+  });
+  const views = () => page.evaluate(() => window.vaq.filter(([type])=>type==='pageview').map(([,data])=>data));
+  try {
+    await page.goto(origin+pagePath({page:'nodes',name:'비공개표본',mode:'estimate'}));
+    await page.locator('#characterRetryButton').waitFor({timeout:5000});
+    assert.equal(await page.locator('script[data-disable-auto-track="1"]').count(),1);
+    await page.locator('#characterRetryButton').click();
+    await page.locator('#siteBuildLink').click();
+    await page.locator('#siteBuildLink').click();
+    await page.goBack();
+    await page.waitForFunction(()=>document.body.dataset.sitePage==='nodes',null,{timeout:5000});
+    assert.equal(scripts.length,1);
+    assert.deepEqual(await views(),['/character/nodes','/build','/character/nodes'].map(path=>({path,route:path})));
+    await page.goto(origin+pagePath({page:'simulator',name:'다른표본',scenario:'private'}));
+    assert.deepEqual(await views(),[{path:'/simulator',route:'/simulator'}]);
+  } finally { await page.close(); }
+}
 try {
+  await verifyAnalytics();
+  await verifySiteInfo(390);
+  await verifySiteInfo(1440);
   await verifyUpgradeTable(390);
   await verifyUpgradeTable(1440);
   await verifyPart2(390);

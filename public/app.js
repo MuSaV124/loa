@@ -1,9 +1,30 @@
+import { inject, pageview } from '@vercel/analytics';
 import { mountScrollMarket } from './scroll-view.js';
 import { mountRanking } from './home-ranking.js';
 import { isCharacterPage, pagePath, readPageRoute, validCharacterName } from './page-route.js';
 import { characterCard, mountProfileRecords } from './character-view.js';
 import { renderPart2, initPart2Market } from './part2-view.js';
 import { VERSION, RULESET } from './part2-rules.js';
+
+// The SPA renders again on refresh and retry. Count only navigation, once.
+const analyticsEnabled = ['xxapick.app', 'www.xxapick.app'].includes(location.hostname);
+if (analyticsEnabled) inject({ mode: 'production', disableAutoTrack: true });
+let lastView;
+function recordView({ page, name, category }) {
+  if (!analyticsEnabled) return;
+  if (page === 'notFound') {
+    lastView = undefined;
+    return;
+  }
+  const key = pagePath({ page, name, category });
+  if (lastView === key) return;
+  lastView = key;
+  // Keep character names and query parameters out of analytics URLs.
+  const path = isCharacterPage(page)
+    ? (page === 'character' ? '/character' : '/character/' + page)
+    : pagePath({ page });
+  pageview({ route: path, path });
+}
 
 const $ = (id) => document.getElementById(id);
 const show = (id, visible) => $(id).classList.toggle('hidden', !visible);
@@ -170,6 +191,7 @@ async function render(force = false) {
   const { page, name } = route;
   if (name && !['simulator', 'build'].includes(page) && location.search)
     history.replaceState(null, '', pagePath({ page, name }));
+  recordView(route);
   const home = page === 'home';
   document.body.dataset.sitePage = page;
   if (page === 'home' && !$('homeRanking').childElementCount) mountRanking($('homeRanking'));

@@ -297,9 +297,6 @@ body[data-site-page='home'] #characterName::placeholder {
   padding: 10px;
   font-size: 14px;
 }
-.pickFooter {
-  justify-content: space-between;
-}
 .lostarkNoticeLink {
   gap: 16px;
   border: 1px solid var(--line);
@@ -320,13 +317,41 @@ body[data-site-page='home'] #characterName::placeholder {
   content: ' ↗';
 }
 .pickFooter {
+  order: 4;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px 24px;
+  border-top: 1px solid var(--line);
   padding: 24px 0 34px;
-  font-size: 11px;
-  letter-spacing: 0.07em;
+  font-size: 12px;
+  letter-spacing: -0.01em;
   color: var(--pick-muted);
 }
-.pickFooter {
-  order: 4;
+.footerCredit { display:grid; gap:4px; }
+.footerCredit .version { margin-left:6px; }
+.pickFooter nav { display:flex; align-items:center; flex-wrap:wrap; row-gap:8px; }
+.pickFooter nav a { padding:6px 0; }
+.pickFooter nav a:first-child { color:var(--ink); font-weight:700; }
+.pickFooter nav a + a::before { content:''; display:inline-block; height:10px; margin:0 13px; border-left:1px solid var(--line); }
+.pickFooter nav a:hover, .pickFooter nav a:focus-visible { color:var(--pick-purple-text); }
+.infoPage #siteContent { max-width:900px; min-height:100vh; }
+.infoPage .pickNav { justify-content:space-between; gap:12px; }
+.infoPage .pickNav > a:last-child { color:var(--pick-muted); font-size:14px; }
+.infoPage article { margin:10px auto 24px; width:100%; max-width:760px; }
+.infoPage h1 { margin:0 0 6px; font-size:clamp(24px,4vw,32px); }
+.infoPage section { border-top:1px solid var(--line); margin-top:24px; padding-top:22px; scroll-margin-top:20px; }
+.infoPage section:target h2 { color:var(--pick-purple-text); }
+.infoPage h2 { font-size:18px; margin:0 0 10px; }
+.infoPage p, .infoPage li { color:var(--pick-muted); line-height:1.8; margin:6px 0; overflow-wrap:anywhere; }
+.infoPage strong { color:var(--ink); }
+.infoPage article a { color:var(--pick-blue); text-decoration:underline; text-underline-offset:3px; }
+.infoPage ul { padding-left:20px; margin:8px 0; }
+.infoPage .pickFooter { margin-top:auto; }
+@media(max-width:600px) {
+  .pickFooter nav { display:grid; grid-template-columns:1fr 1fr; width:100%; row-gap:0; }
+  .pickFooter nav a { padding:10px 0; }
+  .pickFooter nav a + a::before { display:none; }
+  .infoPage article { font-size:14px; }
 }
 body.part2Mode #siteContent {
   gap: 14px;
@@ -610,10 +635,6 @@ html {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .pickFooter {
-    font-size: 9px;
-    letter-spacing: 0;
   }
   body.part2Mode #siteContent #characterNav:not(.hidden) {
     justify-content: space-between;
@@ -1641,18 +1662,23 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 #opt-core { width:100%; max-width:100%; min-width:0; height:44px; padding:0 12px; text-overflow:ellipsis; }
 #statOptimizer .coreRanks h3 { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:20px 0 10px; font-size:16px; }
 .coreRanks h3 small { color:var(--pick-muted); font-size:12px; font-weight:500; }
-#statOptimizer .coreRanks table { width:100%; min-width:0; table-layout:fixed; font-variant-numeric:tabular-nums; }
-#statOptimizer .coreRanks :is(th,td) { text-align:center; padding:13px 2px; }
-#statOptimizer .coreRanks th:last-child { width:20%; }
+#statOptimizer .optTopTable table { width:100%; min-width:0; table-layout:fixed; font-variant-numeric:tabular-nums; }
+#statOptimizer .optTopTable :is(th,td) { text-align:center; padding:13px 2px; }
+#statOptimizer .optTopTable th:first-child { width:11%; }
+#statOptimizer .optTopTable th:is(.rankCrit,:last-child) { width:18%; }
+#statOptimizer .optTopTable td.rankCrit { color:var(--mint); font-weight:700; }
+.rankCurrent { margin-left:5px; font-size:11px; }
 #statOptimizer .coreRanks tbody tr:first-child td {
   background:color-mix(in srgb,var(--pick-purple) 15%,var(--panel));
   color:var(--pick-purple-text); font-weight:800;
 }
 @media(max-width:600px) {
-  #statOptimizer .coreRanks :is(th,td) { font-size:12px; padding:11px 0; }
-  #statOptimizer .coreRanks th:last-child { width:24%; }
-  #statOptimizer .coreRanks th:first-child { width:17%; }
-  #statOptimizer .coreRanks .optStat { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  #statOptimizer .optTopTable :is(th,td) { font-size:12px; padding:11px 0; }
+  #statOptimizer .optTopTable th:last-child { width:24%; }
+  #statOptimizer .optTopTable th.rankCrit { width:22%; }
+  #statOptimizer .optTopTable th:first-child { width:12%; }
+  #statOptimizer .optTopTable .optStat { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .rankCurrent { display:block; margin:0; font-size:10px; }
   #opt-core { font-size:13px; padding-inline:6px; }
   #statOptimizer .optLead strong { font-size:13px; }
 }

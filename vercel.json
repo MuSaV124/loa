@@ -8,6 +8,8 @@
     }
   },
   "rewrites": [
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/about", "destination": "/about.html" },
     { "source": "/character/:name", "destination": "/index.html" },
     { "source": "/character/:name/nodes", "destination": "/index.html" },
     { "source": "/character/:name/combat", "destination": "/index.html" },

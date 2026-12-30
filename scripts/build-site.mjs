@@ -7,7 +7,6 @@ await mkdir(output, { recursive: true });
 // Only publish assets used by the current UI, manifest and social previews.
 const assets = [
   'index.html',
-  '404.html',
   'brand/icon.svg',
   'brand/icon-180.png',
   'brand/icon-192.png',
@@ -34,6 +33,13 @@ await build({
   charset: 'utf8',
 });
 const index = new URL('index.html', output);
+const footer = (await readFile(index, 'utf8')).match(/<footer class="pickFooter">[\s\S]*?<\/footer>/)?.[0];
+if (!footer) throw new Error('Site footer missing');
+for (const name of ['404.html', 'privacy.html', 'about.html']) {
+  const html = await readFile(new URL(name, publicDir), 'utf8');
+  if (!html.includes('<!-- site-footer -->')) throw new Error('Footer placeholder missing in ' + name);
+  await writeFile(new URL(name, output), html.replace('<!-- site-footer -->', () => footer));
+}
 
 // The checked-in HTML uses relative URLs for local development. Build-time social metadata
 // uses the deployed host so crawlers can resolve the image without running JavaScript.

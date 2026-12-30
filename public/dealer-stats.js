@@ -53,16 +53,26 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing};
 }
 
-// Current loadout at full stacks, separate from the rotation-weighted ranking.
+// Full stacks for current or proposed stats, separate from the rotation-weighted ranking.
 // Values are percentages. An attack-specific modifier never raises the common rate.
-export function currentCritBreakdown({dealer:d,crit,values}) {
-  if (!Number.isFinite(crit) || crit<0) return null;
-  const rows=[{name:'자치적',note:'치명 '+values[0].toLocaleString('ko-KR'),value:crit}];
+export function currentCritBreakdown({dealer:d,crit,values},stats=values) {
+  const scaled = (value,i) => {
+    if (!Number.isFinite(value) || value<0 || !Number.isFinite(stats[i]) || stats[i]<0) return null;
+    if (stats[i]===values[i]) return value;
+    return values[i]>0 ? value*stats[i]/values[i] : null;
+  };
+  const base=scaled(crit,0);
+  if (base==null) return null;
+  const rows=[{name:'자치적',note:'치명 '+stats[0].toLocaleString('ko-KR'),value:base}];
   function add(name,note,value) {
     if (Number.isFinite(value) && value>0) rows.push({name,note,value});
   }
   add(d.passive.critName,'아크 패시브',d.passive.crit);
-  add('기민함','이동 속도 환산',d.move*d.passive.msToCrit/100);
+  if (d.passive.msToCrit>0) {
+    const move=scaled(d.move,2);
+    if (move==null) return null;
+    add('기민함','이동 속도 환산',move*d.passive.msToCrit/100);
+  }
   add('아드레날린','최대 중첩',d.adrenaline);
   const marks=d.marks.filter(m=>m.duration>0 && Number.isFinite(m.value) && m.value>0);
   if (marks.length) {

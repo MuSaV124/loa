@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin" />
+    <title>개인정보처리방침 · XXAPICK</title>
+    <link rel="icon" type="image/svg+xml" href="/brand/icon.svg" />
+    <link rel="stylesheet" href="/brand/workspace.css?v=42" />
+    <script>
+      try {
+        if (localStorage.getItem('xxapick-theme') === 'light') document.documentElement.dataset.theme = 'light';
+      } catch {}
+    </script>
+  </head>
+  <body class="infoPage">
+    <div id="siteContent">
+      <header class="pickNav">
+        <a class="pickBrand" href="/"><img src="/brand/icon.svg" width="34" height="34" alt="" />XXAPICK</a>
+        <a href="/">메인으로 →</a>
+      </header>
+      <main>
+        <article>
+          <h1>개인정보처리방침</h1>
+          <p>시행일 <time datetime="2026-12-30">2026년 12월 30일</time></p>
+          <p>엑엑픽은 회원가입 없이 이용할 수 있습니다. 캐릭터 조회와 계산, 방문 통계, 서비스 오류 대응을 위해 다음 정보를 처리합니다.</p>
+          <section>
+            <h2>캐릭터 조회와 시세</h2>
+            <p>검색하거나 공유 링크로 연 캐릭터의 이름을 엑엑픽 서버에 전달합니다. 서버는 로스트아크 Open API와 공식 전투정보실에 해당 이름으로 공개 프로필, 장비, 스킬, 업적과 보유 캐릭터 등을 요청합니다. 스킬 코드는 복사를 요청할 때 조회합니다.</p>
+            <p>조회 속도를 위해 캐릭터와 시세 응답의 서버 캐시 유효기간은 최대 30분, 업적과 보유 캐릭터는 15분으로 설정합니다. 서버 메모리에 남은 만료 데이터는 캐시 교체나 서버 종료 시 사라집니다. 스킬 코드는 캐시하지 않습니다.</p>
+          </section>
+          <section>
+            <h2>브라우저 저장소와 쿠키</h2>
+            <ul>
+              <li><strong>로컬 저장소</strong>에 최근 검색 캐릭터명 최대 5개, 화면 테마와 시세를 저장합니다. 시세는 30분 동안 재사용하며 저장된 값은 갱신하거나 직접 지울 때까지 남을 수 있습니다.</li>
+              <li><strong>세션 저장소</strong>에 캐릭터 조회 결과를 저장해 5분 동안 재사용합니다. 탭을 닫으면 일반적으로 삭제됩니다.</li>
+            </ul>
+            <p>검색창 아래 ‘지우기’로 최근 검색을 삭제할 수 있습니다. 모든 저장값을 지우려면 브라우저의 사이트 데이터 설정에서 xxapick.app을 삭제하세요. 저장을 차단하면 최근 검색이나 테마 설정이 유지되지 않을 수 있습니다.</p>
+            <p>엑엑픽 자체 코드에서는 방문 추적용 쿠키를 설정하지 않습니다. 아래 방문 통계와 브라우저에 저장되는 편의 기능은 별개입니다.</p>
+          </section>
+          <section>
+            <h2>방문 통계와 접속 로그</h2>
+            <p>방문자 수와 페이지 이용량을 파악하기 위해 Vercel Web Analytics를 사용합니다. 통계용 페이지 경로에는 캐릭터명과 검색 조건을 넣지 않습니다. 접속 시각, 페이지 종류, 유입 사이트, 대략적인 지역, 기기 종류, 운영체제와 브라우저 정보가 통계에 포함될 수 있습니다.</p>
+            <p>Vercel은 제3자 쿠키 없이 요청에서 만든 해시로 방문을 구분하고 24시간 후 방문 세션을 폐기합니다. 이는 집계 통계나 서버 로그의 보관 기간과 다릅니다. <a href="https://vercel.com/docs/analytics/privacy-policy">방문 통계 처리 방식</a></p>
+            <p>호스팅과 장애 대응을 위해 Vercel이 IP 주소, 요청 시각, 요청 경로와 응답 상태 등 접속 정보를 처리할 수 있습니다. 실제 요청 주소에는 검색한 캐릭터명이 포함될 수 있습니다. 로그 조회 기간은 이용 요금제와 설정에 따라 달라집니다. <a href="https://vercel.com/docs/logs/runtime">Vercel 로그 안내</a></p>
+          </section>
+          <section>
+            <h2>외부 서비스와 광고</h2>
+            <p>사이트 호스팅과 통계는 <a href="https://vercel.com/legal/privacy-policy">Vercel</a>, 이메일 문의는 <a href="https://policies.google.com/privacy?hl=ko">Google Gmail</a>을 이용합니다. 해당 업체의 서버 위치에 따라 정보가 국외에서 처리될 수 있습니다. 캐릭터 이미지와 아이콘을 불러올 때는 로스트아크 이미지 서버로 접속 요청이 전달됩니다.</p>
+            <p>현재 Google 광고는 게재하지 않습니다. 광고를 도입할 경우 적용 전에 광고 사업자와 쿠키 사용 범위, 거부 방법을 이 페이지에 안내합니다. Google과 제휴 광고 업체는 이 사이트와 다른 사이트의 방문 기록을 바탕으로 맞춤 광고를 제공하기 위해 쿠키를 사용할 수 있습니다.</p>
+            <p><a href="https://policies.google.com/technologies/partner-sites?hl=ko">Google의 파트너 사이트 정보 이용</a> · <a href="https://myadcenter.google.com/">개인 맞춤 광고 설정</a></p>
+          </section>
+          <section>
+            <h2>문의와 이용자 권리</h2>
+            <p>이메일로 문의하면 답변과 오류 확인에 발신자 이메일 주소, 문의 내용과 직접 보낸 첨부파일을 사용합니다. 문의 처리가 끝나 더 이상 필요하지 않은 메일과 첨부파일은 삭제합니다.</p>
+            <p>정보의 열람·정정·삭제·처리정지 요청과 개인정보 관련 문의는 엑엑픽 운영자 <a href="mailto:zjazj124@gmail.com">zjazj124@gmail.com</a>으로 보내주세요. 공개 캐릭터 원본 정보의 수정은 로스트아크에서 진행할 수 있습니다.</p>
+            <p>처리방침이 변경되면 이 페이지에 변경 내용과 시행일을 안내합니다.</p>
+          </section>
+        </article>
+      </main>
+      <!-- site-footer -->
+    </div>
+  </body>
+</html>

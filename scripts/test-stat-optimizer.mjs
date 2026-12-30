@@ -139,6 +139,14 @@ stacked.skills.push({Name:'스트림 오브 엣지',Tripods:[
 const arcModel=optimizerProfile(stacked);
 const critInfo=currentCritBreakdown(arcModel);
 near(critInfo.rate,22.61+20+9+27.6);
+for (const {stats} of theory.rows) {
+  near(currentCritBreakdown(arcModel,stats).rate,Math.min(100,22.61*stats[0]/632+20+9+27.6));
+}
+const gale={...arcModel,dealer:{...arcModel.dealer,passive:{msToCrit:50}}};
+near(currentCritBreakdown(gale,[632,32,892,1936]).rate,critInfo.rate+30.78*892/1792*0.5);
+assert.equal(currentCritBreakdown({...arcModel,values:[0,32,1792,1036]},ar.values),null);
+assert.equal(currentCritBreakdown(arcModel,[NaN,32,1792,1036]),null);
+assert.deepEqual(currentCritBreakdown(arcModel),critInfo);
 assert.deepEqual(critInfo.rows.map(r=>r.name),['자치적','아드레날린','리턴','스트림 오브 엣지']);
 assert.equal(critInfo.local[0].crit,40);
 assert.deepEqual(rankStats(arcModel,options).rows,theory.rows);

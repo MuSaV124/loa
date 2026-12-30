@@ -37,6 +37,7 @@
     "update:combat-analyzer": "node scripts/update-combat-analyzer-data.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.6.1",
     "cheerio": "^1.0.0"
   },
