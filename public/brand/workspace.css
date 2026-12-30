@@ -535,17 +535,13 @@ html {
   border-color: var(--line);
 }
 [data-theme='light']
-  :is(.upRow strong, .upRow div, .upRank, .priceCell small, .priceBar, .raidLine span, .p2 label) {
+  :is(.upRow strong, .upRow div, .upRank, .priceCell small, .priceBar, .p2 label) {
   color: var(--ink);
 }
-[data-theme='light'] #upgrades .raidLine button:not([aria-pressed='true']),
 [data-theme='light'] #upgrades #upClear {
   background: var(--pick-card);
   color: var(--ink);
   border-color: var(--line);
-}
-[data-theme='light'] #upgrades .raidLine button[aria-pressed='true'] span {
-  color: white;
 }
 @media (max-width: 960px) {
   #siteContent,
@@ -1734,7 +1730,11 @@ body.part2Mode #searchHeading.intro {
 .upHeader h2 { margin: 0 12px 0 0; }
 .upTarget { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 #upgrades #upTarget { margin: 0; width: 120px; padding: 7px 10px; font-size: 14px; }
-.upSections { margin-left: auto; gap: 3px; padding: 3px; background: var(--panel2); border-radius: 10px; }
+.upManualToggle { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; min-height: 36px; padding: 0 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--pick-muted); white-space: nowrap; }
+.upManualToggle:has(:checked) { color: var(--pick-purple-text); }
+.upManualToggle:has(:disabled) { opacity: .65; cursor: not-allowed; }
+#upgrades #upManuals { margin: 0; padding: 0; border-radius: 4px; cursor: inherit; }
+.upSections { gap: 3px; padding: 3px; background: var(--panel2); border-radius: 10px; }
 #upgrades .upSections button { padding: 8px 14px; color: var(--pick-muted); background: transparent; font-size: 13px; border-radius: 7px; }
 #upgrades .upSections button:hover { color: var(--ink); }
 #upgrades .upSections button[aria-pressed=true] { background: var(--pick-card); color: var(--pick-purple-text); }
@@ -1796,12 +1796,7 @@ body.part2Mode #searchHeading.intro {
 #upAllocation b { color:var(--pick-purple-text); margin-right:4px; }
 #upAllocation button { color:var(--ink); background:var(--panel2); padding:6px 9px; font-size:13px; border:1px solid var(--line); }
 #upAllocation button:hover, #upSteps li:focus { outline:2px solid var(--pick-purple); outline-offset:1px; border-radius:8px; }
-#upgrades #upCompare { margin:10px 0; font-size:14px; }
-#upCompare summary { font-weight:650; cursor:pointer; }
-#upCompareRows > div { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding:10px 0; overflow-wrap:anywhere; }
-#upCompareRows strong { text-align:right; color:var(--gold); }
-#upCompare small, #upCompare p { display:block; font-size:12px; color:var(--pick-muted); font-weight:400; line-height:1.6; }
-#upSteps .ctrlSaving, #upCompare .ctrlSaving { color:var(--mint); font-weight:600; }
+#upSteps .ctrlSaving { color:var(--mint); font-weight:600; }
 @media(max-width:950px) {
   .ctrlInputs { order:3; width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ctrlInputs label { font-size:13px; }
@@ -1809,9 +1804,6 @@ body.part2Mode #searchHeading.intro {
 }
 @media(max-width:760px) {
   .ctrlInputs { order:0; }
-  #upCompareRows > div { display:grid; }
-  #upCompareRows strong { text-align:left; }
-  #upCompareRows strong small { display:inline; margin-left:8px; }
 }
 @media(max-width:560px) {
   #upSettings #upGap { font-size:15px; text-wrap:balance; }
@@ -1826,22 +1818,13 @@ body.part2Mode #searchHeading.intro {
 #upGoldOnly::before { content:''; display:inline-block; width:13px; height:13px; border:1px solid currentColor;
   margin-right:7px; border-radius:4px; vertical-align:-2px; }
 #upGoldOnly[aria-pressed=true]::before { content:'✓'; line-height:13px; font-size:12px; vertical-align:1px; }
-#upgrades .pathRaids { margin:10px 0; padding:0; background:transparent; border:none; }
-#upgrades .pathRaids summary { cursor:pointer; padding:4px 0; font-size:13px; color:var(--pick-muted); }
-.pathSummary { padding:16px; border-radius:10px; background:var(--pick-card); }
+.pathSummary { margin-top:14px; padding:16px; border-radius:10px; background:var(--pick-card); }
 .pathSummary > div { display:grid; gap:5px; }
 .pathSummary > div:last-child { margin-left:auto; text-align:right; }
 #upSettings .pathSummary strong { font-size:18px; margin:0; }
 #upPathCost { color:var(--gold); }
 #upgrades #upPathNote { margin:10px 0; }
 #upPathNote:empty { display:none; }
-#upgrades #upRolls { margin:10px 0; font-size:14px; }
-#upRolls summary { cursor:pointer; font-weight:650; }
-#upRollRows > div { display:flex; justify-content:space-between; gap:6px; padding:9px 0; border-top:1px solid var(--line); }
-#upRollRows strong { text-align:right; color:var(--gold); }
-#upRollRows small, #upRolls p { display:block; color:var(--pick-muted); font-size:12px; font-weight:400; line-height:1.6; }
-#upRollRows small { margin-top:3px; }
-#upRollRows span, #upRollRows strong { min-width:0; overflow-wrap:anywhere; }
 #upSteps { list-style:none; padding:0; margin:0; }
 #upSteps li {
   display:grid; grid-template-columns:32px 40px minmax(0,1fr) minmax(155px,20%) minmax(110px,14%);
@@ -1882,6 +1865,7 @@ body.part2Mode #searchHeading.intro {
 #upgrades #upPaths[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
 @media(max-width: 700px) {
   .upHeader h2 { margin-right: 0; }
+  .upManualToggle { padding: 0; font-size: 12px; gap: 5px; }
   .upTarget { font-size: 12px; }
   #upgrades #upTarget { width: 98px; padding: 6px; font-size: 16px; }
   .upSections { width: 100%; }

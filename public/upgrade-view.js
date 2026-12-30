@@ -2,9 +2,9 @@ import { powerGainText } from './view-helpers.js';
 import { engravingIcon } from './engraving-icons.js';
 import { infusionSlots } from './infusion-rolls.js';
 import { MATERIALS } from './part2-rules.js';
-import { baseline, candidates, cost, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
+import { baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
 import { cachedPrice, marketPrice } from './market-price.js';
-import { improvement, chanceText, attemptText, pathPriceKeys, planUpgrades } from './upgrade-path.js';
+import { pathPriceKeys, planUpgrades } from './upgrade-path.js';
 
 const fmt = (n, d = 2) =>
   Number.isFinite(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: d }) : '—';
@@ -103,18 +103,14 @@ export function mountUpgrades(root, data) {
   const slots = infusionSlots(data);
   for (const slot of slots) prices.set(MATERIALS[slot.relic?5:6],null);
   let goldOnly = false;
+  let includeManuals = true;
+  const eligible = row => includeManuals || row.kind !== '각인';
 
-  const raids = [
-    ['지평의 성당', 1000, 2350, 3900],
-    ['세르카', 1250, 2650, 4400, 6900],
-    ['벨가르딘', 2000, 3400, 5700, 8800],
-  ];
-  const difficulties = ['노말', '하드', '마스터', '나이트메어'];
-  let raid = '',
-    category = '';
+  let category = '';
   root.innerHTML = `
     <div class="upHeader">
       ${title}
+      <label class="upManualToggle"><input id="upManuals" type="checkbox" checked>각인 비법서 포함</label>
       <div class="upSections" role="group" aria-label="스펙업 가이드 메뉴">
         <button type="button" aria-controls="upRecommendations" aria-pressed="true">추천 순위</button>
         <button type="button" aria-controls="upSettings" aria-pressed="false">목표별 순서</button>
@@ -124,7 +120,7 @@ export function mountUpgrades(root, data) {
     <div id="upFilters">
       <h3 id="upTopTitle"></h3>
       <select id="upMode" aria-label="비교 단위"><option value="bundle">묶음 비교</option><option value="piece">부위별 비교</option></select>
-      <select id="upFilter" aria-label="성장 항목"><option value="">전체 항목</option>${[...new Set(rows.map((x) => x.kind))].map((k) => `<option value="${k}">${categoryName(k)}</option>`).join('')}</select>
+      <select id="upFilter" aria-label="성장 항목"></select>
     </div>
     <div id="upRecommendations">
       <div id="upTop"></div>
@@ -141,25 +137,12 @@ export function mountUpgrades(root, data) {
         </div>
         <button type="button" id="upGoldOnly" aria-pressed="false">골드만 사용</button>
       </div>
-      <details class="pathRaids"><summary>레이드 입장 목표</summary>
-      <div id="upRaids">${raids.map(([name, ...values]) => `<div class="raidLine"><strong>${name}</strong>${values.map((v, i) => `<button type="button" data-power="${v}" aria-pressed="false" aria-label="${name} ${difficulties[i]} ${fmt(v)}"><span>${difficulties[i]}</span>${fmt(v)}</button>`).join('')}</div>`).join('')}</div>
-      </details>
       <div class="pathSummary" role="status">
         <div><small id="upSource"></small><strong id="upGap"></strong></div>
         <div><small id="upPathCount"></small><strong id="upPathCost"></strong></div>
       </div>
       <p id="upPathNote"></p>
       <div id="upAllocation" hidden></div>
-      <details id="upCompare" hidden>
-        <summary>한 부위에 모두 쓸 때 · 예상 절약액순</summary>
-        <p>11위상과 첫 옵션 개선을 모두 달성할 때까지의 부위별 예상 비용입니다. 새로 나온 세 줄만 주입당 최대 3회 변성할 수 있습니다. 저장 후에는 변성할 수 없습니다.</p>
-        <div id="upCompareRows"></div>
-      </details>
-      <details id="upRolls" hidden>
-        <summary>마력 주입 · 제어기 없이 옵션 개선</summary>
-        <p>현재 위상에서 세 줄을 교체해 전투력이 오를 추정 확률입니다. 변성 없이 첫 상승까지 계산하며, 위상 상승 비용과 단순 합산하지 않습니다.</p>
-        <div id="upRollRows"></div>
-      </details>
       <ol id="upSteps" aria-label="추천 스펙업 순서"></ol>
     </div>
     <div id="upDock" hidden>
@@ -230,24 +213,6 @@ export function mountUpgrades(root, data) {
   }
   find('Back').onclick = () => restore('undo', 'redo');
   find('Forward').onclick = () => restore('redo', 'undo');
-  let currentRolls;
-  function drawOptions(units) {
-    const box = find('Rolls');
-    box.hidden = !goldOnly || !slots.length;
-    if (box.hidden) return;
-    currentRolls ??= slots.map(slot=>({slot,quote:improvement(base,slot)}));
-    const rows = currentRolls.map(({slot,quote})=>{
-      const gold = quote.reason ? null : cost(quote,units);
-      return {name:slot.name,quote,gold};
-    }).sort((a,b)=>(a.gold??Infinity)-(b.gold??Infinity));
-    find('RollRows').innerHTML = rows.map(({name,quote,gold})=>{
-      const info = quote.reason ? esc(quote.reason) :
-        chanceText(quote.probability)+' · 평균 '+attemptText(quote.attempts);
-      const value = quote.reason ? '—' : gold > 0 ? fmt(gold,0)+' G' : '시세 미확인';
-      return `<div><span>${esc(name)}<small>${info}</small></span>
-        <strong>${value}<small>${quote.reason?'':'성공 시 평균 +'+fmt(quote.gain)+'점'}</small></strong></div>`;
-    }).join('');
-  }
   function drawControllers(plan,stock) {
     const assigned=plan.steps.filter(s=>s.controller);
     const blocks=[];
@@ -264,19 +229,6 @@ export function mountUpgrades(root, data) {
     }
     find('Allocation').hidden=!blocks.length;
     find('Allocation').innerHTML=blocks.join('');
-    find('Compare').hidden=!plan.previews?.length;
-    if (!plan.previews?.length) return;
-    const saving=p=>p.best?.controller?.saved??0;
-    find('CompareRows').innerHTML=plan.previews.sort((a,b)=>saving(b)-saving(a)).map(p=>{
-      const c=p.best?.controller;
-      const label=esc(p.name)+(p.phase<11?' · '+p.phase+' → 11위상':'');
-      const during=p.phase<11 && p.best ? '<small>성장 중 개선 확률 '+chanceText(p.plain.hit)+' → '+chanceText(p.best.hit)+
-        ' · 11위상 전 평균 '+usedText(p.best.early)+'</small>' : '';
-      const example=c?'<small>예시 · '+esc(c.example)+'</small>':'';
-      return '<div><span><b>'+label+'</b><small class="ctrlSaving">'+
-        esc(c?controllerText(c):p.reason||'변성 보류')+'</small>'+during+example+'</span>'+
-        (p.best?'<strong>'+fmt(p.best.gold,0)+' G<small>미사용 '+fmt(p.plain.gold,0)+' G</small></strong>':'')+'</div>';
-    }).join('');
   }
   let worker, timer;
   find('Allocation').onclick=event=>{
@@ -291,18 +243,13 @@ export function mountUpgrades(root, data) {
     clearTimeout(timer);
     worker?.terminate();
     worker=null;
-    find('Allocation').hidden=find('Compare').hidden=true;
-    drawOptions(units);
+    find('Allocation').hidden=true;
     const input = find('Target');
     const goal = input.valueAsNumber;
     const valid = Number.isFinite(goal) && goal > 0 && input.validity.valid;
-    for (const button of find('Settings').querySelectorAll('[data-power]')) {
-      const active = raid ? button.ariaLabel === raid : Number(button.dataset.power) === goal;
-      button.setAttribute('aria-pressed', String(active));
-    }
     const source = find('Source'), gap = find('Gap'), count = find('PathCount');
     const total = find('PathCost'), steps = find('Steps'), note = find('PathNote');
-    source.textContent = '현재 ' + fmt(base.power) + (valid ? ' → ' + (raid || '목표 ' + fmt(goal)) : '');
+    source.textContent = '현재 ' + fmt(base.power) + (valid ? ' → 목표 ' + fmt(goal) : '');
     count.textContent = total.textContent = note.textContent = '';
     steps.replaceChildren();
     if (!valid) {
@@ -324,14 +271,14 @@ export function mountUpgrades(root, data) {
       return;
     }
     const stock={relic:Number(inputs[0].value),accessory:Number(inputs[1].value)};
-    const args=[base,pieces,data.equipment??[],units,goal,goldOnly,slots,stock];
+    const args=[base,pieces.filter(eligible),data.equipment??[],units,goal,goldOnly,slots,stock];
     const render=plan=>showPlan(plan,stock,goal,gap,count,total,note,steps);
     if (!stock.relic && !stock.accessory) return render(planUpgrades(...args));
     gap.textContent='제어기 배정 계산 중…';
     timer=setTimeout(()=>{
       const fallback=()=>render(planUpgrades(...args));
       try {
-        const job=worker=new Worker('/upgrade-worker.js?v=ui42',{type:'module'});
+        const job=worker=new Worker('/upgrade-worker.js?v=ui43',{type:'module'});
         job.onmessage=event=>{
           job.terminate();
           if (worker===job) { worker=null; render(event.data); }
@@ -385,13 +332,17 @@ export function mountUpgrades(root, data) {
     const relative = Number.isNaN(base.orb);
     const units = Object.fromEntries(prices);
     const planning = !find('Settings').hidden;
+    const manuals = find('Manuals');
+    manuals.disabled = planning && goldOnly;
+    manuals.checked = includeManuals && !manuals.disabled;
+    manuals.parentElement.title = manuals.disabled ? '골드만 사용 중에는 각인 비법서가 제외됩니다.' : '';
     find('Filters').hidden = planning;
     if (planning) {
       find('Dock').hidden = true;
       drawPath(units);
       return;
     }
-    const comparison = rows.map(r => evaluate(base, r, units));
+    const comparison = rows.filter(eligible).map(r => evaluate(base, r, units));
     const picks = comparison.filter((r) => selected.has(r.id));
     const result = picks.every((r) => r.change)
       ? compareGrowth(
@@ -427,7 +378,7 @@ export function mountUpgrades(root, data) {
     const paths = find('PathRows');
     if (find('Paths').open) {
       const offsets = [...paths.querySelectorAll('.guideLine > div')].map(el => el.scrollLeft);
-      const bySlot = modes.piece.map(r => evaluate(base, r, units));
+      const bySlot = modes.piece.filter(eligible).map(r => evaluate(base, r, units));
       paths.innerHTML = guideRoute(bySlot, data, selections.piece, base.power) ||
         '<p class="hint">비용과 효과가 확인된 부위가 없습니다.</p>';
       paths.querySelectorAll('.guideLine > div').forEach((el,i) => { el.scrollLeft = offsets[i] || 0; });
@@ -451,26 +402,28 @@ export function mountUpgrades(root, data) {
     }).join('') || '<p class="hint">현재 추천 가능한 항목이 없습니다.</p>';
   }
   find('Relic').oninput = find('Accessory').oninput = draw;
-  find('Target').oninput = () => {
-    raid = '';
-    draw();
-  };
-  find('Raids').onclick = (e) => {
-    const button = e.target.closest('button[data-power]');
-    if (!button) return;
-    raid = button.ariaLabel || '';
-    find('Target').value = button.dataset.power;
+  find('Target').oninput = draw;
+  function updateCategories() {
+    const filter = find('Filter');
+    filter.replaceChildren(
+      new Option('전체 항목', ''),
+      ...[...new Set(rows.filter(eligible).map(r => r.kind))].map(k => new Option(categoryName(k), k)),
+    );
+    if (!includeManuals && category === '각인') category = '';
+    filter.value = category;
+  }
+  updateCategories();
+  find('Manuals').onchange = e => {
+    includeManuals = e.target.checked;
+    if (!find('Paths').open) find('PathRows').replaceChildren();
+    updateCategories();
     draw();
   };
   find('Mode').onchange = (e) => {
     rows = modes[e.target.value];
     selected = selections[e.target.value];
-    const filter = find('Filter');
-    filter.replaceChildren(
-      new Option('전체 항목', ''),
-      ...[...new Set(rows.map((r) => r.kind))].map((k) => new Option(categoryName(k), k)),
-    );
     category = '';
+    updateCategories();
     draw();
   };
   find('Filter').onchange = (e) => {

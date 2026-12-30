@@ -77,24 +77,13 @@ body.part2Mode #searchForm.search button {flex:0 0 auto}
   #upgrades .upGoal .upActions #upClear {padding:5px}
 }
 
-.goalBar,.raidTitle {display:flex;align-items:center;gap:16px}
+.goalBar {display:flex;align-items:center;gap:16px}
 .goalBar>div {flex:1;min-width:0}
 .goalBar #upGap {display:block;font-size:16px;margin:3px 0}
 .goalBar #upProgress {display:block;margin-top:8px;height:6px}
-.raidTitle {margin:18px 0 10px;padding-top:14px;border-top:1px solid #394060;justify-content:space-between}
-.raidLine {display:grid;grid-template-columns:1.2fr repeat(4,minmax(0,1fr));gap:8px;align-items:center;margin-top:8px;font-size:14px}
-#upgrades .raidLine button {background:#141b33;border:1px solid #384260;display:flex;align-items:center;justify-content:space-between;gap:4px}
-.raidLine span {color:#b9c4df;font-size:12px}
-#upgrades .raidLine button:hover {border-color:#9284fa}
-#upgrades .raidLine button[aria-pressed=true] {background:#483c96;border-color:#b0a5ff;box-shadow:inset 0 0 0 1px #9887ff}
-.raidLine button[aria-pressed=true] span {color:white}
 @media(max-width:850px){
-  .goalBar,.raidTitle {flex-wrap:wrap;gap:6px}
+  .goalBar {flex-wrap:wrap;gap:6px}
   .goalBar>div {order:3;flex-basis:100%}
-  .raidLine {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
-  .raidLine strong {grid-column:1/-1}
-  #upgrades .raidLine button {padding:7px 1px;flex-direction:column;gap:2px}
-  .raidLine span {font-size:11px}
 }
 
 #marketPanel [data-market-tab]{width:calc(50% - 4px)}

@@ -168,7 +168,7 @@ function optionPath(slot,phases,model,unit,pool,count) {
     detail:(slot.phase<11?'미개선 '+chanceText(trace.miss)+' 반영 · ':'11위상 · ')+
       '추가 주입 평균 '+attemptText(trace.extra),
     change:delta(trace.change),gold:trace.extra*unit,summary:full});
-  return {count,group,full:{...full,hit:trace.hit,early:trace.early}};
+  return {count,group};
 }
 
 // Value a saved set at the same final phase throughout the path. Scale its
@@ -252,8 +252,6 @@ export function planUpgrades(base, pieces, equipment, prices, target, goldOnly =
       if ((!reached && also) || (reached===also && (also ? other.gold<plan.gold :
         other.after>plan.after || (other.after===plan.after && other.gold<plan.gold)))) plan=other;
     }
-    plan.previews=choices.filter(c=>stock[poolFor(c.slot)]).map(c=>({name:c.slot.name,reason:c.reason,phase:c.slot.phase,
-      best:c.variant?.(c.max).full, plain:c.variant?.(0).full}));
   }
   return plan;
 }
