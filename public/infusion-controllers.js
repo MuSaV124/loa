@@ -108,10 +108,49 @@ function restart(rows, wins, moves, support, upper) {
     example:pick<0?'':example(graph[pick],moves[pick],support)};
 }
 
+// Replay the optimal option choices for ONE fresh injection. Do not
+// multiply the average controller count by an average amount of XP:
+// spending k and saving an upgrade are strongly correlated.
+function batchOutcomes(wins,policies) {
+  let prob=Float64Array.from(graph,s=>s.p);
+  const batch=[];
+  for (let k=0;k<=policies.length;k++) {
+    const action=policies[k], next=new Float64Array(graph.length);
+    const result={hit:0,miss:0,skill:0,fixed:0,main:0};
+    for (let i=0;i<graph.length;i++) {
+      const p=prob[i];
+      if (!p) continue;
+      if (wins[i]) {
+        result.hit+=p;
+        for (const key of ['skill','fixed','main']) result[key]+=p*wins[i][key];
+      } else if (!action || action[i]<0) result.miss+=p;
+      else {
+        const m=action[i], ids=graph[i].moves[m], weights=odds[m%2];
+        for (let j=0;j<5;j++) next[ids[j]]+=p*weights[j];
+      }
+    }
+    batch.push(result);
+    prob=next;
+  }
+  // Correct rounding on the largest probability so rare successes
+  // still agree with the direct three-line distribution.
+  const mass=batch.reduce((s,r)=>s+r.hit+r.miss,0);
+  const first=batch[0];
+  first[first.hit>first.miss?'hit':'miss']+=1-mass;
+  return batch;
+}
+
 export function controllerCurve(base,slot,total,quote,stock) {
   const curve=[{...quote,used:0}];
-  if (!slot.saved || !quote.probability || !Number.isSafeInteger(stock) || stock<=0) return curve;
+  if (!slot.saved || !quote.probability) return curve;
+  const growing=slot.phase<11;
+  if (growing) {
+    const {probability:p,change}=quote;
+    curve[0].batch=[{hit:p,miss:1-p,skill:p*change.skill,fixed:p*change.fixed,main:p*change.main}];
+  }
+  if (!Number.isSafeInteger(stock) || stock<=0) return curve;
   const wins=outcomes(base,slot,total);
+  let second, third, lastSingle;
   const moves=new Uint8Array(graph.length);
   const initial=fresh();
   for (let i=0;i<wins.length;i++) {
@@ -128,18 +167,29 @@ export function controllerCurve(base,slot,total,quote,stock) {
     }
     const q=restart(out,wins,moves,slot.support,curve[n-1].attempts);
     if (curve[n-1].attempts-q.attempts < 1e-8) break;
+    if (growing) {
+      const first=Int8Array.from(moves,(m,i)=>out[i*width]<q.attempts ? m : -1);
+      q.batch=batchOutcomes(wins,[first,second,third].filter(Boolean));
+      third=lastSingle;
+    }
     curve.push(q);
     if (n===stock) break;
     for (let r=2;r>=0;r--) {
       const layer=buffers[r];
+      const policy=growing && r ? new Int8Array(graph.length).fill(-1) : null;
       for (let i=0;i<graph.length;i++) {
         const at=i*width;
         if (wins[i]) setRow(layer,at,{attempts:0,used:0,change:wins[i]});
         else {
-          if (r) choose(prev[r-1],graph[i],layer,at);
+          if (r) {
+            const move=choose(prev[r-1],graph[i],layer,at);
+            if (policy && layer[at]<q.attempts) policy[i]=move;
+          }
           if (!r || layer[at]>=q.attempts) setRow(layer,at,q);
         }
       }
+      if (r===2) second=policy;
+      if (r===1) lastSingle=policy;
     }
     prev=buffers;
   }

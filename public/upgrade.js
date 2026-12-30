@@ -14,7 +14,7 @@ export function phaseRule(level) {
   const xp = level < 5 ? 180 : level < 8 ? 140 : 100;
   const required = 9000+1000*level;
   const rerollP = level < 5 ? .0065 : level < 8 ? .0045 : .0025;
-  return {p, cap: Math.ceil(required/xp), rerollP, units: Math.ceil(required/(xp/4))};
+  return {p, xp, required, cap: Math.ceil(required/xp), rerollP, rerollXp:xp/4, units: Math.ceil(required/(xp/4))};
 }
 export function injectionCost(attempts, relic) {
   return { attempts, gold:attempts*(relic?3000:1000), needs:[[MATERIALS[relic?5:6],attempts*10]] };

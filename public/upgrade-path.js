@@ -1,4 +1,5 @@
 import {rollDistribution} from './infusion-rolls.js';
+import {phaseTrace} from './infusion-phases.js';
 import {controllerCurve} from './infusion-controllers.js';
 import {injectionCost, phaseRule, bookStep, gemStepChange, growthSteps, priceKeys, pricedStep, project} from './upgrade.js';
 import {combine, itemGrowth} from './upgrade-growth.js';
@@ -128,37 +129,54 @@ export function missThroughPhases(start, probability) {
 export const chanceText = p => (100*p).toLocaleString('ko-KR',{maximumSignificantDigits:4})+'%';
 export const attemptText = n => n.toLocaleString('ko-KR',{maximumFractionDigits:n<1 ? 4 : 1})+'회';
 
-function addOptionChains(chains, options, base, total, prices, result) {
-  for (const slot of options) {
-    const done = result.steps.filter(s=>s.kind==='마력 주입' && s.name===slot.name+' 위상').length;
-    if (slot.phase + done !== 11) continue;
-    const quote = improvement(base,slot,total,11);
-    if (quote.reason) {
-      if (quote.probability !== 0) result.unknown++;
-      continue;
-    }
-    const miss = missThroughPhases(slot.phase,quote.probability);
-    const attempts = quote.attempts * miss;
-    const recipe = injectionCost(attempts,slot.relic);
-    const gold = marketCost(pricedStep(recipe,prices),prices);
-    if (gold === null) { result.missing++; continue; }
-    const detail = '1회 성공 '+chanceText(quote.probability)+' · 추가 평균 '+attemptText(attempts);
-    const step = {step:'첫 상승 옵션', detail, gold, change:quote.change};
-    chains.push({row:{name:slot.name,kind:'마력 주입 옵션'},group:[step],index:0});
-  }
-}
 
 const poolFor = slot => slot.relic ? 'relic' : 'accessory';
 const stockCount = n => Number.isSafeInteger(n) && n>0 ? n : 0;
 
-// Freeze the success threshold for each slot at its own projected phase 11.
-// The ranking still recomputes cumulative power and caps gain at the target.
-function prepareOptions(base, pieces, prices, slots, stock) {
-  const choices=[];
-  const models=new Map();
+// A slot reserves inventory once. Interleaving unrelated steps cannot
+// reset its XP, discard a saved improvement or refill its controllers.
+function optionPath(slot,phases,model,unit,pool,count) {
+  const {curve,traces}=model;
+  const trace=traces[count]??=phaseTrace(slot.phase,curve,count);
+  const plain=traces[0]??=phaseTrace(slot.phase,curve,0);
+  const group=[];
+  let previous={skill:0,fixed:0,main:0};
+  function delta(current) {
+    const change={};
+    for (const key of Object.keys(previous)) change[key]=current[key]-previous[key];
+    previous=current;
+    return change;
+  }
+  function summary(step,baseline) {
+    const saved=Math.max(0,baseline.attempts-step.attempts)*unit;
+    const controller=count ? {count,pool,used:step.used,saved,example:curve[count].example} : null;
+    return {gold:step.attempts*unit,controller};
+  }
+  for (const [i,s] of trace.stages.entries()) {
+    const level=slot.phase+i;
+    const rule=phaseRule(level);
+    const detail=['주입 평균 '+attemptText(s.injections),'누적 개선 확률 '+chanceText(s.hit)];
+    if (count) detail.push('변성 평균 '+(s.conversions>0 && s.conversions<.01?'0.01회 미만':
+      s.conversions.toLocaleString('ko-KR',{maximumFractionDigits:2})+'회'),
+      '회당 경험치 +'+rule.rerollXp+' · 즉시 상승 '+chanceText(rule.rerollP));
+    group.push({name:slot.name+' 위상',kind:'마력 주입',step:phases[i].step,
+      detail:detail.join(' · '),gold:s.injections*unit,
+      change:combine([phases[i].change,delta(s.change)]),summary:summary(s,plain.stages[i])});
+  }
+  const full=summary(trace,plain);
+  group.push({name:slot.name,kind:'마력 주입 옵션',step:'첫 상승 옵션',
+    detail:(slot.phase<11?'미개선 '+chanceText(trace.miss)+' 반영 · ':'11위상 · ')+
+      '추가 주입 평균 '+attemptText(trace.extra),
+    change:delta(trace.change),gold:trace.extra*unit,summary:full});
+  return {count,group,full:{...full,hit:trace.hit,early:trace.early}};
+}
+
+// Value a saved set at the same final phase throughout the path. Scale its
+// expected gain at each intermediate phase, and credit only the increment.
+function prepareOptions(base,pieces,prices,slots,stock) {
+  const choices=[], models=new Map();
   for (const slot of slots) {
     const pool=poolFor(slot);
-    if (!stock[pool]) continue;
     const row=pieces.find(r=>r.kind==='마력 주입' && r.name===slot.name+' 위상');
     const phases=growthSteps(row);
     if (slot.phase+phases.length!==11) {
@@ -166,51 +184,54 @@ function prepareOptions(base, pieces, prices, slots, stock) {
       continue;
     }
     const total=combine(phases.map(p=>p.change));
-    // Identical earrings and rings share the distribution, not the inventory.
-    const key=JSON.stringify([pool,slot.support,slot.saved,total]);
-    const model=models.get(key);
+    const key=JSON.stringify([pool,slot.phase,slot.support,slot.saved,total]);
+    let model=models.get(key);
     const quote=model?.quote??improvement(base,slot,total,11);
     if (quote.reason) { choices.push({slot,reason:quote.reason,unknown:quote.probability!==0}); continue; }
     const unit=marketCost(pricedStep(injectionCost(1,slot.relic),prices),prices);
     if (!unit) { choices.push({slot,reason:'시세 미확인',missing:true}); continue; }
-    const miss=missThroughPhases(slot.phase,quote.probability);
-    const curve=model?.curve??controllerCurve(base,slot,total,quote,stock[pool]);
-    models.set(key,{quote,curve});
-    const steps=curve.map((q,count)=>{
-      const attempts=q.attempts*miss;
-      // Prior phase rolls are already paid for. Only spend controllers if
-      // they failed, and mix the conditional stat distributions accordingly.
-      const change={};
-      for (const key of ['skill','fixed','main'])
-        change[key]=(1-miss)*quote.change[key]+miss*q.change[key];
-      const saved=(quote.attempts-q.attempts)*miss*unit;
-      return {change,gold:attempts*unit,step:'첫 상승 옵션',
-        detail:'11위상 · 추가 주입 평균 '+attemptText(attempts),
-        controller:count ? {pool,count,used:q.used*miss,saved,example:q.example} : null};
-    });
-    choices.push({slot,pool,steps});
+    if (!model) {
+      model={quote,curve:controllerCurve(base,slot,total,quote,stock[pool]),traces:[]};
+      models.set(key,model);
+    }
+    const paths=[], max=model.curve.length-1;
+    const variant=n=>paths[n]??=optionPath(slot,phases,model,unit,pool,n);
+    choices.push({slot,pool,variant,max});
   }
   return choices;
 }
 
-// Redistribute only among slots the initial path actually needs. An item
-// reserved for one slot is never credited to another, even on early success.
+// Compare savings only up to the last step actually reached for this slot.
 function redistribute(plan,choices,stock) {
   const limits=new Map();
   for (const pool of ['relic','accessory']) {
-    const used=choices.filter(c=>c.pool===pool &&
-      plan.steps.some(s=>s.kind==='마력 주입 옵션' && s.name===c.slot.name));
-    for (const c of used) limits.set(c,0);
-    for (let n=0;n<stock[pool];n++) {
-      let best, saving=0;
-      for (const c of used) {
-        const k=limits.get(c);
-        if (!c.steps[k+1]) continue;
-        const diff=c.steps[k].gold-c.steps[k+1].gold;
-        if (diff>saving) {best=c; saving=diff;}
+    const used=[];
+    for (const choice of choices.filter(c=>c.pool===pool)) {
+      const depth=plan.steps.filter(s=>s.slot===choice.slot.name).length;
+      if (!depth) continue;
+      limits.set(choice,0);
+      used.push({choice,price:n=>choice.variant(n).group[depth-1].summary.gold});
+    }
+    if (!used.length) continue;
+    if (used.length===1) {
+      const {choice}=used[0];
+      limits.set(choice,Math.min(stock[pool],choice.max));
+      continue;
+    }
+    // For large stocks compare batches to bound the number of full XP traces.
+    const available=Math.min(stock[pool],used.reduce((v,c)=>v+c.choice.max,0));
+    const batch=Math.ceil(available/24);
+    for (let left=available;left>0;) {
+      let best, saving=0, amount=0;
+      for (const {choice,price} of used) {
+        const k=limits.get(choice), add=Math.min(left,batch,choice.max-k);
+        if (!add) continue;
+        const diff=(price(k)-price(k+add))/add;
+        if (diff>saving) {best=choice; saving=diff; amount=add;}
       }
       if (!best) break;
-      limits.set(best,limits.get(best)+1);
+      limits.set(best,limits.get(best)+amount);
+      left-=amount;
     }
   }
   return limits;
@@ -219,11 +240,11 @@ function redistribute(plan,choices,stock) {
 export function planUpgrades(base, pieces, equipment, prices, target, goldOnly = false, options = [], inventory = {}) {
   const stock={relic:stockCount(inventory.relic),accessory:stockCount(inventory.accessory)};
   const active=stock.relic || stock.accessory;
-  const choices=active && Number.isFinite(target) && target>base.power && project(base,[]) ?
+  const choices=Number.isFinite(target) && target>base.power && project(base,[]) ?
     prepareOptions(base,pieces,prices,options,stock) : [];
-  const args=[base,pieces,equipment,prices,target,goldOnly,options,stock,choices];
+  const args=[base,pieces,equipment,prices,target,goldOnly,stock,choices];
   let plan=rankSteps(...args);
-  if (choices.length) {
+  if (active && choices.length) {
     const limits=redistribute(plan,choices,stock);
     if (limits.size>1) {
       const other=rankSteps(...args,limits);
@@ -231,19 +252,20 @@ export function planUpgrades(base, pieces, equipment, prices, target, goldOnly =
       if ((!reached && also) || (reached===also && (also ? other.gold<plan.gold :
         other.after>plan.after || (other.after===plan.after && other.gold<plan.gold)))) plan=other;
     }
-    plan.previews=choices.map(c=>({name:c.slot.name,reason:c.reason,phase:c.slot.phase,
-      best:c.steps?.at(-1), plain:c.steps?.[0]}));
+    plan.previews=choices.filter(c=>stock[poolFor(c.slot)]).map(c=>({name:c.slot.name,reason:c.reason,phase:c.slot.phase,
+      best:c.variant?.(c.max).full, plain:c.variant?.(0).full}));
   }
   return plan;
 }
 
-function rankSteps(base,pieces,equipment,prices,target,goldOnly,options,stock,choices,limits) {
+function rankSteps(base,pieces,equipment,prices,target,goldOnly,stock,choices,limits) {
   const result = {steps:[], after:base.power, gold:0, missing:0, unknown:0, manuals:0, silver:0};
   if (!Number.isFinite(target) || target <= 0 || target <= base.power) return result;
   if (!project(base, [])) return {...result, unavailable:true};
   const chains = [];
   for (const row of pieces) {
     if (goldOnly && !marketKinds.has(row.kind)) continue;
+    if (row.kind==='마력 주입' && choices.some(c=>c.variant && row.name===c.slot.name+' 위상')) continue;
     const steps = chainFor(row, equipment, prices);
     if (!row.change) result.unknown++;
     if (steps.some(s => !Number.isFinite(s.gold))) result.missing++;
@@ -254,21 +276,17 @@ function rankSteps(base,pieces,equipment,prices,target,goldOnly,options,stock,ch
   for (const choice of choices) {
     if (choice.missing) result.missing++;
     if (choice.unknown) result.unknown++;
-    if (!choice.steps) continue;
-    const phase=chains.find(c=>c.row.kind==='마력 주입' && c.row.name===choice.slot.name+' 위상');
-    if (choice.slot.phase<11 && !phase) continue;
-    chains.push({row:{name:choice.slot.name,kind:'마력 주입 옵션'},choice,phase,index:0});
+    if (choice.variant) chains.push({choice,index:0});
   }
   let total = {};
-  const fallback=options.filter(s=>!stock[poolFor(s)]);
-  let checkOptions = goldOnly && fallback.length > 0;
   while (result.after < target) {
     let best;
     for (const chain of chains) {
-      const {choice,phase}=chain;
-      if (choice && (chain.index || (phase && phase.index<phase.group.length))) continue;
-      const step = choice ? choice.steps[Math.min(left[choice.pool],choice.steps.length-1,
-        limits ? limits.get(choice)??0 : Infinity)] : chain.group[chain.index];
+      const {choice}=chain;
+      const path=choice && (chain.path??choice.variant(Math.min(left[choice.pool],choice.max,
+        limits ? limits.get(choice)??0 : Infinity)));
+      const step=(path?.group??chain.group)[chain.index];
+      if (choice && !goldOnly && !stock[choice.pool] && step?.kind==='마력 주입 옵션') continue;
       if (!step || !Number.isFinite(step.gold) || step.gold < 0 || (goldOnly && !step.gold)) continue;
       const change = combine([total,step.change]);
       const next = project(base,[change]);
@@ -278,24 +296,31 @@ function rankSteps(base,pieces,equipment,prices,target,goldOnly,options,stock,ch
       const useful = Math.min(gain, round(target - result.after));
       const score = step.gold / useful;
       if (!best || score < best.score || (score === best.score && gain > best.gain))
-        best = {chain, step, change, after:next.after, gain, score};
-    }
-    if (!best && checkOptions) {
-      checkOptions = false;
-      addOptionChains(chains,fallback,base,total,prices,result);
-      continue;
+        best = {chain, step, path, change, after:next.after, gain, score};
     }
     if (!best) break;
     const {chain,step,change,after,gain} = best;
     total = change;
     chain.index++;
-    if (step.controller) left[step.controller.pool]-=step.controller.count;
+    if (chain.choice) {
+      if (!chain.path) {
+        chain.path=best.path;
+        chain.start=result.steps.length;
+        left[chain.choice.pool]-=chain.path.count;
+      }
+      // One visible reservation. Refresh its cumulative usage and savings
+      // when a later phase of this same slot is selected.
+      if (chain.index>1 && chain.path.count)
+        result.steps[chain.start].controller=step.summary.controller;
+    }
     result.gold += step.gold;
     result.manuals += step.manuals ?? 0;
     result.silver += step.silver ?? 0;
     result.after = after;
-    result.steps.push({kind:chain.row.kind, name:chain.row.name, step:step.step,
-      ...(step.controller && {controller:step.controller}),
+    const row=chain.choice?step:chain.row;
+    result.steps.push({kind:row.kind, name:row.name, step:step.step,
+      ...(chain.choice && {slot:chain.choice.slot.name}),
+      ...(chain.path?.count && chain.index===1 && {controller:step.summary.controller}),
       detail:step.detail, change:step.change, gold:step.gold, cumulative:result.gold, after, gain});
   }
   return result;

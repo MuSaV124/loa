@@ -3,7 +3,8 @@ import {reference, referencePrices} from './upgrade-fixture.mjs';
 import {buildControls, simulate} from '../public/build-model.js';
 import {infusionSlots, rollDistribution} from '../public/infusion-rolls.js';
 import {controllerCurve} from '../public/infusion-controllers.js';
-import {baseline, candidates, project, cost, honingStep} from '../public/upgrade.js';
+import {baseline, candidates, project, cost, honingStep, phaseRule, phaseCost} from '../public/upgrade.js';
+import {phaseTrace,phaseTransitions} from '../public/infusion-phases.js';
 import {planUpgrades, pathPriceKeys, improvement, missThroughPhases} from '../public/upgrade-path.js';
 import {gemName, MATERIALS} from '../public/part2-rules.js';
 
@@ -148,8 +149,10 @@ const options=infusionSlots(reference);
 assert.equal(options.length,8);
 const extended=planUpgrades(base,pieces,reference.equipment,prices,14000,true,options);
 assert.ok(extended.after>=14000 && extended.steps.at(-2).after<14000);
-assert.equal(extended.steps.at(-1).kind,'마력 주입 옵션');
-assert.deepEqual(extended.steps.slice(0,far.steps.length),far.steps);
+assert.equal(extended.steps.at(-1).kind,'재련');
+assert.equal(extended.steps.filter(s=>s.kind==='마력 주입 옵션').length,1);
+assert.ok(extended.steps.some(s=>s.kind==='마력 주입' && s.detail.includes('누적 개선 확률')));
+assert.ok(extended.steps.every((s,i)=>i===0 || s.after>extended.steps[i-1].after));
 assert.deepEqual(candidates(reference),pieces);
 
 // Fractional probabilities. With no positive lines saved, only three dead
@@ -183,15 +186,73 @@ for (const plan of [stocked,withStock({relic:1,accessory:3},99999),withStock({re
   const total={relic:0,accessory:0};
   for (const s of plan.steps.filter(s=>s.controller)) {
     const c=s.controller;
-    assert.equal(c.pool,['인장','성물'].includes(s.name)?'relic':'accessory');
+    assert.equal(c.pool,['인장','성물'].includes(s.slot)?'relic':'accessory');
     assert.ok(c.used>0 && c.used<=c.count && c.saved>0);
     total[c.pool]+=c.count;
     const previous=plan.steps.slice(0,plan.steps.indexOf(s));
-    assert.equal(previous.filter(p=>p.name===s.name+' 위상').length,11-options.find(x=>x.name===s.name).phase);
+    assert.equal(previous.filter(p=>p.slot===s.slot).length,0);
+    assert.equal(s.kind,'마력 주입');
   }
   assert.ok(total.relic<=1 && total.accessory<=3);
 }
 assert.equal(planUpgrades(base,[],[],{},14000,true,[empty],{accessory:2}).missing,1);
 assert.equal(planUpgrades(base,[],[],prices,14000,true,[{...empty,saved:null}],{accessory:2}).unknown,1);
 assert.equal(withStock({accessory:2},base.power).steps.length,0);
+
+// Probabilities are fractions. One injection is 4 XP units and a
+// conversion is 1. A gain on the injection resets XP before rerolling.
+const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol, a+' != '+b);
+for (const [level,xp,instant] of [[1,45,.0065],[4,45,.0065],[5,35,.0045],[7,35,.0045],[8,25,.0025],[10,25,.0025]]) {
+  const rule=phaseRule(level);
+  assert.equal(rule.rerollXp,xp);
+  assert.equal(rule.rerollP,instant);
+  const stay=phaseTransitions(level,0,1).states.find(s=>s.level===level);
+  assert.equal(stay.x,5);
+  close(stay.p,(1-rule.p)*(1-instant));
+  const cap=phaseTransitions(level,rule.units-5,1);
+  close(cap.states.reduce((sum,s)=>sum+s.p,0),1);
+  assert.ok(cap.states.every(s=>s.level>level));
+}
+for (const [from,p] of [[4,.0045],[7,.0025]]) {
+  const crossing=phaseTransitions(from,phaseRule(from).units-4,1);
+  close(crossing.states.find(s=>s.level===from+2 && s.x===0).p,p);
+  close(crossing.states.find(s=>s.level===from+1 && s.x===1).p,1-p);
+}
+assert.deepEqual(phaseTransitions(10,756,3).states,[{level:11,x:0,p:1}]);
+assert.equal(phaseTransitions(10,756,3).activity.length,0);
+assert.throws(()=>phaseTransitions(5,0,4),RangeError);
+assert.throws(()=>phaseTransitions(11,0,1),RangeError);
+const sample=options[0], direct=improvement(base,sample,{},11);
+const series=controllerCurve(base,sample,{},direct,6);
+const noItems=phaseTrace(sample.phase,series,0);
+const ordinary=Array.from({length:11-sample.phase},(_,i)=>phaseCost(sample.phase+i,false).attempts).reduce((a,b)=>a+b);
+close(noItems.miss,missThroughPhases(sample.phase,direct.probability));
+close(noItems.attempts,ordinary+noItems.miss*direct.attempts);
+for(const [n,q] of series.entries()) {
+  close(q.batch.reduce((sum,b)=>sum+b.hit+b.miss,0),1);
+  assert.ok(q.batch.length<=Math.min(n,3)+1);
+  const t=phaseTrace(sample.phase,series,n);
+  close(t.hit+t.miss,1);
+  // Rejoining the terminal policy must reproduce its eventual first
+  // improvement, including the joint distribution of types and inventory.
+  close(t.used,q.used);
+  for(const key of ['skill','fixed','main']) close(t.change[key],q.change[key],1e-6);
+  close(t.stages.at(-1).used+t.tailUsed,t.used);
+  close(t.stages.at(-1).attempts+t.extra,t.attempts);
+  if (n) {
+    assert.ok(t.early>0 && t.early<t.used && t.used<=n);
+    assert.ok(t.stages.at(-1).attempts<ordinary);
+    assert.ok(t.extra<noItems.extra && t.hit>noItems.hit);
+  }
+}
+const short=withStock({relic:1,accessory:3},9200);
+assert.ok(short.steps.some(s=>s.controller && s.kind==='마력 주입'));
+assert.ok(!short.steps.some(s=>s.kind==='마력 주입 옵션'));
+const onlySlot=pieces.filter(r=>r.name===sample.name+' 위상');
+const path=planUpgrades(base,onlySlot,[],prices,99999,true,[sample],{accessory:3});
+close(path.gold,path.previews[0].best.gold);
+close(path.steps[0].controller.saved,path.previews[0].plain.gold-path.gold);
+assert.equal(path.steps.filter(s=>s.controller).length,1);
+assert.equal(path.steps.length,12-sample.phase);
+assert.ok(path.previews[0].best.early>0);
 console.log('목표별 순서, 누적 전투력, 거래소 재료, 귀속 보석과 시세 누락 검증 통과');

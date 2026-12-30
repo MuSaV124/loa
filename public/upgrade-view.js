@@ -75,7 +75,7 @@ function pathRows(steps, data) {
       <span class="pathIndex">${i + 1}</span>${recommendationArt(row,data)}
       <span class="pathAction"><strong>${esc(name)}${name.includes(kind) ? '' : ' · ' + kind}</strong>
         <span>${esc(row.step)}</span><small>${esc(row.detail)}</small>
-        ${row.controller ? '<small class="ctrlSaving">'+esc(controllerText(row.controller))+'</small><small>예시 · '+esc(row.controller.example)+'</small>' : ''}</span>
+        ${row.controller ? '<small class="ctrlSaving">부위 합계 · '+esc(controllerText(row.controller))+'</small><small>예시 · '+esc(row.controller.example)+'</small>' : ''}</span>
       <span class="pathCost">${fmt(row.gold,0)} G<small>누적 ${fmt(row.cumulative,0)} G</small></span>
       <span class="pathPower">${fmt(row.after)}점<small>+${fmt(row.gain)}점</small></span>
     </li>`;
@@ -152,7 +152,7 @@ export function mountUpgrades(root, data) {
       <div id="upAllocation" hidden></div>
       <details id="upCompare" hidden>
         <summary>한 부위에 모두 쓸 때 · 예상 절약액순</summary>
-        <p>부위별로 따로 계산한 11위상 이후 추가 비용입니다. 주입당 최대 3회 변성할 수 있고, 저장 후에는 변성할 수 없습니다.</p>
+        <p>11위상과 첫 옵션 개선을 모두 달성할 때까지의 부위별 예상 비용입니다. 새로 나온 세 줄만 주입당 최대 3회 변성할 수 있습니다. 저장 후에는 변성할 수 없습니다.</p>
         <div id="upCompareRows"></div>
       </details>
       <details id="upRolls" hidden>
@@ -257,7 +257,7 @@ export function mountUpgrades(root, data) {
       const left=stock[pool]-rows.reduce((n,s)=>n+s.controller.count,0);
       const labels=rows.map(s=>{
         const n=plan.steps.indexOf(s)+1;
-        return '<button type="button" data-order="'+n+'">'+esc(s.name)+' '+fmt(s.controller.count)+'개 ↘</button>';
+        return '<button type="button" data-order="'+n+'">'+esc(s.slot)+' × '+fmt(s.controller.count)+'개 ↘</button>';
       });
       if (left) labels.push('<span>보류 '+fmt(left)+'개</span>');
       blocks.push('<div><b>'+poolLabel(pool)+' 제어기 추천</b>'+labels.join('')+'</div>');
@@ -270,9 +270,11 @@ export function mountUpgrades(root, data) {
     find('CompareRows').innerHTML=plan.previews.sort((a,b)=>saving(b)-saving(a)).map(p=>{
       const c=p.best?.controller;
       const label=esc(p.name)+(p.phase<11?' · '+p.phase+' → 11위상':'');
+      const during=p.phase<11 && p.best ? '<small>성장 중 개선 확률 '+chanceText(p.plain.hit)+' → '+chanceText(p.best.hit)+
+        ' · 11위상 전 평균 '+usedText(p.best.early)+'</small>' : '';
       const example=c?'<small>예시 · '+esc(c.example)+'</small>':'';
       return '<div><span><b>'+label+'</b><small class="ctrlSaving">'+
-        esc(c?controllerText(c):p.reason||'변성 보류')+'</small>'+example+'</span>'+
+        esc(c?controllerText(c):p.reason||'변성 보류')+'</small>'+during+example+'</span>'+
         (p.best?'<strong>'+fmt(p.best.gold,0)+' G<small>미사용 '+fmt(p.plain.gold,0)+' G</small></strong>':'')+'</div>';
     }).join('');
   }
@@ -329,7 +331,7 @@ export function mountUpgrades(root, data) {
     timer=setTimeout(()=>{
       const fallback=()=>render(planUpgrades(...args));
       try {
-        const job=worker=new Worker('/upgrade-worker.js?v=ui41',{type:'module'});
+        const job=worker=new Worker('/upgrade-worker.js?v=ui42',{type:'module'});
         job.onmessage=event=>{
           job.terminate();
           if (worker===job) { worker=null; render(event.data); }
@@ -366,15 +368,15 @@ export function mountUpgrades(root, data) {
         return n ? categoryName(kind)+' '+n+'단계' : '';
       }).filter(Boolean);
       if (counts.length && !controlling) notes.push(counts.join(' · '));
-      if (!stock.relic && !stock.accessory && plan.steps.some(s=>s.kind==='마력 주입 옵션'))
-        notes.push('위상 상승 중 획득 확률을 뺀 추가 비용과 첫 성공 시 평균 효과를 반영했습니다. 실제 도달은 보장되지 않습니다.');
     }
     else {
       if (plan.manuals) notes.push('비법서 ' + fmt(plan.manuals,0) + '개 · ' + fmt(plan.silver,0) + ' 실링 필요.');
       if (plan.steps.some(r=>['승급','연마','옵션 변환'].includes(r.kind))) notes.push('동일 장비와 조율석은 보유 가정입니다.');
     }
-    if (controlling)
-      notes.push('11위상에서 새로 주입한 옵션만 변성합니다. 부위별 첫 상승까지의 추정치입니다.');
+    if (plan.steps.some(s=>s.kind==='마력 주입'))
+      notes.push('현재 위상 경험치 0 가정 · 부위별 첫 옵션 개선까지 반영');
+    else if (plan.steps.some(s=>s.kind==='마력 주입 옵션'))
+      notes.push('부위별 첫 옵션 개선까지의 추정치입니다.');
     if (plan.steps.length && !goldOnly) notes.push('단계별 1점당 비용 기준 추정입니다.');
     note.textContent = notes.join(' ');
     steps.innerHTML = pathRows(plan.steps, data);
