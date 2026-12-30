@@ -23,6 +23,7 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   const skills=scope?[scope,...other]:other;
   const timing=statTimings(data,learned,passive.cooldown);
   const buffs=[];
+  const marks=[];
   let stream=0;
   for(const s of data.skills??[]) {
     const picks=(s.Tripods??[]).filter(t=>t.IsSelected);
@@ -31,7 +32,11 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
     for(const t of picks) {
       const text=clean(t.Tooltip);
       const mark=text.match(/치명타 저항률이 ([\d.]+)\s*초\s*간 ([\d.]+)% 감소/);
-      if (mark && cd>0) buffs.push({name:s.Name,kind:'crit',duration:+mark[1],value:+mark[2],cd});
+      if (mark) {
+        const effect={name:s.Name,kind:'crit',duration:+mark[1],value:+mark[2]};
+        marks.push(effect);
+        if (cd>0) buffs.push({...effect,cd});
+      }
       const specific=statTripodEffects(job,s.Name,text);
       if (specific.buff && cd>0) buffs.push({...specific.buff,cd});
       if (specific.stream) stream=specific.stream;
@@ -45,7 +50,30 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       skills.push(skill);
     }
   }
-  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,stream,scope,timing};
+  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing};
+}
+
+// Current loadout at full stacks, separate from the rotation-weighted ranking.
+// Values are percentages. An attack-specific modifier never raises the common rate.
+export function currentCritBreakdown({dealer:d,crit,values}) {
+  if (!Number.isFinite(crit) || crit<0) return null;
+  const rows=[{name:'자치적',note:'치명 '+values[0].toLocaleString('ko-KR'),value:crit}];
+  function add(name,note,value) {
+    if (Number.isFinite(value) && value>0) rows.push({name,note,value});
+  }
+  add(d.passive.critName,'아크 패시브',d.passive.crit);
+  add('기민함','이동 속도 환산',d.move*d.passive.msToCrit/100);
+  add('아드레날린','최대 중첩',d.adrenaline);
+  const marks=d.marks.filter(m=>m.duration>0 && Number.isFinite(m.value) && m.value>0);
+  if (marks.length) {
+    const best=Math.max(...marks.map(m=>m.value));
+    const names=new Set(marks.filter(m=>m.value===best).map(m=>m.name));
+    add([...names].join(' / '),'치명타 저항 감소',best);
+  }
+  add('스트림 오브 엣지','최대 중첩',d.stream);
+  const total=rows.reduce((sum,row)=>sum+row.value,0);
+  const local=d.skills.filter(s=>s.forced || (Number.isFinite(s.crit)&&s.crit>0));
+  return {rows,local,rate:Math.min(100,total),excess:Math.max(0,total-100)};
 }
 
 export function dealerSettings(m) {

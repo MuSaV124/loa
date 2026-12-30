@@ -57,7 +57,6 @@ body.part2Mode #characterNav {padding:6px 12px;gap:6px}
 #upgrades .upRow:nth-child(2) .upRank b {color:#69e6cb}
 #upgrades .upRow.chosen {box-shadow:inset 3px 0 #9887ff}
 @media(max-width:760px){
-  body.part2Mode #lostarkNoticeCardTop {display:none}
   body.part2Mode .pickNav {gap:6px}
   body.part2Mode #characterNav:not(.hidden) {padding:6px;gap:0;justify-content:space-around}
   #characterNav a,#characterNav #copyCharacterLink {font-size:12px;padding:7px 3px}

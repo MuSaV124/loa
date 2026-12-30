@@ -3,13 +3,11 @@ import { mountExpectations } from './expectations-view.js';
 import { mountBuild } from './build-view.js';
 import { skillTable, mountSkillCopy } from './skill-view.js';
 import { loadout } from './character-view.js';
-import { esc, fmt, tags, note } from './view-helpers.js';
+import { esc, fmt, note } from './view-helpers.js';
 import { mountUpgrades } from './upgrade-view.js';
 import { mountOptimizer } from './stat-optimizer-view.js';
 import {
   infusionBudget,
-  INFUSION_SLOTS,
-  SLOTS,
   WEAPON_SLOTS,
   ARMOR_SLOTS,
   MATERIALS,
@@ -26,8 +24,6 @@ const field = (label, id, value, max = '', min = 0) =>
 const metric = (name, value) => `<div><small>${name}</small><strong>${value}</strong></div>`;
 const tiles = (...items) => `<div class="p2Tiles">${items.join('')}</div>`;
 const options = (names) => names.map((n) => `<option>${esc(n)}</option>`).join('');
-const table = (heads, rows) =>
-  `<div class="p2Table"><table><thead><tr>${heads.map((x) => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${rows.map((row) => '<tr>' + row.map((cell) => '<td>' + cell + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`;
 const block = (title, contents) => `<section><h2>${title}</h2>${contents}</section>`;
 const detail = (title, body) => `<details><summary>${title}</summary>${body}</details>`;
 
@@ -137,114 +133,6 @@ function profileHeader({ profile: p, part2: m, arkPassive }, compact) {
           '이전 진화·도약 또는 구형 장비가 감지되어 2부 자동 계산을 보류합니다. 게임 접속 후 캐릭터를 갱신하세요.',
         )
       : '')
-  );
-}
-
-function overview(m) {
-  const gear = [...m.gear];
-  const effects = [];
-  const lines = (values) => (values?.length ? values.map(esc).join('<br>') : '—');
-  const rows = SLOTS.map((type, index) => {
-    const infusion = INFUSION_SLOTS.includes(type);
-    const label =
-      SLOTS.indexOf(type) === SLOTS.lastIndexOf(type) ? type : type + ' ' + (index - SLOTS.indexOf(type) + 1);
-    const i = gear.findIndex((x) => x.type === type);
-    const item = i < 0 ? null : gear.splice(i, 1)[0];
-    if (item)
-      effects.push([label, lines(item.polishEffects), lines(item.infusionEffects)]);
-    return [
-      label,
-      esc(item?.name || '미확인'),
-      esc(item?.grade || '—'),
-      fmt(item?.itemLevel),
-      infusion ? '—' : fmt(item?.enhanceTier),
-      infusion ? '—' : fmt(item?.enhanceLevel),
-      fmt(item?.polishLevel),
-      infusion ? fmt(item?.phase) : '—',
-    ];
-  });
-  return (
-    block(
-      '깨달음 · 전투 특성',
-      tags(m.stats.map((x) => x.name + ' ' + x.value)) +
-        note(
-          '전투 레벨 50부터 깨달음 1티어 선택에 따라 노드를 자동 습득합니다. 진화·도약과 카르마는 삭제됐습니다.',
-        ) +
-        tags(m.enlightenment) +
-        detail('아크 패시브 특성 포인트', tags(m.combatStats.map((s) => s.name + ' ' + fmt(s.point) + 'P'))) +
-        detail(
-          '아크 그리드',
-          tags(m.grid) +
-            note(
-              '120레벨 젬 효과 기준 · 공격력 +6.5% · 보스 피해 +13%. 다른 레벨에는 이 수치를 대입하지 않습니다.',
-            ),
-        ),
-    ) +
-    block(
-      '장비와 성장',
-      detail(
-        '공식 전투력과 보상 전투력',
-        note(
-          '보상은 1~9단계로 구분합니다. 각인은 보유 내역, 아크 그리드는 최고 기록을 사용하므로 현재 장착 전투력으로 추정하지 않습니다.',
-        ),
-      ) +
-        detail(
-          '장착 정보 · ' + effects.length + ' / 16부위',
-          table(
-            ['부위', '장비', '등급', '아이템 레벨', '재련 티어', '재련 단계', '연마 단계', '마력 주입 위상'],
-            rows,
-          ),
-        ) +
-        detail(
-          '부위별 연마 · 마력 주입 효과',
-          (effects.length
-            ? table(['부위', '연마 옵션', '마력 주입 효과'], effects)
-            : note('확인된 장비가 없습니다.')) +
-            note(
-              '전투정보실 툴팁 기준입니다. 효과가 표시되지 않은 칸은 —로 표시하며, 단계가 확인되지 않으면 0으로 간주하지 않습니다.',
-            ),
-        ) +
-        note(
-          '장비 연마는 최대 5단계까지 확정 성장하며 아이템 레벨이 오릅니다. 신규 장비에는 품질이 없습니다.',
-        ) +
-        detail(
-          '각인 · 개방 시 레벨 기준 ' + fmt(m.slots) + '슬롯',
-          tags(
-            m.books.map((b) =>
-              [
-                b.grade,
-                b.name,
-                b.level == null ? '' : 'Lv. ' + fmt(b.level),
-                b.enhanceLevel == null ? '' : '슬롯 +' + fmt(b.enhanceLevel),
-                b.description,
-              ]
-                .filter(Boolean)
-                .join(' '),
-            ),
-          ) +
-            note(
-              '기본 유물 0단계 · 각인 슬롯 0~7단계. 빈 슬롯에는 추가 효과가 없습니다. 어빌리티 스톤 효과는 합산하지 않습니다.',
-            ),
-        ) +
-        detail(
-          '보석 · 피해와 가속',
-          (m.gems.length
-            ? table(
-                ['스킬', '슬롯', '보석', '레벨'],
-                m.gems.map((g) => [esc(g.skill), g.slot, esc(g.name || '—'), fmt(g.level)]),
-              )
-            : note('확인된 장착 보석이 없습니다.')) +
-            note(
-              '피해 슬롯은 피해·무력화·지원 스킬의 지원 효과, 가속 슬롯은 쿨타임 감소·시전 속도에 적용됩니다. 기본 공격력은 공통입니다.',
-            ),
-        ) +
-        detail(
-          '카드 · 대표 효과',
-          note(
-            '공식 API에서 카드 조회가 종료됐습니다. 보유 카드의 유사한 대표 효과 중 가장 강한 하나만 적용됩니다. 1부 장착 세트와 스킬 룬 효과는 제외했습니다.',
-          ),
-        ),
-    )
   );
 }
 
@@ -373,8 +261,7 @@ export function renderPart2(root, data, route) {
           ? '<section id="statOptimizer"></section>'
           : page === 'combat'
             ? skillTable(data)
-            : loadout(data) + detail('장비 상세 표와 계산 기준', overview(m))) +
-    (['combat','nodes','simulator'].includes(page) ? '' : note('예상 전투력은 공식 수치와 다를 수 있습니다.'));
+            : loadout(data));
   for (const icon of root.querySelectorAll('.xpPassiveIcons button')) {
     icon.onclick = () => icon.focus({ preventScroll: true });
     const img = icon.querySelector('img');

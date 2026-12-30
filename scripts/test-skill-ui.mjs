@@ -138,6 +138,8 @@ async function verifyPart2(width) {
     assert.equal(await page.locator('#statOptimizer details,#statOptimizer input,#opt-best').count(),0);
     assert.match(await page.locator('#opt-results h3').innerText(),/지분 미확인/);
     assert.match(await page.locator('#opt-core option:checked').innerText(),/장착/);
+    assert.equal(await page.locator('.critHead strong').innerText(),'22.7%');
+    assert.match(await page.locator('.critPanel').innerText(),/아드레날린/);
     const hawk=structuredClone(dealer);
     hawk.profile.CharacterName='코어표본';
     hawk.profile.CharacterClassName='호크아이';
@@ -151,11 +153,18 @@ async function verifyPart2(width) {
     await core.waitFor({timeout:5000});
     assert.match(await core.locator('option:checked').textContent(),/장착 · 222/);
     const initial=await ranks.allTextContents();
+    const crit=page.locator('.critPanel');
+    const lastRank=await ranks.last().boundingBox();
+    assert.ok((await crit.boundingBox()).y >= lastRank.y + lastRank.height, '치적 내역은 추천 5위 아래에 표시');
+    await crit.locator('summary').click();
+    assert.match(await crit.innerText(),/확정 치명/);
+    const breakdown=await crit.innerText();
     assert.equal(initial.length,5);
     assert.match(await page.locator('#opt-results h3').innerText(),/표본 지분/);
     const labels=await core.locator('option').allTextContents();
     await core.selectOption({index:labels.findIndex(t=>t.startsWith('311'))});
     assert.notDeepEqual(await ranks.allTextContents(),initial);
+    assert.equal(await crit.innerText(),breakdown);
     await core.selectOption({index:0});
     assert.deepEqual(await ranks.allTextContents(),initial);
     assert.ok(await page.locator('.coreRanks .p2Table').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -211,19 +220,17 @@ async function verifyPart2(width) {
       assert.ok(await page.getByText('크로체',{exact:true}).isVisible());
       assert.equal(await page.locator('.xpRecords a').getAttribute('href'),pagePath({page:'character',name:'다른표본'}));
     } else assert.ok(await page.locator('.xpRecords').isHidden());
-    await panel.getByText('장비 상세 표와 계산 기준',{exact:true}).click();
-    await panel.getByText(/^장착 정보 ·/).click({timeout:3000});
-    const gearRow = panel.locator('tr').filter({hasText:'운명의 성물'});
-    assert.deepEqual((await gearRow.locator('td').allTextContents()).slice(-4),['—','—','2','4']);
-    await panel.getByText('부위별 연마 · 마력 주입 효과',{exact:true}).click({timeout:3000});
-    assert.ok(await panel.locator('table').getByText('기본 공격력 +1080',{exact:true}).isVisible());
-    for (const label of ['신속 16P','슬롯 +6','11레벨 성휘의 보석','10레벨 광휘의 보석']) {
-      assert.ok((await panel.textContent()).includes(label),label);
-    }
-    assert.equal(await panel.locator('tr').filter({ hasText:'11레벨 성휘의 보석' }).locator('td').last().textContent(),'11');
+    assert.equal(await panel.getByText(/장비 상세 표와 계산 기준|예상 전투력은 공식 수치와/).count(),0);
+    const notice=await page.locator('#lostarkNoticeCardTop').boundingBox();
+    const form=await page.locator('#searchForm').boundingBox();
+    assert.ok(notice && form && notice.y+notice.height<=form.y);
+    assert.ok(await panel.locator('.xpPiece [title="운명의 성물"]').count());
+    assert.ok(await panel.locator('.xpPiece').filter({hasText:'기본 공격력 +1080'}).count());
+    assert.ok(await panel.locator('.xpGemStep').filter({hasText:'10 → 11'}).count());
     assert.equal(new URL(page.url()).search,'');
     await page.locator('#characterNodesLink').click();
     assert.equal(await page.locator('#opt-role, .optControls, #p2-current').count(),0);
+    assert.equal(await page.locator('.critHead strong').innerText(),'2.7%');
     const result = page.locator('#opt-results');
     const measured = page.locator('#opt-measured'), ideal = page.locator('#opt-theoretical');
     assert.equal(await page.locator('#opt-support > .p2Inputs input').count(),3);

@@ -1,4 +1,5 @@
 import { coreChoices, coreRanking } from './core-optimizer.js';
+import { currentCritBreakdown } from './dealer-stats.js';
 import { STAT_NAMES, optimizerProfile, rankSupport } from './stat-optimizer.js';
 import { specRate, supportProjection, castMix } from './support-identity.js';
 
@@ -353,6 +354,22 @@ function timingTable(m,{current,best,fixedScore}) {
     (linked?' † 연계 스킬을 쿨마다 사용해 남은 시간을 줄인 추정치입니다.':'')+'</p>';
 }
 
+function critPanel(model) {
+  const detail = currentCritBreakdown(model);
+  if (!detail) return '<div class="critPanel">치명타 적중률 · 툴팁 미확인</div>';
+  const {rate,excess,rows,local} = detail;
+  const line = (name,note,value) =>
+    '<div class="critLine"><dt>'+esc(name)+(note?' <small>'+esc(note)+'</small>':'')+'</dt><dd>'+value+'</dd></div>';
+  const individual = local.length ? '<details class="critLocal"><summary>스킬별 추가 효과 · 합산 제외</summary><dl>'+
+    local.map(s=>line(s.name,'',s.forced?'확정 치명':'+'+fmt(s.crit)+'%p')).join('')+'</dl></details>' : '';
+  return '<aside class="critPanel" aria-label="현재 특성의 치명타 적중률">'+
+    '<div class="critHead">치명타 적중률<strong>'+fmt(rate)+'%</strong></div>'+
+    '<div class="critBasis">현재 특성 · '+(rows.some(r=>r.note==='최대 중첩')?'최대 중첩 시':'적용 효과 기준')+
+    (excess>=0.005?'<span>초과 '+fmt(excess)+'%p</span>':'')+'</div>'+
+    '<dl>'+rows.map((r,i)=>line(r.name,r.note,(i?'+':'')+fmt(r.value)+(i?'%p':'%'))).join('')+'</dl>'+
+    individual+'</aside>';
+}
+
 function mountDealer(root, model, data, icons) {
   const choices = coreChoices(model,data.arkGrid?.Slots);
   const html = choices.map(({code,label,equipped,alias},i) =>
@@ -361,7 +378,7 @@ function mountDealer(root, model, data, icons) {
   root.innerHTML = '<h2>전투 특성 최적화 <small>'+esc(model.job)+' · '+esc(model.style)+'</small></h2>'+
     '<div class="coreRanks"><label for="opt-core">질서 코어</label>'+
     '<select id="opt-core">'+html+'</select>'+
-    '<div id="opt-results" aria-live="polite"></div></div>';
+    '<div id="opt-results" aria-live="polite"></div></div>'+critPanel(model);
   const select = root.querySelector('#opt-core');
   const out = root.querySelector('#opt-results');
   function draw() {
@@ -398,7 +415,7 @@ export function mountOptimizer(root, data) {
     ' · ' +
     esc(m.style) +
     '</small></h2>' +
-    optimizerLayout(m);
+    optimizerLayout(m) + critPanel(m);
   const get = (id) => root.querySelector('#opt-' + id);
   const num = (id) => get(id).valueAsNumber;
   const out = get('results');

@@ -37,13 +37,16 @@ export function statClassEffects(job, learned) {
   const value = (text,re) => Number(text.match(re)?.[1] ?? 0);
   const result = { crit:0, speed:0, cooldown:0 };
   if (job==='브레이커') {
+    result.critName='전면전';
     result.crit=value(find('전면전'),/^치명타 적중률이 ([\d.]+)% 증가/);
     result.speed=value(find('수라의 길'),/투기\s*:\s*이동속도가 ([\d.]+)% 증가/);
     const hit=find('치명적인 주먹').match(/수라결 기본 공격은 모든 치명타 발생 확률 1(?:\.0+)?%\s*당 적에게 주는 피해량이 ([\d.]+)% 증가.*최대 ([\d.]+)%/);
     if (hit) result.asura={name:'수라결 기본 공격',perCrit:+hit[1],cap:+hit[2]};
   }
-  if (job==='가디언나이트')
+  if (job==='가디언나이트') {
+    result.critName='깨어나는 힘';
     result.crit=value(find('깨어나는 힘'),/(?:^|다\.)\s*치명타 적중률이 ([\d.]+)% 증가/);
+  }
   if (job==='아르카나')
     result.cooldown=value(find('황제의 칙령'),/각성기를 제외한 스킬의 재사용 대기시간이 ([\d.]+)% 감소/);
   return result;
@@ -54,7 +57,10 @@ export function statClassEffects(job, learned) {
 export function statScope(job,style,learned,identity,base,spec) {
   const text=name=>learned.find(row=>row.name===name)?.text??'';
   const read=(name,re)=>Number(text(name).match(re)?.[1]??0);
-  const crit=name=>read(name,/(?:^|다\.)\s*치명타 적중률이 ([\d.]+)% 증가/);
+  function setCrit(name, pattern=/(?:^|다\.)\s*치명타 적중률이 ([\d.]+)% 증가/) {
+    trait.critName=name;
+    trait.crit=read(name,pattern);
+  }
   const damage=name=>read(name,/치명타 피해(?:량이|가) ([\d.]+)% 증가/);
   const trait={...base,damage:0};
   const other=[];
@@ -64,12 +70,12 @@ export function statScope(job,style,learned,identity,base,spec) {
   const row=style?.trim();
   if(job==='가디언나이트') {
     if(row==='드레드 로어') {
-      trait.crit=crit('완전 연소');
+      setCrit('완전 연소');
       scope=group('일반 스킬',{damage:damage('할버드의 대가')});
     } else if(row==='업화의 계승자') scope=separate('인페르노 버스트');
   }
   if(job==='발키리' && row==='빛의 기사') {
-    trait.crit=crit('연결되는 빛');
+    setCrit('연결되는 빛');
     const light=text('성검 개방').match(/발생 확률 1(?:\.0+)?%\s*당 적에게 주는 피해량이 ([\d.]+)%\s*,.*종언의 빛.*피해량이 ([\d.]+)% 증가.*각각 최대 ([\d.]+)%\s*,\s*([\d.]+)%/);
     if(light) {
       trait.perCrit=+light[1];trait.cap=+light[3];
@@ -77,18 +83,18 @@ export function statScope(job,style,learned,identity,base,spec) {
     }
   }
   if(job==='홀리나이트' && row==='심판자') trait.speed=read('신의 기사',/신의 기사\s*:\s*이동 속도가 ([\d.]+)% 증가/);
-  if(job==='기공사') trait.crit=crit('무상진결');
-  if(job==='스카우터') trait.crit=crit('코어 인챈트');
-  if(job==='스트라이커') trait.crit=crit('체술 강화');
-  if(job==='도화가') trait.crit=crit('회귀');
-  if(job==='데모닉') trait.crit=crit('잠식 제어');
-  if(job==='차원술사') trait.crit=crit('가속 강화');
+  if(job==='기공사') setCrit('무상진결');
+  if(job==='스카우터') setCrit('코어 인챈트');
+  if(job==='스트라이커') setCrit('체술 강화');
+  if(job==='도화가') setCrit('회귀');
+  if(job==='데모닉') setCrit('잠식 제어');
+  if(job==='차원술사') setCrit('가속 강화');
   if(job==='배틀마스터' && row==='초심') {
-    trait.crit=read('공수래',/기본 치명타 적중률이 ([\d.]+)% 증가/);
+    setCrit('공수래',/기본 치명타 적중률이 ([\d.]+)% 증가/);
     scope=group('일반 스킬',{damage:damage('치명적인 체술')});
   }
   if(job==='워로드' && row==='고독한 기사') {
-    trait.crit=crit('정교함');
+    setCrit('정교함');
     const lance=text('건랜스 수련').match(/확률 1(?:\.0+)?%\s*당 랜스 스킬의 피해량이 ([\d.]+)% 증가.*최대 ([\d.]+)%/);
     if(lance) scope=group('랜스 스킬',{perCrit:+lance[1],cap:+lance[2]});
   }
@@ -135,25 +141,25 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='디스트로이어' && row==='중력 수련') scope=separate('중력 가중 기본 공격·볼텍스 그래비티',{
     crit:read('중력 수련',/치명타 적중률이 ([\d.]+)% 증가/)+read('영역 강화',/중력 해방 모드에서 치명타 적중률이 ([\d.]+)% 증가/)});
   if(job==='기공사' && row==='역천지체') {
-    trait.crit=crit('운기행공');
+    setCrit('운기행공');
     scope=group('금강선공 중 공격',{damage:damage('날카로운 기공')});
   }
   if(job==='건슬링어' && row==='사냥의 시간') {
-    trait.crit=crit('라이플 숙련');
+    setCrit('라이플 숙련');
     scope=group('핸드건·라이플 스킬',{damage:damage('급소 전문가')});
   }
   if(job==='데빌헌터' && row==='전술 탄환') {
-    trait.crit=read('정밀 사격 훈련',/^치명타 적중률이 ([\d.]+)%/);
+    setCrit('정밀 사격 훈련',/^치명타 적중률이 ([\d.]+)%/);
     trait.damage=damage('정밀 사격 훈련');
   }
   if(job==='데모닉' && row==='멈출 수 없는 충동')
     scope=separate('악마화 중 공격',{crit:read('혼돈 강화',/악마화 중 치명타 적중률이 ([\d.]+)% 증가/)});
   if(job==='호크아이' && row==='두 번째 동료')
     scope=separate('실버호크 스킬',{crit:read('매 사냥',/실버호크 스킬의 치명타 적중률이 ([\d.]+)% 증가/)});
-  if(job==='인파이터' && row==='충격 단련') trait.crit=crit('치명적인 투지');
+  if(job==='인파이터' && row==='충격 단련') setCrit('치명적인 투지');
   if(job==='스트라이커' && row==='일격필살') scope=group('오의 스킬',{damage:damage('치명적인 오의')});
-  if(job==='차원술사' && row==='공간 검사') trait.crit=crit('분침 강화');
-  if(job==='소울이터' && row==='만월의 집행자') trait.crit=crit('영혼친화력');
+  if(job==='차원술사' && row==='공간 검사') setCrit('분침 강화');
+  if(job==='소울이터' && row==='만월의 집행자') setCrit('영혼친화력');
   if(job==='환수사' && row==='야성') scope=group('둔갑 스킬',{crit:read('깨어난 잠재력',/둔갑 스킬 치명타 적중률이 ([\d.]+)% 증가/)});
   if(job==='창술사' && row==='절제') scope=group('난무 스킬',{damage:damage('치명적인 베기')});
   if(job==='기상술사' && row==='이슬비' && text('단련')) {
@@ -164,7 +170,7 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='브레이커' && row==='권왕파천무') scope=separate('권왕십이식 · 낙화',{
     crit:read('권왕파천무',/낙화. 스킬의 치명타 적중률이 ([\d.]+)% 증가/)});
   if(job==='바드' && row==='진실된 용맹') {
-    trait.crit=read('마에스트로',/치명타 적중률이 ([\d.]+)% 증가/);
+    setCrit('마에스트로',/치명타 적중률이 ([\d.]+)% 증가/);
     trait.damage=damage('격노의 악장');
   }
   if(job==='블래스터' && row==='화력 강화') trait.damage=damage('오버히트');

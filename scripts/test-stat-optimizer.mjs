@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {currentCritBreakdown} from '../public/dealer-stats.js';
 import {STAT_NAMES,allocations,optimizerProfile,rankStats,rankSupport} from '../public/stat-optimizer.js';
 
 const all = [...allocations()];
@@ -130,6 +131,20 @@ const theory=optimize({});
 assert.equal(theory.count,153);
 assert.deepEqual(theory.rows[0].allocation,[14,0,16,2]);
 near(theory.applied.crit,51.61);
+const stacked=structuredClone(arcana);
+stacked.skills.push({Name:'스트림 오브 엣지',Tripods:[
+  {IsSelected:true,Tooltip:'적중 시 마다 아르카나의 치명타 적중률이 3.0 초간 5.5% 씩 최대 27.6% 까지 증가한다.'},
+  {IsSelected:false,Tooltip:'아르카나의 치명타 적중률이 최대 95% 증가한다.'}
+]},{Name:'보조 스킬',Tripods:[{IsSelected:true,Tooltip:'치명타 저항률이 5초간 7% 감소한다.'}]});
+const arcModel=optimizerProfile(stacked);
+const critInfo=currentCritBreakdown(arcModel);
+near(critInfo.rate,22.61+20+9+27.6);
+assert.deepEqual(critInfo.rows.map(r=>r.name),['자치적','아드레날린','리턴','스트림 오브 엣지']);
+assert.equal(critInfo.local[0].crit,40);
+assert.deepEqual(rankStats(arcModel,options).rows,theory.rows);
+assert.equal(currentCritBreakdown({...arcModel,crit:undefined}),null);
+assert.equal(currentCritBreakdown({...arcModel,crit:NaN}),null);
+assert.equal(currentCritBreakdown({...arcModel,crit:0}).rows[0].value,0);
 near(theory.applied.critical,277.5);
 near(theory.applied.captain,1+0.48*0.3078);
 near(theory.rows[0].score,(1+(22.61*1432/632+29)*.01775)/(1+.5161*1.775)*(1+236*.000286)/(1+1036*.000286));
@@ -156,6 +171,11 @@ const sura=optimizerProfile(breaker);
 const punch=rankStats(sura,{...options,shares:[100],extra:90});
 near(punch.applied.skills[0],(1+1.3261*1.52)*3);
 assert.equal(sura.dealer.passive.crit,15);
+const asuraCrit=currentCritBreakdown({...sura,crit:65.71});
+assert.equal(asuraCrit.rate,100);
+near(asuraCrit.excess,0.71);
+assert.equal(asuraCrit.rows[1].name,'전면전');
+near(currentCritBreakdown({...sura,crit:65}).excess,0);
 breaker.arkPassive.Styles[0].IsLearned=false;
 assert.equal(optimizerProfile(breaker).dealer.passive.crit,0);
 breaker.profile.CharacterClassName='아르카나';

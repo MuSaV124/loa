@@ -325,9 +325,6 @@ body[data-site-page='home'] #characterName::placeholder {
   letter-spacing: 0.07em;
   color: var(--pick-muted);
 }
-body.part2Mode #lostarkNoticeCardTop {
-  order: 3;
-}
 .pickFooter {
   order: 4;
 }
@@ -1612,6 +1609,32 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
   .optPoints { gap:2px; }
   .optPoints strong { font-size:13px; }
   .optPoints > span { font-size:10px; }
+}
+.critPanel {
+  min-width:0; padding:16px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:12px; font-size:13px; font-variant-numeric:tabular-nums;
+}
+#statOptimizer > .critPanel { margin-top:16px; }
+.critHead, .critBasis, .critLine { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.critHead { font-size:15px; font-weight:700; }
+.critHead strong { color:var(--mint); font-size:22px; }
+.critBasis, .critLine small { color:var(--pick-muted); font-size:12px; }
+.critBasis { margin-top:3px; flex-wrap:wrap; }
+.critBasis span { color:var(--gold); }
+.critPanel dl { margin:12px 0 0; border-top:1px solid var(--line); padding-top:6px; }
+.critLine { padding-top:9px; }
+.critLine dt { min-width:0; overflow-wrap:anywhere; position:relative; padding-left:15px; }
+.critLine dt::before {
+  content:''; position:absolute; left:1px; top:4px; height:7px; width:6px;
+  border:solid var(--pick-muted); border-width:0 0 1px 1px;
+}
+.critLine small { display:inline-block; }
+.critLine dd { margin:0; white-space:nowrap; font-weight:650; color:var(--pick-blue); }
+#statOptimizer .critLocal { margin:14px 0 0; padding-top:10px; }
+#statOptimizer .critLocal summary { font-size:12px; color:var(--pick-muted); margin:0; }
+.critLocal dl { margin:0; border:0; padding:0; }
+@media(max-width:880px) {
+  .critPanel { padding:12px; }
 }
 #statOptimizer .coreRanks { min-width:0; margin-top:16px; }
 .coreRanks > label { display:block; margin-bottom:6px; font-size:13px; color:var(--pick-muted); }
