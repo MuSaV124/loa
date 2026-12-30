@@ -1670,6 +1670,25 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 #opt-core { width:100%; max-width:100%; min-width:0; height:44px; padding:0 12px; text-overflow:ellipsis; }
 #statOptimizer .coreRanks h3 { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:20px 0 10px; font-size:16px; }
 .coreRanks h3 small { color:var(--pick-muted); font-size:12px; font-weight:500; }
+#statOptimizer .shareEditor { margin:16px 0; min-width:0; }
+#statOptimizer .shareHead, #statOptimizer .shareInfo { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+#statOptimizer .shareHead strong { margin-right:auto; font-size:14px; }
+#statOptimizer .shareEditor button { font-size:13px; min-height:32px; padding:4px 9px; background:var(--pick-card); color:var(--pick-purple-text); border:1px solid var(--line); border-radius:8px; }
+#statOptimizer .shareEditor button:disabled { opacity:.5; }
+#statOptimizer .shareRow { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) minmax(96px,20%) auto; margin-top:7px; }
+#statOptimizer .shareRow label:last-child { grid-column:2/-1; }
+#statOptimizer .shareRow select, #statOptimizer .shareRow input { width:100%; min-width:0; height:42px; padding:0 10px; font-size:14px; text-overflow:ellipsis; }
+#statOptimizer .shareRow label { display:flex; gap:6px; align-items:center; margin:0; min-width:0; color:var(--pick-muted); font-size:13px; }
+#statOptimizer .shareRow input { text-align:right; font-variant-numeric:tabular-nums; }
+#statOptimizer .shareRow button { font-size:18px; min-width:36px; }
+#statOptimizer .shareInfo { margin-top:8px; font-size:12px; color:var(--pick-muted); row-gap:4px; }
+#share-rest { margin-left:auto; white-space:nowrap; }
+#statOptimizer .shareError { color:var(--pick-purple-text); font-size:14px; }
+@media(max-width:600px) {
+  #statOptimizer .shareRow { gap:5px; grid-template-columns:minmax(0,1fr) 90px auto; }
+  #statOptimizer .shareRow select, #statOptimizer .shareRow input { font-size:13px; padding-inline:5px; }
+  #statOptimizer .coreRanks h3 { flex-wrap:wrap; }
+}
 #statOptimizer .optTopTable table { width:100%; min-width:0; table-layout:fixed; font-variant-numeric:tabular-nums; }
 #statOptimizer .optTopTable :is(th,td) { text-align:center; padding:13px 2px; }
 #statOptimizer .optTopTable th:first-child { width:11%; }

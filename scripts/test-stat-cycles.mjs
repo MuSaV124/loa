@@ -43,8 +43,8 @@ near(rankStats(model,{...config,minimum:model.points}).rows[0].score,1);
 const unknown=structuredClone(data);
 unknown.arkPassive.Styles.shift();
 const estimated=rankStats(optimizerProfile(unknown),config);
-assert.ok(estimated.projection.fixedScore<estimated.rows[0].score);
-near(estimated.rows[0].score/estimated.projection.fixedScore,.7688/(1-.2312*1677/1077));
+// Missing resource evidence must not turn the whole identity into ordinary cooldown DPS.
+near(estimated.rows[0].parts[2],1);
 const noGem=structuredClone(data);
 delete noGem.skills[1].HasteGem;
 assert.notEqual(rankStats(optimizerProfile(noGem),config).rows[0].score,best.rows[0].score);
@@ -65,4 +65,25 @@ const calc=timingCalculator({dealer:{timing:reaper},cdr:0});
 near(calc.current.skills[1].time,16);
 near(calc.at(20).skills[1].time,16/(1+2/6.4));
 assert.ok(calc.ratios(20).special>1.25);
+const hawk=example('죽음의 습격',[skill('활 공격','활',10),{...skill('데들리 애로우','활',1),SkillType:102}],
+  '데들리 애로우를 제외한 활 스킬 사용 시 애로우 게이지를 20.0% 획득한다.','호크아이');
+near(projectTiming(hawk,20).period,40);
+hawk.rows.find(x=>x.name==='데들리 애로우').type=0;
+near(projectTiming(hawk,20).period,40);
+hawk.rule.conversion=true;
+near(projectTiming(hawk,20).period,0);
+near(timingCalculator({dealer:{timing:hawk},cdr:0}).ratios(20).special,1);
+const light={profile:{CharacterClassName:'발키리'},arkPassive:{Title:'빛의 기사'},
+  skills:[skill('A','정의',10),skill('B','성휘',10)],arkGrid:{Slots:[
+    {Name:'질서의 해 코어 : 종언',Point:14,Tooltip:"[14P] '운명' 발동 시 빛 게이지가 회복된다. 동일하게 회복된다."},
+    {Name:'질서의 달 코어 : 종언의 기사',Point:14,Tooltip:"[14P] 빛의 기사 사용 시 '운명'이 발동한다."},
+  ]}};
+const lightPeriod=()=>projectTiming(statTimings(light,[{name:'빛의 기사',
+  text:'정의 스킬 또는 성휘 스킬 사용 시 빛 게이지가 회복되며, 15회 사용으로 100.0%가 된다.'}]),20).period;
+near(lightPeriod(),56);
+light.arkGrid.Slots[0].Point=13;
+near(lightPeriod(),60);
+light.arkGrid.Slots[0].Point=14;
+light.arkGrid.Slots[1].Tooltip='';
+near(lightPeriod(),60);
 console.log('Skill cooldowns, equipped tripods, gem slots, gauge sources and linked skills passed');

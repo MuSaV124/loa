@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { engravings } from '../public/home-ranking-data.js';
 import { optimizerProfile,rankStats,rankSupport,compareStatShares,STAT_NAMES } from '../public/stat-optimizer.js';
 import { dealerSettings } from '../public/dealer-stats.js';
-import { coreChoices,coreRanking } from '../public/core-optimizer.js';
+import { coreChoices,coreRanking,shareOptions } from '../public/core-optimizer.js';
+import { dealerCycles } from '../public/dealer-cycles.js';
 import { coreIndex,observations } from '../public/core-observations.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,actual+' vs '+expected);
@@ -19,6 +20,7 @@ function sample(job,style,passives={},spec=[]) {
 }
 assert.equal(engravings.length,58);
 assert.equal(Object.keys(coreIndex).length,58);
+assert.deepEqual(Object.keys(dealerCycles).sort(),Object.keys(coreIndex).sort());
 const seen=new Set();
 for (const [style,code,target,rows] of observations) {
   const id=style+code;
@@ -39,6 +41,21 @@ for(const {job,name} of engravings) {
   const m=sample(job,name);
   assert.equal(m.role,'dealer',name);
   const catalog=coreIndex[name];
+  const policy=dealerCycles[name];
+  assert.ok(policy.limit);
+  // Synthetic 2부 fixture, rates and observed shares are percentages.
+  const probe=sample(job,name);
+  probe.dealer.timing.rows.push({name:'표본 공격',category:'[일반 스킬]',type:0,seconds:14,damageGem:true});
+  for (const code of catalog.codes) {
+    const opts=shareOptions(probe,code);
+    assert.ok(opts.includes('표본 공격'),name);
+    const inputs=opts.slice(0,2).map((name,i)=>({name,value:i===0?61.25:38.75}));
+    const test=coreRanking(probe,code,inputs.slice(0,1));
+    assert.equal(test.status,'직접 입력');
+    assert.equal(test.applied[0].value,61.25);
+    assert.equal(test.result.rows.length,5,name);
+    assert.ok(test.result.rows.every((r,i,a)=>r.allocation.reduce((x,y)=>x+y)===32 && Number.isFinite(r.score) && (!i||a[i-1].score>=r.score)));
+  }
   assert.equal(catalog.job,job);
   assert.equal(catalog.names.length,9);
   assert.ok(catalog.codes.length>0);
@@ -79,6 +96,17 @@ const sura=sample('브레이커','수라의 길',{
 assert.equal(sura.damage.length,0);
 assert.equal(coreRanking(sura,'322').applied.length,0);
 assert.deepEqual(coreRanking(sura,'322').result.rows,rankStats(sura,base).rows);
+const input=(value,name='수라결 기본 공격')=>({name,value});
+assert.equal(shareOptions(sura,'322')[0],'수라결 기본 공격');
+for(const v of [-1,NaN,Infinity,100.01,'50',null]) assert.equal(coreRanking(sura,'322',[input(v)]).result.rows.length,0);
+for(const v of [0,50.25,100]) assert.deepEqual(coreRanking(sura,'322',[input(v)]).result.rows,rankStats(sura,{...base,shares:[v]}).rows);
+assert.match(coreRanking(sura,'322',[input(2),input(3)]).result.reason,/같은/);
+assert.match(coreRanking(sura,'322',[input(50,'다른 스킬')]).result.reason,/현재/);
+const ruler=sample('브레이커','권왕파천무',{'권왕십이식 : 풍랑':"'권왕십이식 : 풍랑' 스킬의 치명타 적중률이 15.0% 증가한다."});
+assert.deepEqual(ruler.dealer.skills.map(s=>s.crit),[0,15]);
+const rulerRows=coreRanking(ruler,'331',[input(34.63,'권왕십이식 · 낙화'),input(14.81,'권왕십이식 · 풍랑')]);
+assert.equal(rulerRows.applied.length,2);
+assert.equal(rulerRows.result.rows.length,5);
 const hawkSample=sample('호크아이','죽음의 습격',{
   '날카로운 화살':'치명타 발생 확률 1%당 데들리 애로우의 치명타 피해량이 1% 증가하며 항상 치명타',
 });
@@ -116,6 +144,9 @@ fist.dealer.skills.push({name:'난타연권',damage:5});
 fist.dealer.timing.rows.push({name:'난타연권',type:0,seconds:12,category:'[기력 스킬]'},
   {name:'일망 타진',type:0,seconds:8,category:'[충격 스킬]'});
 const weighted=coreRanking(fist,'111');
+assert.match(coreRanking(fist,'111',[input(20,'기력 스킬'),input(10,'난타연권')]).result.reason,/묶음/);
+const pair=coreRanking(fist,'111',[input(20,'난타연권'),input(10,'일망 타진')]);
+assert.deepEqual(pair.result.rows,rankStats({...fist,dealer:{...fist.dealer,skills:[{name:'난타연권',damage:35},{name:'일망 타진',crit:10}]}},{...base,shares:[20,10]}).rows);
 assert.deepEqual(weighted.applied.map(s=>s.value),[15.37,3.02]);
 near(weighted.result.applied.skills.at(-2),1+0.6571*1.35);
 near(weighted.result.applied.skills.at(-1),1+0.7571);

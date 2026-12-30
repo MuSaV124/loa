@@ -15,7 +15,8 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   const books=data.part2?.books??[];
   const book=(name,re)=>read(books.find(x=>x.name===name)?.description,re);
   const learned=(data.arkPassive.Styles??[]).filter(x=>x.IsLearned).map(x=>({name:x.Name,text:passiveText(x)}));
-  const identity=(data.skills??[]).filter(s=>s.SkillType===102 && s.DamageGem).map(s=>s.Name);
+  const identitySkills=(data.skills??[]).filter(s=>Number(s.SkillType)===102);
+  const identity=identitySkills.filter(s=>s.DamageGem).map(s=>s.Name);
   const {trait:passive,scope,other}=statScope(job,data.arkPassive.Title,learned,identity,statClassEffects(job,learned),spec);
   const adrenaline=book('아드레날린',/치명타 적중률이 (?:추가로 )?([\d.]+)%/);
   const keen=book('예리한 둔기',/치명타 피해(?:량이|가) ([\d.]+)%/);
@@ -50,7 +51,8 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       skills.push(skill);
     }
   }
-  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing};
+  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing,identity,
+    identityNames:identitySkills.map(s=>s.Name)};
 }
 
 // Full stacks for current or proposed stats, separate from the rotation-weighted ranking.
@@ -146,7 +148,7 @@ export function dealerCalculator(m,c) {
       hit+=part;
       const skill=d.skills[i];
       const own=byName?.get(skill.name);
-      const multiplier=skill.separate?gated:own==null?regular:1+(own-1)*c.rotation/100;
+      const multiplier=skill.fixedCycle?1:skill.separate?gated:own==null?regular:1+(own-1)*c.rotation/100;
       weighted+=part*multiplier;
     }
     return {hit,cycle:weighted/hit,captain:next.captain/current.captain};

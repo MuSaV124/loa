@@ -167,8 +167,12 @@ export function statScope(job,style,learned,identity,base,spec) {
     other.push(group('단련 · 기상 사용 후',{damage:read('단련',/치명타 피해량이 [\d.]+\s*초간 ([\d.]+)% 증가/)}));
   }
   if(job==='서머너' && row==='넘치는 교감') scope=separate('소환 스킬',{crit:read('교감 강화',/소환 스킬의 치명타 적중률이 ([\d.]+)% 증가/)});
-  if(job==='브레이커' && row==='권왕파천무') scope=separate('권왕십이식 · 낙화',{
-    crit:read('권왕파천무',/낙화. 스킬의 치명타 적중률이 ([\d.]+)% 증가/)});
+  if(job==='브레이커' && row==='권왕파천무') {
+    scope=separate('권왕십이식 · 낙화',{crit:read('권왕파천무',/낙화. 스킬의 치명타 적중률이 ([\d.]+)% 증가/)});
+    const wave=learned.find(x=>/^권왕십이식\s*:\s*풍랑$/.test(x.name));
+    if(wave) other.push(separate('권왕십이식 · 풍랑',{
+      crit:Number(wave.text.match(/풍랑['’]? 스킬의 치명타 적중률이 ([\d.]+)% 증가/)?.[1]??0)}));
+  }
   if(job==='바드' && row==='진실된 용맹') {
     setCrit('마에스트로',/치명타 적중률이 ([\d.]+)% 증가/);
     trait.damage=damage('격노의 악장');
@@ -207,7 +211,25 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='스카우터' && row==='진화의 유산') scope=separate('싱크 스킬');
   if(job==='블레이드' && ['버스트','잔재된 기운'].includes(row)) scope=separate('블레이드 버스트');
   if(job==='아르카나' && row==='황제의 칙령' && identity.includes('황제')) scope=separate('황제');
+  if(job==='기공사' && row==='무상신공') scope=separate('무상신공');
+  if(job==='기공사' && row==='역천지체' && scope) scope.separate=true;
+  if(job==='환수사' && row==='환수 각성' && scope) scope.separate=true;
+  if(job==='스트라이커' && row==='일격필살' && scope) scope.separate=true;
+  if(job==='브레이커' && row==='수라의 길' && !scope) scope=separate('수라결 기본 공격');
+  if(job==='발키리' && row==='빛의 기사' && !scope) scope=separate('종언의 빛');
+  if(job==='호크아이' && row==='죽음의 습격' && !scope) scope=separate('데들리 애로우');
+  if(job==='서머너' && row==='상급 소환사')
+    other.push(separate('고대의 정령 스킬',{crit:scope?.crit??0}));
   if(!scope && identity.length) scope=separate(identity.length===1?identity[0]:'보석 장착 아이덴티티 스킬');
+  // Only categories with an unconditional scope inherit the group modifier.
+  // Conditional windows (e.g. 마력 해방) must remain a separate observation.
+  const categories={
+    '핸드건 스킬':'[핸드건 스탠스]', '라이플 스킬':'[라이플 스탠스]',
+    '오의 스킬':'[오의]', '일반 스킬':'[일반 스킬]', '난무 스킬':'[난무 스킬]',
+    '루인 스킬':'[루인 스킬]', '둔갑 스킬':'[둔갑 스킬]', '소환 스킬':'[소환 스킬]',
+    '포격 스킬':'[포격 모드]', '악마화 중 공격':'[악마 스킬]', '랜스 스킬':'[랜스 스킬]',
+  };
+  for(const skill of [scope,...other]) if(skill && categories[skill.name]) skill.category=categories[skill.name];
   return {trait,scope,other};
 }
 

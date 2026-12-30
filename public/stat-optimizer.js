@@ -133,12 +133,6 @@ export function rankStats(model, config) {
   const first=rows[0];
   const bestCdr=first.stats[2]===values[2]?cdr:cdr*first.stats[2]/values[2];
   const projection=timing && {current:timing.current,best:timing.at(bestCdr)};
-  if(dealer && projection && !projection.current.period && model.dealer.skills.some((s,i)=>s.separate&&config.shares[i])) {
-    // Same points and damage shares, but a fixed identity period instead of the cooldown-only estimate.
-    const {normal,byName}=timing.ratios(bestCdr);
-    const fixed=effects.evaluate(first.stats,bestCdr,normal,1,byName);
-    projection.fixedScore=first.score*fixed.cycle/first.parts[2];
-  }
   if (dealer) return {count:rows.length,rows:rows.slice(0,5),rank,projection,applied:effects?.current};
   // At identical specialization and prowess, haste weakly dominates crit for these effects.
   const seen = new Set();

@@ -1,4 +1,5 @@
-import { coreChoices, coreRanking } from './core-optimizer.js';
+import { coreChoices, coreRanking, shareOptions } from './core-optimizer.js';
+import { cycleHint, dealerCycles } from './dealer-cycles.js';
 import { currentCritBreakdown } from './dealer-stats.js';
 import { STAT_NAMES, optimizerProfile, rankSupport } from './stat-optimizer.js';
 import { specRate, supportProjection, castMix } from './support-identity.js';
@@ -343,16 +344,14 @@ function readIdentity(m, get, num) {
   return { counts, shares, major, targetLevel: Number(get('targetCast').value) };
 }
 
-function timingTable(m,{current,best,fixedScore}) {
+function timingTable(m,{current,best}) {
   const time=n=>fmt(n)+'초';
   const pair=(a,b)=>time(a)+' → '+time(b);
   const conditional=current.skills.some(s=>s.conditional);
-  const scope=m.role==='dealer'&&m.dealer.skills.some(s=>s.separate);
   const note=current.period
     ? '<p class="hint">'+current.note+(current.alternatePeriod && current.alternatePeriod!==current.period
       ? ' · 적중 보너스 제외 시 '+pair(current.alternatePeriod,best.alternatePeriod):'')+'</p>'
-    : scope?'<p class="hint">별도 공격은 '+(current.group?'해당 계열':'일반')+' 스킬 사용 빈도에 비례한다고 가정합니다. 변신 시간과 게이지 제한은 제외합니다.'+
-      (fixedScore!=null?' 별도 공격 주기가 고정되면 같은 배분의 기대 피해는 현재 대비 '+delta(fixedScore)+'입니다.':'')+'</p>':'';
+    : '';
   const linked=current.skills.some(s=>s.refund);
   return note+'<div class="p2Table"><table><thead><tr><th>스킬</th><th>기본</th><th>트포 적용</th><th>가속</th><th>현재</th><th>추천</th></tr></thead><tbody>'+
     current.skills.map((s,i)=>'<tr><td>'+esc(s.name)+(s.conditional?' *':'')+(s.refund?' †':'')+'</td><td>'+time(s.base)+'</td><td>'+
@@ -376,6 +375,9 @@ function critPanel(model) {
     individual+'</div></details>';
 }
 
+// Keep edits separate per character, equipped core names and selected preset.
+// In-memory only: a tab switch is safe, no combat records are sent or stored on disk.
+const dealerEdits = new WeakMap();
 function mountDealer(root, model, data, icons) {
   const choices = coreChoices(model,data.arkGrid?.Slots);
   const html = choices.map(({code,label,equipped,alias},i) =>
@@ -384,17 +386,83 @@ function mountDealer(root, model, data, icons) {
   root.innerHTML = '<h2>전투 특성 최적화 <small>'+esc(model.job)+' · '+esc(model.style)+'</small></h2>'+
     '<div class="coreRanks"><label for="opt-core">질서 코어</label>'+
     '<select id="opt-core">'+html+'</select>'+
+    '<div class="shareEditor" hidden><div class="shareHead"><strong>주력기 딜 지분</strong>'+
+    '<button type="button" id="share-reset">초기화</button><button type="button" id="share-add">+ 주력기</button></div>'+
+    '<div id="share-rows"></div><div class="shareInfo"><span id="share-cycle"></span><span id="share-rest"></span></div></div>'+
     '<div id="opt-results" aria-live="polite"></div></div>'+critPanel(model);
   const select = root.querySelector('#opt-core');
   const out = root.querySelector('#opt-results');
+  const editor=root.querySelector('.shareEditor');
+  const rows=root.querySelector('#share-rows');
+  const add=root.querySelector('#share-add');
+  const reset=root.querySelector('#share-reset');
+  const cycle=root.querySelector('#share-cycle');
+  const rest=root.querySelector('#share-rest');
+  const drafts=dealerEdits.get(data)??new Map();
+  dealerEdits.set(data,drafts);
+  let code,options,defaults,draft;
   function draw() {
-    const {result,status,applied} = coreRanking(model,choices[select.selectedIndex].code);
-    const note = applied.length ? status+' 반영' : status+' · 기본 이론';
-    out.innerHTML = '<h3>추천 TOP 5 <small>'+note+'</small></h3>'+
-      (result.rows.length ? rankingTable(result,icons,model) : '<p role="status">'+esc(result.reason)+'</p>');
+    const manual=draft.filter(x=>x.value!==''||x.bad).map(x=>({name:x.name,value:x.bad?NaN:Number(x.value)}));
+    const {result,status,applied}=manual.length?coreRanking(model,code,manual):defaults;
+    const note=manual.length?status:applied.length?status+' 반영':status+' · 기본 이론';
+    const sum=applied.reduce((n,x)=>n+x.value,0);
+    reset.disabled=!manual.length && draft.length<=1 && draft[0]?.name===options[0];
+    add.disabled=draft.length>=options.length;
+    rest.textContent=!manual.length && applied.length>1?'표본 '+applied.length+'개':
+      applied.length?'기타 '+fmt(Math.max(0,100-sum))+'%':'';
+    cycle.textContent=result.reason?'':cycleHint(model,result,applied.filter(x=>x.value>0))||
+      (manual.length?'스킬 쿨타임 기준':'전투 분석기의 피해량 지분을 입력하세요.');
+    for(const [i,input] of Array.from(rows.querySelectorAll('input')).entries()) {
+      const preset=!manual.length && defaults.applied.length===1 && defaults.applied.find(x=>x.name===draft[i].name);
+      input.placeholder=preset?fmt(preset.value):'입력';
+    }
+    cycle.title=result.projection?.current.note||dealerCycles[model.style]?.limit||'';
+    out.innerHTML=result.rows.length?'<h3>추천 TOP 5 <small>'+esc(note)+' · 특화 고정</small></h3>'+
+      rankingTable(result,icons,model):'<p class="shareError" role="alert">'+esc(result.reason)+'</p>';
   }
-  select.onchange=draw;
-  draw();
+  function renderRows() {
+    rows.replaceChildren();
+    draft.forEach((entry,i)=>{
+      const line=document.createElement('div');
+      line.className='shareRow';
+      line.innerHTML='<select aria-label="주력기 '+(i+1)+'"></select>'+
+        '<label><input aria-label="딜 지분 '+(i+1)+'" type="number" min="0" max="100" step="any" inputmode="decimal">%</label>'+
+        (draft.length>1?'<button type="button" aria-label="주력기 '+(i+1)+' 삭제">×</button>':'');
+      const skill=line.querySelector('select');
+      for(const name of options) skill.add(new Option(name,name));
+      skill.value=entry.name;
+      const input=line.querySelector('input');
+      input.value=entry.value;
+      input.oninput=()=>{
+        entry.bad=input.validity.badInput;
+        entry.value=input.value;
+        draw();
+      };
+      skill.onchange=()=>{entry.name=skill.value;draw();};
+      if(draft.length>1) line.querySelector('button').onclick=()=>{
+        draft.splice(i,1);renderRows();
+      };
+      rows.append(line);
+    });
+    draw();
+  }
+  function loadCore(clear=false) {
+    code=choices[select.selectedIndex].code;
+    options=shareOptions(model,code);
+    defaults=coreRanking(model,code);
+    editor.hidden=!options.length;
+    draft=clear?null:drafts.get(code);
+    if(!draft) draft=options.length?[{name:options[0],value:''}]:[];
+    drafts.set(code,draft);
+    renderRows();
+  }
+  add.onclick=()=>{
+    const name=options.find(x=>!draft.some(s=>s.name===x));
+    if(name){draft.push({name,value:''});renderRows();rows.lastElementChild.querySelector('select').focus();}
+  };
+  reset.onclick=()=>loadCore(true);
+  select.onchange=()=>loadCore();
+  loadCore();
 }
 
 function optimizerLayout(m) {

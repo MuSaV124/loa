@@ -1,5 +1,12 @@
 # XXAPICK 계산 구조
 
+### 2026-12-30 딜러 주력기 지분과 아덴 주기
+
+- 기준 태그 `backup/pre-dealer-cycle-cefcb53`. [12월 23일 2부 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)와 [12월 24일 수련장 스탯 수정](https://lostark.game.onstove.com/News/Notice/Views/13631), [12월 25일](https://lostark.game.onstove.com/News/Notice/Views/13634) 및 [26일 임시 점검](https://lostark.game.onstove.com/News/Notice/Views/13636)·[긴급 점검](https://lostark.game.onstove.com/News/Notice/Views/13639), [30일 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13645)·[알려진 이슈](https://lostark.game.onstove.com/News/Notice/Views/13643)를 확인했다. 수련장 자원 회복 버튼 수정은 전투 중 초당 수급으로 반영하지 않는다.
+- [58개 직각의 적용 범위와 검증](dealer-cycles-2026-12-30.md). `public/dealer-cycles.js`와 `public/stat-cycles.js`는 충전 시간 추정 3개, 스킬군 회전율 10개, 아덴 사용 빈도 고정 21개, 일반 스킬 비교 24개를 구분한다. 주기 미확인 시 아덴 회전율의 기본값은 1이다.
+- `public/core-optimizer.js`, `public/class-damage-rules.js`, `public/dealer-stats.js`, `public/stat-optimizer.js`와 `public/stat-optimizer-view.js`에서 주력기별 지분을 직접 입력할 수 있다. 현재 특화는 고정하며 지분은 % 단위로 합계 100 이하만 허용한다. API·캐시 형식 변경은 없다.
+- Node 26에서 npm test 38개 묶음, npm run build, npm run test:ui 통과. 화면 58개 중 41개는 캐릭터 응답을 재생했고 17개는 합성 표본이다. 실제 전투에서의 주기·순위 검증은 하지 않았다.
+
 ### 2026-12-30 인벤 미확인 코어 73개 재조사
 
 - 기준 태그 `backup/pre-inven73-bd8edb5`. [12월 23일 2부 업데이트와 수정 사항](https://lostark.game.onstove.com/News/Notice/Views/13623) 이후 게시글을 [조합별 조사표](inven-core-shares-2026-12-30.md)에 정리했다. 게임 계수나 핫픽스 변경은 없다.

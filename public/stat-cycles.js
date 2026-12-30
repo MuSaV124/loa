@@ -1,4 +1,5 @@
 import { baseCooldownSeconds, parseCooldownRuleText } from './skill-effects.js';
+import { dealerCycles } from './dealer-cycles.js';
 
 const clean=x=>String(x??'').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ').trim();
 const read=(x,re)=>Number(clean(x).match(re)?.[1]??0);
@@ -44,7 +45,7 @@ export function statTimings(data,learned,global=0) {
     const type=Number(s.SkillType??info?.skillType??0);
     const chosen=s.Tripods?.some(t=>t.IsSelected);
     if(type===102 ? !(s.DamageGem||s.HasteGem||chosen) :
-       ![0,1].includes(type)||!(s.Level>1||chosen||s.Rune?.Name)) continue;
+       ![0,1].includes(type)||!(s.Level>1||chosen||s.Rune?.Name||s.DamageGem)) continue;
     const row=skillTiming(s,info);
     if(!row.cd) continue;
     let category='';
@@ -66,7 +67,7 @@ export function statTimings(data,learned,global=0) {
     if(style==='버스트' && s.Name==='데스 슬래쉬')
       extra=-read(passive('혼돈의 힘'),/데스 슬래쉬\s*의 재사용 대기시간이 ([\d.]+)\s*초 감소/);
     const seconds=(row.cd+extra)*factor(row.haste)*factor(reduction);
-    if(seconds>0) rows.push({...row,name:s.Name,type,category,seconds});
+    if(seconds>0) rows.push({...row,name:s.Name,type,category,seconds,damageGem:!!s.DamageGem});
   }
   const rule={};
   if(style==='수라의 길') {
@@ -74,8 +75,16 @@ export function statTimings(data,learned,global=0) {
     rule.active=passive('무아지경')?5.5:0; // Community timing estimate, see calculation-engine.md.
   } else if(style==='빛의 기사') {
     rule.light=read(passive(style),/정의 스킬 또는 성휘 스킬 사용 시.{0,30}?(\d+)\s*회 사용으로 100(?:\.0+)?%/);
+    // One Z per full cycle. Require both equipped 14P effects.
+    const active14=name=>clean(data.arkGrid?.Slots?.find(s=>s.Point>=14 && s.Name?.endsWith(' : '+name))?.Tooltip)
+      .match(/\[14P\]([^\[]+)/)?.[1]??'';
+    rule.lightBonus=/운명.{0,4}발동 시 빛 게이지가 회복.*동일하게 회복/.test(active14('종언')) &&
+      /빛의 기사 사용 시 .?운명.{0,6}발동/.test(active14('종언의 기사'));
   } else if(style==='죽음의 습격') {
     rule.arrow=read(passive(style),/데들리 애로우를 제외한 활 스킬 사용 시 애로우 게이지를 ([\d.]+)% 획득/);
+    const sun=data.arkGrid?.Slots?.find(s=>s.Name?.includes('ATB-34 컨버전'));
+    rule.conversion=!!sun && !(sun.Point<14);
+    rule.equippedConversion=!!sun;
   }
   // Use-only effects have a known trigger rate. Hit and random events are not included here.
   const links=[];
@@ -93,8 +102,7 @@ export function statTimings(data,learned,global=0) {
     if(seconds) for(const s of rows.filter(s=>s.category==='[하이퍼 싱크 스킬]'&&s.name!=='코멧 스트라이크'))
       links.push({source:s.name,targets:['코멧 스트라이크'],seconds});
   }
-  const group={'진화의 유산':/싱크 스킬/,'멈출 수 없는 충동':/악마 스킬/,'달의 소리':/급습 스킬/,'황후의 은총':/루인 스킬/,
-    '오의난무':/오의/,'오의 강화':/오의/,'넘치는 교감':/소환 스킬/,'회귀':/음양 스킬/}[style];
+  const group=dealerCycles[style]?.category;
   return {rows,rule,links,group};
 }
 
@@ -141,13 +149,14 @@ export function projectTiming(timing,cdr,party) {
       label='수라결 '+(rule.active?'진입 주기':'충전 시간');
       note='교대당 '+rule.alternate+'% · 적중 가정'+(rule.active?' · 수라 상태 '+rule.active+'초 추정':' · 수라 상태 시간 제외');
     }
-  } else if(rule.light || rule.arrow) {
-    const sources=normal.filter(s=>rule.light?/^\[(정의|성휘) 스킬\]$/.test(s.category):s.category==='[활 스킬]');
-    const count=rule.light||Math.ceil(100/rule.arrow);
-    if(rate(sources)>0) {
+  } else if(rule.light || (rule.arrow && !rule.conversion)) {
+    const sources=normal.filter(s=>rule.light?/^\[(정의|성휘) 스킬\]$/.test(s.category):
+      s.category==='[활 스킬]' && s.name!=='데들리 애로우');
+    const count=rule.light?rule.light-Number(!!rule.lightBonus):Math.ceil(100/rule.arrow);
+    if(count>0 && rate(sources)>0) {
       period=count/rate(sources);
       label=rule.light?'종언의 빛 충전':'초음속 화살 1개 충전';
-      note=(rule.light?'정의·성휘':'활')+' 스킬 '+count+'회 기준';
+      note=(rule.light?'정의·성휘':'활')+' 스킬 '+count+'회 기준'+(rule.lightBonus?' · 운명 1회 가정':'');
     }
   }
   const group=timing.group?rate(skills.filter(s=>timing.group.test(s.category))):0;
@@ -169,7 +178,8 @@ export function timingCalculator(model,party) {
     if(rates.has(reduction)) return rates.get(reduction);
     const next=at(reduction);
     const normal=current.regular?next.regular/current.regular:(100-model.cdr)/(100-reduction);
-    const special=current.period?current.period/next.period:current.group?next.group/current.group:normal;
+    // Unknown gauge generation does not imply a full cooldown benefit.
+    const special=current.period?current.period/next.period:current.group?next.group/current.group:1;
     const byName=new Map(next.skills.map((s,i)=>[s.name,s.rate/current.skills[i].rate]));
     const result={normal,special,byName};
     rates.set(reduction,result);
