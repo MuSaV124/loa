@@ -137,18 +137,27 @@ async function verifyPart2(width) {
       assert.equal(await rows.locator('td.rankCrit').count(),5);
       for(const row of await rows.all()) {
         const points=Number(await row.locator('td').nth(1).innerText());
-        const expected=Math.min(100,2.7*(75+100*points)/75+bonus);
+        const expected=2.7*(75+100*points)/75+bonus;
         assert.equal(await row.locator('td.rankCrit').innerText(),expected.toLocaleString('ko-KR',{maximumFractionDigits:2})+'%');
       }
     }
     await ranks.first().waitFor({timeout:5000});
     assert.equal(await ranks.count(),5);
     await checkProjectedCrit(ranks,20);
-    assert.equal(await page.locator('#statOptimizer details,#statOptimizer input,#opt-best').count(),0);
+    assert.equal(await page.locator('#statOptimizer details:not(.critPanel),#statOptimizer input,#opt-best').count(),0);
     assert.match(await page.locator('#opt-results h3').innerText(),/지분 미확인/);
     assert.match(await page.locator('#opt-core option:checked').innerText(),/장착/);
     assert.equal(await page.locator('.critHead strong').innerText(),'22.7%');
-    assert.match(await page.locator('.critPanel').innerText(),/아드레날린/);
+    const crit=page.locator('.critPanel');
+    const critDetails=crit.locator('.critBreakdown');
+    const critHeader=crit.locator('.critHead');
+    assert.equal(await critDetails.isVisible(),false);
+    await critHeader.click();
+    assert.ok(await critDetails.isVisible());
+    assert.equal(await crit.locator('.critLine').filter({hasText:'아드레날린'}).locator('dd').innerText(),'20%');
+    assert.doesNotMatch(await crit.innerText(),/현재 특성|최대 중첩|초과|%p/);
+    await critHeader.press('Enter');
+    assert.equal(await critDetails.isVisible(),false);
     const hawk=structuredClone(dealer);
     hawk.profile.CharacterName='코어표본';
     hawk.profile.CharacterClassName='호크아이';
@@ -162,10 +171,9 @@ async function verifyPart2(width) {
     await core.waitFor({timeout:5000});
     assert.match(await core.locator('option:checked').textContent(),/장착 · 222/);
     const initial=await ranks.allTextContents();
-    const crit=page.locator('.critPanel');
     const lastRank=await ranks.last().boundingBox();
     assert.ok((await crit.boundingBox()).y >= lastRank.y + lastRank.height, '치적 내역은 추천 5위 아래에 표시');
-    await crit.locator('summary').click();
+    await critHeader.click();
     assert.match(await crit.innerText(),/확정 치명/);
     const breakdown=await crit.innerText();
     assert.equal(initial.length,5);
@@ -178,6 +186,12 @@ async function verifyPart2(width) {
     await core.selectOption({index:0});
     assert.deepEqual(await ranks.allTextContents(),initial);
     assert.ok(await page.locator('.coreRanks .p2Table').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await core.selectOption({index:labels.findIndex(t=>t.startsWith('333'))});
+    assert.match(await page.locator('#opt-results h3').innerText(),/표본 지분/);
+    assert.equal(await ranks.count(),5);
+    assert.notDeepEqual(await ranks.allTextContents(),initial);
+    await core.selectOption({index:0});
+    assert.deepEqual(await ranks.allTextContents(),initial);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.goto(routingOrigin);
     const homeOrder = await page.locator('#lostarkNoticeCardTop, #homeHeading, #searchForm, #homeRanking')
@@ -241,6 +255,7 @@ async function verifyPart2(width) {
     await page.locator('#characterNodesLink').click();
     assert.equal(await page.locator('#opt-role, .optControls, #p2-current').count(),0);
     assert.equal(await page.locator('.critHead strong').innerText(),'2.7%');
+    assert.equal(await critDetails.isVisible(),false);
     const result = page.locator('#opt-results');
     const measured = page.locator('#opt-measured'), ideal = page.locator('#opt-theoretical');
     assert.equal(await page.locator('#opt-support > .p2Inputs input').count(),3);

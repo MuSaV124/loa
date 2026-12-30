@@ -87,7 +87,46 @@ near(hawk222.applied[0].value,21.39);
 near(coreRanking(hawkSample,'311').applied[0].value,45.94);
 assert.deepEqual(hawk222.result.rows,coreRanking(hawkSample,'222').result.rows);
 assert.notDeepEqual(hawk222.result.rows,coreRanking(hawkSample,'311').result.rows);
-assert.equal(coreRanking(hawkSample,'333').applied.length,0);
+const hawk333=coreRanking(hawkSample,'333');
+near(hawk333.applied[0].value,100*598.48/2021.41);
+assert.notDeepEqual(hawk333.result.rows,hawk222.result.rows);
+const empress=sample('아르카나','황후의 은총');
+near(coreRanking(empress,'211').applied[0].value,100*8685.64/14941.36954157);
+const bow=sample('트레이서','셀레스티얼 보우',{
+  '퍼펙트 릴리즈':'치명타 피해가 20% 감소하며 드로우 조작 스킬이 모든 치명타 발생 확률 1% 당 적에게 주는 피해가 1% 증가하고 항상 치명타가 발생한다.'
+});
+near(coreRanking(bow,'221').applied[0].value,100*487.21/531.05391202);
+near(coreRanking(bow,'122').applied[0].value,94.59);
+assert.equal(coreRanking(bow,'122').status,'작성자 비교표');
+assert.equal(coreRanking(bow,'211').status,'지분 미확인');
+assert.deepEqual(coreRanking(bow,'211').result.rows,rankStats(bow,base).rows);
+assert.equal(coreRanking(sample('트레이서','퀘이사 프로토콜'),'333').status,'스킬 불일치');
+const paladin=sample('홀리나이트','심판자');
+paladin.dealer.timing.rows.push({name:'심판의 칼날',type:0,seconds:18,category:''});
+const partial=coreRanking(paladin,'333');
+assert.equal(partial.status,'일부 지분');
+assert.equal(partial.applied.length,1);
+near(partial.applied[0].value,100*571.80/1481.70);
+near(coreRanking(paladin,'222').applied[0].value,11.44);
+assert.ok(!paladin.dealer.skills.some(x=>x.name==='심판의 칼날'));
+const fist=sample('인파이터','극의: 체술',{
+  '날카로운 타격':'기력 스킬의 치명타 피해량이 30% 증가하고 충격 스킬의 치명타 적중률이 10% 증가한다.'
+});
+fist.dealer.skills.push({name:'난타연권',damage:5});
+fist.dealer.timing.rows.push({name:'난타연권',type:0,seconds:12,category:'[기력 스킬]'},
+  {name:'일망 타진',type:0,seconds:8,category:'[충격 스킬]'});
+const weighted=coreRanking(fist,'111');
+assert.deepEqual(weighted.applied.map(s=>s.value),[15.37,3.02]);
+near(weighted.result.applied.skills.at(-2),1+0.6571*1.35);
+near(weighted.result.applied.skills.at(-1),1+0.7571);
+assert.equal(fist.dealer.skills.at(-1).damage,5);
+fist.dealer.timing.rows[0].category='';
+near(coreRanking(fist,'111').result.applied.skills.at(-2),1+0.6571*1.05);
+const quasar=sample('트레이서','퀘이사 프로토콜');
+quasar.dealer.timing.rows.push({name:'스텔라 트레이스',type:0,seconds:12,category:''});
+assert.equal(coreRanking(quasar,'333').status,'추정 지분');
+near(coreRanking(quasar,'333').applied[0].value,25);
+near(coreRanking(quasar,'111').applied[0].value,100*206.04/3298.77076996);
 assert.equal(coreRanking({...hawkSample,job:'브레이커'},'222').applied.length,0);
 const choices=over=>rankStats(sura,{...base,minimum:[11,0,16,5],extra:35,...over});
 const freq=(100-23.12)/(100-23.12*1677/1077);

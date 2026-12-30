@@ -37,8 +37,7 @@ function statLabels(data) {
 function projectedCrit(model,stats) {
   const info=currentCritBreakdown(model,stats);
   if (!info) return '<td class="rankCrit">—</td>';
-  const extra=info.excess>=0.005?' · 초과 '+fmt(info.excess)+'%p':'';
-  return '<td class="rankCrit" title="현재 치적 내역과 같은 조건'+extra+'">'+fmt(info.rate)+'%</td>';
+  return '<td class="rankCrit" title="현재 치적 내역과 같은 조건">'+fmt(info.rate)+'%</td>';
 }
 
 function rankingTable(result, labels, model) {
@@ -366,17 +365,15 @@ function timingTable(m,{current,best,fixedScore}) {
 function critPanel(model) {
   const detail = currentCritBreakdown(model);
   if (!detail) return '<div class="critPanel">치명타 적중률 · 툴팁 미확인</div>';
-  const {rate,excess,rows,local} = detail;
+  const {rate,rows,local} = detail;
   const line = (name,note,value) =>
     '<div class="critLine"><dt>'+esc(name)+(note?' <small>'+esc(note)+'</small>':'')+'</dt><dd>'+value+'</dd></div>';
-  const individual = local.length ? '<details class="critLocal"><summary>스킬별 추가 효과 · 합산 제외</summary><dl>'+
-    local.map(s=>line(s.name,'',s.forced?'확정 치명':'+'+fmt(s.crit)+'%p')).join('')+'</dl></details>' : '';
-  return '<aside class="critPanel" aria-label="현재 특성의 치명타 적중률">'+
-    '<div class="critHead">치명타 적중률<strong>'+fmt(rate)+'%</strong></div>'+
-    '<div class="critBasis">현재 특성 · '+(rows.some(r=>r.note==='최대 중첩')?'최대 중첩 시':'적용 효과 기준')+
-    (excess>=0.005?'<span>초과 '+fmt(excess)+'%p</span>':'')+'</div>'+
-    '<dl>'+rows.map((r,i)=>line(r.name,r.note,(i?'+':'')+fmt(r.value)+(i?'%p':'%'))).join('')+'</dl>'+
-    individual+'</aside>';
+  const individual = local.length ? '<div class="critLocal">스킬별 추가 효과 · 합산 제외<dl>'+
+    local.map(s=>line(s.name,'',s.forced?'확정 치명':fmt(s.crit)+'%')).join('')+'</dl></div>' : '';
+  return '<details class="critPanel">'+
+    '<summary class="critHead">치명타 적중률<strong>'+fmt(rate)+'%</strong></summary>'+
+    '<div class="critBreakdown"><dl>'+rows.map(r=>line(r.name,r.note,fmt(r.value)+'%')).join('')+'</dl>'+
+    individual+'</div></details>';
 }
 
 function mountDealer(root, model, data, icons) {

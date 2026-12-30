@@ -140,7 +140,7 @@ const arcModel=optimizerProfile(stacked);
 const critInfo=currentCritBreakdown(arcModel);
 near(critInfo.rate,22.61+20+9+27.6);
 for (const {stats} of theory.rows) {
-  near(currentCritBreakdown(arcModel,stats).rate,Math.min(100,22.61*stats[0]/632+20+9+27.6));
+  near(currentCritBreakdown(arcModel,stats).rate,22.61*stats[0]/632+20+9+27.6);
 }
 const gale={...arcModel,dealer:{...arcModel.dealer,passive:{msToCrit:50}}};
 near(currentCritBreakdown(gale,[632,32,892,1936]).rate,critInfo.rate+30.78*892/1792*0.5);
@@ -171,6 +171,7 @@ const breaker=structuredClone(arcana);
 breaker.profile.CharacterClassName='브레이커';
 breaker.arkPassive.Styles=[
   {Name:'전면전',IsLearned:true,Tooltip:'치명타 적중률이 15% 증가한다.'},
+  {Name:'무아지경',IsLearned:true,Tooltip:'수라결 : 공격속도 및 이동속도가 15.0% 증가한다.'},
   {Name:'치명적인 주먹',IsLearned:true,Tooltip:'수라결 기본 공격은 모든 치명타 발생 확률 1.0% 당 적에게 주는 피해량이 2.0% 증가한다. 피해량 증가 효과는 최대 200.0%까지 적용된다.'}
 ];
 breaker.skills=[];
@@ -180,10 +181,12 @@ const punch=rankStats(sura,{...options,shares:[100],extra:90});
 near(punch.applied.skills[0],(1+1.3261*1.52)*3);
 assert.equal(sura.dealer.passive.crit,15);
 const asuraCrit=currentCritBreakdown({...sura,crit:65.71});
-assert.equal(asuraCrit.rate,100);
-near(asuraCrit.excess,0.71);
-assert.equal(asuraCrit.rows[1].name,'전면전');
-near(currentCritBreakdown({...sura,crit:65}).excess,0);
+near(asuraCrit.rate,100.71);
+assert.deepEqual(asuraCrit.rows.map(r=>[r.name,r.value]),[['자치적',65.71],['전면전',15],['아드레날린',20]]);
+near(currentCritBreakdown({...sura,crit:65}).rate,100);
+const projected={...sura,crit:65.71,values:[1836,75,1677,79]};
+near(currentCritBreakdown(projected,[1336,75,1677,579]).rate,65.71*1336/1836+35);
+near(currentCritBreakdown({...projected,values:[1736,75,1677,179]},projected.values).rate,65.71*1836/1736+35);
 breaker.arkPassive.Styles[0].IsLearned=false;
 assert.equal(optimizerProfile(breaker).dealer.passive.crit,0);
 breaker.profile.CharacterClassName='아르카나';

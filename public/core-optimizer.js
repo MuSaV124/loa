@@ -44,17 +44,24 @@ export function coreRanking(model, code) {
   const common = {role:'dealer',minimum:[0,0,0,0],step:[100,100,100,100]};
   const fallback = status => ({result:rankStats(model,common),status,applied:[]});
   if (!preset) return fallback('지분 미확인');
-  const [,,targets,samples] = preset;
+  const [,,targets,samples,sourceLabel='표본 지분'] = preset;
   const names = [targets].flat();
   const skills = [...model.dealer.skills];
   const shares = skills.map(()=>0);
   const applied = [];
   for (const [column,name] of names.entries()) {
     let i = skills.findIndex(s=>key(s.name)===key(name));
+    const active = model.dealer.timing?.rows.find(s=>key(s.name)===key(name));
     if (i<0) {
-      const active = model.dealer.timing?.rows.find(s=>key(s.name)===key(name));
       if (!active) continue;
       i = skills.push({name:active.name,separate:active.type===102})-1;
+    }
+    // Only explicitly typed passives can follow an individual skill. Conditional
+    // states such as 방어 태세 or 폭주 cannot be inferred from its category.
+    const group = active?.category && model.dealer.skills.find(s=>s.category===active.category);
+    if (group && !skills[i].category) {
+      const skill=skills[i];
+      skills[i]={...skill,crit:(skill.crit||0)+(group.crit||0),damage:(skill.damage||0)+(group.damage||0)};
     }
     const value = median(samples.map(s=>s[column+2]));
     if (!Number.isFinite(value) || value<=0 || shares[i]) return fallback('지분 미확인');
@@ -65,5 +72,5 @@ export function coreRanking(model, code) {
   if (shares.reduce((s,v)=>s+v,0)>100) return fallback('지분 미확인');
   const dealer = {...model.dealer,skills};
   const result = rankStats({...model,dealer},{...common,shares});
-  return {result,applied,status:applied.length===names.length?'표본 지분':'일부 지분'};
+  return {result,applied,status:applied.length===names.length?sourceLabel:'일부 지분'};
 }

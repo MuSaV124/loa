@@ -73,17 +73,17 @@ export function currentCritBreakdown({dealer:d,crit,values},stats=values) {
     if (move==null) return null;
     add('기민함','이동 속도 환산',move*d.passive.msToCrit/100);
   }
-  add('아드레날린','최대 중첩',d.adrenaline);
+  add('아드레날린','',d.adrenaline);
   const marks=d.marks.filter(m=>m.duration>0 && Number.isFinite(m.value) && m.value>0);
   if (marks.length) {
     const best=Math.max(...marks.map(m=>m.value));
     const names=new Set(marks.filter(m=>m.value===best).map(m=>m.name));
     add([...names].join(' / '),'치명타 저항 감소',best);
   }
-  add('스트림 오브 엣지','최대 중첩',d.stream);
+  add('스트림 오브 엣지','',d.stream);
   const total=rows.reduce((sum,row)=>sum+row.value,0);
   const local=d.skills.filter(s=>s.forced || (Number.isFinite(s.crit)&&s.crit>0));
-  return {rows,local,rate:Math.min(100,total),excess:Math.max(0,total-100)};
+  return {rows,local,rate:total};
 }
 
 export function dealerSettings(m) {

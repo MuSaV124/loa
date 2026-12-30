@@ -71,7 +71,7 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='가디언나이트') {
     if(row==='드레드 로어') {
       setCrit('완전 연소');
-      scope=group('일반 스킬',{damage:damage('할버드의 대가')});
+      scope=group('일반 스킬',{category:'[일반 스킬]',damage:damage('할버드의 대가')});
     } else if(row==='업화의 계승자') scope=separate('인페르노 버스트');
   }
   if(job==='발키리' && row==='빛의 기사') {
@@ -129,7 +129,7 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='슬레이어' && row==='포식자') scope=group('폭주 중 공격',{damage:damage('격분')});
   if(job==='창술사' && row==='절정') scope=group('난무 전환 효과 중 공격',{damage:damage('절정 II')});
   if(job==='환수사' && row==='환수 각성') scope=group('각성 중 환수 스킬',{damage:damage('환수의 정기')});
-  if(job==='인파이터' && row==='극의: 체술') scope=group('기력 스킬',{damage:damage('날카로운 타격')});
+  if(job==='인파이터' && row==='극의: 체술') scope=group('기력 스킬',{category:'[기력 스킬]',damage:damage('날카로운 타격')});
   if(job==='건슬링어' && row==='피스메이커') scope=group('샷건 전환 효과 중 공격',{
     crit:read('피스메이커 - 샷건',/치명타 적중률이 ([\d.]+)%/)});
   if(job==='리퍼' && row==='갈증') scope=group('강화된 혼돈 중 공격',{crit:read('피냄새',/치명타 적중률이 ([\d.]+)%\s*로 변경/)});
@@ -193,6 +193,7 @@ export function statScope(job,style,learned,identity,base,spec) {
   }
   if(job==='창술사' && row==='절정') scope.speed=read('절정 I',/난무 스탠스 전환 시 이동속도가 ([\d.]+)% 증가/);
   if(job==='인파이터' && row==='극의: 체술') other.push(group('충격 스킬',{
+    category:'[충격 스킬]',
     crit:read('날카로운 타격',/충격 스킬의 치명타 적중률이 ([\d.]+)% 증가/)}));
   if(job==='호크아이' && row==='죽음의 습격') other.push(group('활 스킬 · 쐐기 화살',{
     onCrit:read('쐐기 화살',/치명타로 적중 시 주는 피해량이 ([\d.]+)% 증가/)}));

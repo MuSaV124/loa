@@ -1631,18 +1631,27 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
   .optPoints strong { font-size:13px; }
   .optPoints > span { font-size:10px; }
 }
-.critPanel {
-  min-width:0; padding:16px; background:var(--panel2); border:1px solid var(--line);
+#statOptimizer > .critPanel {
+  --crit-pad:16px;
+  margin:16px 0 0; min-width:0; padding:var(--crit-pad); background:var(--panel2); border:1px solid var(--line);
   border-radius:12px; font-size:13px; font-variant-numeric:tabular-nums;
 }
-#statOptimizer > .critPanel { margin-top:16px; }
-.critHead, .critBasis, .critLine { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.critHead { font-size:15px; font-weight:700; }
-.critHead strong { color:var(--mint); font-size:22px; }
-.critBasis, .critLine small { color:var(--pick-muted); font-size:12px; }
-.critBasis { margin-top:3px; flex-wrap:wrap; }
-.critBasis span { color:var(--gold); }
-.critPanel dl { margin:12px 0 0; border-top:1px solid var(--line); padding-top:6px; }
+#statOptimizer > details.critPanel { padding:0; }
+.critHead, .critLine { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#statOptimizer .critHead {
+  margin:0; padding:var(--crit-pad); list-style:none; cursor:pointer;
+  font-size:15px; font-weight:700; border-radius:inherit;
+}
+.critHead::-webkit-details-marker { display:none; }
+.critHead strong { margin-left:auto; color:var(--mint); font-size:22px; }
+.critHead::after {
+  content:''; width:7px; height:7px; margin:-4px 3px 0 4px;
+  border:solid var(--pick-muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+.critPanel[open] > .critHead::after { transform:rotate(225deg); margin-top:4px; }
+.critBreakdown { padding:0 var(--crit-pad) var(--crit-pad); }
+.critLine small, .critLocal { color:var(--pick-muted); font-size:12px; }
+.critPanel dl { margin:0; border-top:1px solid var(--line); padding-top:6px; }
 .critLine { padding-top:9px; }
 .critLine dt { min-width:0; overflow-wrap:anywhere; position:relative; padding-left:15px; }
 .critLine dt::before {
@@ -1651,11 +1660,10 @@ body:not([data-site-page='home']) #homeRanking { display: none; }
 }
 .critLine small { display:inline-block; }
 .critLine dd { margin:0; white-space:nowrap; font-weight:650; color:var(--pick-blue); }
-#statOptimizer .critLocal { margin:14px 0 0; padding-top:10px; }
-#statOptimizer .critLocal summary { font-size:12px; color:var(--pick-muted); margin:0; }
-.critLocal dl { margin:0; border:0; padding:0; }
+.critLocal { margin-top:14px; padding-top:10px; border-top:1px solid var(--line); }
+.critLocal dl { color:var(--ink); border:0; padding:0; }
 @media(max-width:880px) {
-  .critPanel { padding:12px; }
+  #statOptimizer > .critPanel { --crit-pad:12px; }
 }
 #statOptimizer .coreRanks { min-width:0; margin-top:16px; }
 .coreRanks > label { display:block; margin-bottom:6px; font-size:13px; color:var(--pick-muted); }
