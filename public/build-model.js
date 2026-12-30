@@ -1,4 +1,4 @@
-import { candidates, compareGrowth, cost } from './upgrade.js';
+import { candidates, compareGrowth, cost, growthSteps } from './upgrade.js';
 import { combine, itemGrowth } from './upgrade-growth.js';
 import { INFUSION_SLOTS, gemPlan } from './part2-rules.js';
 import { engravingIcon } from './engraving-icons.js';
@@ -42,7 +42,13 @@ export function buildControls(data) {
     const rows = pieces.filter(row => row.name === name || row.name === name + ' 위상' || row.name === name + ' · ' + gear.grade);
     const level = accessory ? gear.phase : gear.enhanceLevel;
     const next = rows.find(r => r.kind === (accessory ? '마력 주입' : '재련'));
-    control(item, accessory ? '위상' : '재련', level, next?.change ? [{ ...next, level: level + 1 }] : [], next?.note);
+    const progression = growthSteps(next);
+    const upgrades = progression.map((_, i) => {
+      const stages = progression.slice(0,i+1);
+      return {level:level+i+1, stages, change:combine(stages.map(s => s.change)),
+        note:accessory ? '위상 경험치 0 · 현재 옵션 유지 추정' : '장인의 기운 0% · 단계별 보조 재료 비용 비교'};
+    });
+    control(item, accessory ? '위상' : '재련', level, upgrades, upgrades[0]?.note);
     const polish = rows.find(r => r.kind === '연마');
     const start = gear.polishLevel ?? (polish ? 0 : null);
     const choices = [];

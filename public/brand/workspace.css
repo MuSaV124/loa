@@ -1734,7 +1734,6 @@ body.part2Mode #searchHeading.intro {
 .upHeader h2 { margin: 0 12px 0 0; }
 .upTarget { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 #upgrades #upTarget { margin: 0; width: 120px; padding: 7px 10px; font-size: 14px; }
-#upTargetStatus { color: var(--pick-blue); font-size: 13px; font-weight: 600; }
 .upSections { margin-left: auto; gap: 3px; padding: 3px; background: var(--panel2); border-radius: 10px; }
 #upgrades .upSections button { padding: 8px 14px; color: var(--pick-muted); background: transparent; font-size: 13px; border-radius: 7px; }
 #upgrades .upSections button:hover { color: var(--ink); }
@@ -1786,7 +1785,7 @@ body.part2Mode #searchHeading.intro {
 }
 #upTop button:focus-visible { outline: 2px solid var(--pick-purple); }
 #upgrades #upDock { margin: 10px 0; }
-.pathTools, #upGoals, .pathSummary { display:flex; gap:8px; align-items:center; }
+.pathTools, .pathSummary { display:flex; gap:8px; align-items:center; }
 .pathTools, .pathSummary { justify-content:space-between; flex-wrap:wrap; }
 #upgrades .pathTools button {
   background:var(--panel2); border:1px solid var(--line); color:var(--pick-muted); font-size:14px;
@@ -1805,6 +1804,13 @@ body.part2Mode #searchHeading.intro {
 #upPathCost { color:var(--gold); }
 #upgrades #upPathNote { margin:10px 0; }
 #upPathNote:empty { display:none; }
+#upgrades #upRolls { margin:10px 0; font-size:14px; }
+#upRolls summary { cursor:pointer; font-weight:650; }
+#upRollRows > div { display:flex; justify-content:space-between; gap:6px; padding:9px 0; border-top:1px solid var(--line); }
+#upRollRows strong { text-align:right; color:var(--gold); }
+#upRollRows small, #upRolls p { display:block; color:var(--pick-muted); font-size:12px; font-weight:400; line-height:1.6; }
+#upRollRows small { margin-top:3px; }
+#upRollRows span, #upRollRows strong { min-width:0; overflow-wrap:anywhere; }
 #upSteps { list-style:none; padding:0; margin:0; }
 #upSteps li {
   display:grid; grid-template-columns:32px 40px minmax(0,1fr) minmax(155px,20%) minmax(110px,14%);
@@ -1821,8 +1827,6 @@ body.part2Mode #searchHeading.intro {
 #upSteps small { margin-top:3px; }
 #upSteps .pathPower small { color:var(--mint); font-size:13px; font-weight:650; }
 @media (max-width:760px) {
-  #upGoals { display:grid; width:100%; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
-  #upgrades #upGoals button { padding:9px 0; font-size:12px; }
   #upgrades #upGoldOnly { width:100%; }
   #upgrades #upSettings { padding:10px; }
   .pathSummary { padding:12px; align-items:stretch; }
@@ -1847,9 +1851,8 @@ body.part2Mode #searchHeading.intro {
 #upgrades #upPaths[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
 @media(max-width: 700px) {
   .upHeader h2 { margin-right: 0; }
-  .upTarget { margin-left: auto; font-size: 12px; }
+  .upTarget { font-size: 12px; }
   #upgrades #upTarget { width: 98px; padding: 6px; font-size: 16px; }
-  #upTargetStatus { flex-basis: 100%; text-align: right; }
   .upSections { width: 100%; }
   #upgrades .upSections button { flex: 1; padding: 8px 1px; }
   #upFilters { flex-wrap: wrap; }

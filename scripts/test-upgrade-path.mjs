@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {reference, referencePrices} from './upgrade-fixture.mjs';
-import {baseline, candidates, project} from '../public/upgrade.js';
-import {planUpgrades, pathPriceKeys} from '../public/upgrade-path.js';
+import {buildControls, simulate} from '../public/build-model.js';
+import {infusionSlots, rollDistribution} from '../public/infusion-rolls.js';
+import {baseline, candidates, project, cost, honingStep} from '../public/upgrade.js';
+import {planUpgrades, pathPriceKeys, improvement, missThroughPhases} from '../public/upgrade-path.js';
 import {gemName, MATERIALS} from '../public/part2-rules.js';
 
 const base=baseline(reference), pieces=candidates(reference);
@@ -30,11 +32,11 @@ for(const goldOnly of [true,false]) {
   assert.equal(plan.silver===0,goldOnly);
 }
 const far=run(99999,true);
-assert.equal(far.after,11514.01);
-assert.equal(far.steps.length,59);
+assert.equal(far.after,13901.31);
+assert.equal(far.steps.length,123);
 assert.ok(far.steps.filter(x=>x.name==='투구').every(x=>x.kind==='재련'));
 const belt=far.steps.filter(x=>x.name==='허리띠');
-assert.deepEqual(belt.map(s=>s.step),['19 → 20','20 → 21','21 → 22']);
+assert.deepEqual(belt.map(s=>s.step),['19 → 20','20 → 21','21 → 22','22 → 23','23 → 24','24 → 25']);
 const absent=run(99999,true,pieces,{});
 assert.ok(absent.missing>0 && !absent.steps.length);
 const nonMarket={kind:'마력 주입',name:'시험 위상',gold:100,attempts:1,needs:[['장신구 마력 제어기',1]],change:{bonus:1}};
@@ -57,5 +59,95 @@ assert.equal(books.steps.length,21);
 assert.equal(books.manuals,3*(100+140+180+240+300+360+450));
 assert.equal(books.silver,3*(50000+100000+200000+500000+1000000+2000000+5000000));
 assert.equal(run(99999,true,pieces.filter(row=>row.kind==='각인')).steps.length,0);
+// Honing uses percentage points. Verify both strategies independently by
+// summing the probability of paying for each attempt through the guarantee.
+const caps = {30:9,20:12,10:23,8:28,6:37,3:73,2:109,1:217};
+for (const type of ['무기','완갑','투구']) {
+  let amp = 0;
+  for (let level=0;level<25;level++) {
+    const step = honingStep(type,4,level);
+    const rate = type === '완갑' ? [30,20,10,6,3][Math.floor(level/5)] :
+      level<5 ? 30 : level<11 ? 20 : level<13 ? 10 : level<16 ? 8 : level<19 ? 6 : level<21 ? 3 : level<23 ? 2 : 1;
+    assert.equal(step.chance,rate);
+    assert.equal(step.pity,caps[rate]);
+    assert.equal(step.boosted.chance,rate*2);
+    amp += step.change.amp;
+    for (const choice of [step,step.boosted]) {
+      let attempts=0;
+      for(let n=0;n<choice.pity;n++) attempts+=(1-choice.chance/100)**n;
+      assert.ok(Math.abs(attempts-choice.attempts)<1e-9);
+      assert.ok(choice.needs.every(([,count])=>count>0));
+    }
+    const normal = cost({...step,boosted:null},prices);
+    const full = cost(step.boosted,prices);
+    const withMarket = run(99999,true,[{...step,name:type,kind:'재련',tier:4,from:level}]);
+    assert.equal(withMarket.steps[0].gold, Math.min(normal,full));
+    assert.equal(withMarket.steps.length,25-level);
+    assert.equal(cost(step,{...prices,[step.boosted.needs.at(-1)[0]]:null}),normal);
+  }
+  assert.equal(amp,type==='투구'?892:2679);
+}
+for (const level of [-1,.5,25,NaN]) assert.equal(honingStep('무기',4,level),null);
+assert.equal(honingStep('팔찌',4,5),null);
+assert.equal(honingStep('완갑',3,5),null);
+assert.equal(honingStep('무기',4,24).needs[0][1]/honingStep('무기',4,24).attempts,1036);
+assert.equal(honingStep('완갑',4,24).chance,3);
+
+// Phase rates are fractions. The last injection supplies the remaining XP.
+for(const relic of [true,false]) {
+  const type = relic ? '성물' : '목걸이';
+  const gear = [{type,phase:1,phaseEffects:[],infusionEffects:[]}];
+  const rows = candidates({part2:{gear,books:[],gems:[]}});
+  const path = run(99999,true,rows);
+  assert.equal(path.steps.length,10);
+  assert.equal(+(path.steps.reduce((s,x)=>s+x.change.bonus,0)).toFixed(2),relic?2.33:.78);
+  for (let level=1;level<=10;level++) {
+    const p = level<5 ? .027 : level<8 ? .018 : .01;
+    const cap = Math.ceil((9000+level*1000)/(level<5?180:level<8?140:100));
+    let attempts=0;
+    for(let n=0;n<cap;n++) attempts+=(1-p)**n;
+    const unit = (relic?3000:1000) + 10*prices[MATERIALS[relic?5:6]];
+    assert.ok(Math.abs(path.steps[level-1].gold-unit*attempts)<1e-6);
+  }
+}
+const controls = buildControls(reference).flatMap(x=>x.controls);
+const max = Object.fromEntries(controls.filter(c=>['위상','재련'].includes(c.name)&&c.choices.length)
+  .map(c=>[c.id,c.choices.length]));
+const sim = simulate(base,controls,max,prices);
+const limited = run(99999,true,pieces.filter(r=>r.kind!=='보석'));
+assert.equal(sim.result.after,limited.after);
+assert.ok(Math.abs(sim.gold-limited.gold)<1e-6);
+
+// All secondary defensive rolls have zero power here. Ties must not count.
+for (const relic of [false,true]) {
+  const slot={name:relic?'인장':'반지 1',phase:11,relic,saved:{fixed:0,main:0,skill:0}};
+  assert.ok(Math.abs(rollDistribution(relic).reduce((s,r)=>s+r.p,0)-1)<1e-12);
+  const quote=improvement(base,slot);
+  assert.ok(Math.abs(quote.probability-(1-.6**3))<1e-12);
+  assert.ok(Math.abs(quote.attempts*quote.probability-1)<1e-12);
+  assert.equal(improvement(base,{...slot,saved:null}).reason,'등급 미확인');
+  const best={...slot,saved:{...slot.saved,skill:relic?15.18:5.07}};
+  assert.equal(improvement(base,best).probability,0);
+  const endgame=planUpgrades(base,[],[],prices,99999,true,[slot]);
+  assert.equal(endgame.steps.length,1);
+  assert.equal(endgame.steps[0].kind,'마력 주입 옵션');
+  assert.equal(endgame.gold,cost(quote,prices));
+  assert.equal(planUpgrades(base,[],[],{},99999,true,[slot]).steps.length,0);
+  assert.equal(planUpgrades(base,[],[],prices,99999,true,[{...slot,phase:10}]).steps.length,0);
+  assert.equal(planUpgrades(base,[],[],prices,99999,true,[best]).steps.length,0);
+}
+assert.equal(missThroughPhases(11,.3),1);
+assert.equal(missThroughPhases(1,1),0);
+const p=.003, q=(1-p)*.99;
+assert.ok(Math.abs(missThroughPhases(10,p)-(.01*(1-p)*(1-q**189)/(1-q)+q**189*(1-p)))<1e-12);
+const supportRows=rollDistribution(false,true);
+assert.equal(Math.max(...supportRows.map(s=>s.skill)),5.04);
+assert.equal(Math.max(...rollDistribution(false).map(s=>s.skill)),5.07);
+const options=infusionSlots(reference);
+assert.equal(options.length,8);
+const extended=planUpgrades(base,pieces,reference.equipment,prices,14000,true,options);
+assert.ok(extended.after>=14000 && extended.steps.at(-2).after<14000);
+assert.equal(extended.steps.at(-1).kind,'마력 주입 옵션');
+assert.deepEqual(extended.steps.slice(0,far.steps.length),far.steps);
 assert.deepEqual(candidates(reference),pieces);
 console.log('목표별 순서, 누적 전투력, 거래소 재료, 귀속 보석과 시세 누락 검증 통과');

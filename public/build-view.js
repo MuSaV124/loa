@@ -1,4 +1,4 @@
-import { baseline, orbSummary } from './upgrade.js';
+import { baseline, orbSummary, priceKeys } from './upgrade.js';
 import { buildControls, simulate } from './build-model.js';
 import { marketPrice } from './market-price.js';
 import { esc, fmt, powerGainText } from './view-helpers.js';
@@ -80,7 +80,7 @@ export function mountBuild(root, data) {
   }
   function draw() {
     const { picked, result, gold } = simulate(base, controls, selection, prices);
-    const needed = new Set(picked.flatMap(x => [...(x.needs || []).map(([key]) => key), x.saleKey].filter(Boolean)));
+    const needed = new Set(picked.flatMap(x => [...priceKeys(x), x.saleKey].filter(Boolean)));
     for (const k of needed) quote(k);
     const loading = [...needed].some(k => prices[k] === undefined);
     const relative = result?.relative;

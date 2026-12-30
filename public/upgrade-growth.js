@@ -183,6 +183,52 @@ export function phaseProjection(x,relic) {
   return {change,partial,detail:notes.join(' · ')};
 }
 
+// 위상별 기본 공격력(%)과 저장한 효과의 증가율을 분리한다.
+// 1위상 수치의 15%씩 증가. 최초 장착 툴팁 기준으로 누적해 매 단계 반올림 오차를 막는다.
+const phaseBonus = {
+  장신구:[null,0,.08,.16,.23,.31,.39,.47,.54,.62,.70,.78],
+  보구:[null,0,.23,.47,.70,.93,1.16,1.40,1.63,1.86,2.09,2.33]
+};
+
+export function phaseSeries(x, relic, maximum = null) {
+  const start = x.phase, bonus = phaseBonus[relic ? '보구' : '장신구'];
+  if (!Number.isInteger(start) || start < 1 || start >= 11) return [];
+  const lines = x.infusionEffects ?? [];
+  const initial = start === 1 && !lines.length;
+  if (!initial && lines.length !== 3) return [];
+  if (start > 1 && !x.phaseEffects?.some(s => read(s,/기본 공격력\s*\+([\d.]+)%/) === bonus[start])) return [];
+
+  const values = {skill:infusionScore([x])};
+  let partial = initial;
+  for (const line of lines) {
+    if (/^(최대 마나|물리 방어력|마법 방어력)/.test(line)) continue;
+    const effect = parseEffect(line);
+    if (!effect || !(effect.value > 0)) {
+      partial = true;
+      continue;
+    }
+    const {key, value} = effect;
+    if (key === 'main' || key === 'fixed') values[key] = (values[key] ?? 0) + value;
+  }
+  const first = phaseProjection(x, relic);
+  const steps = [];
+  let previous = {};
+  for (let level = start; level < 11; level++) {
+    const growth = 15 * (level + 1 - start) / (100 + 15 * (start - 1));
+    const change = {bonus:+(bonus[level+1] - bonus[level]).toFixed(2)};
+    const observed = level === start && first.change && !first.partial;
+    for (const [key,value] of Object.entries(values)) {
+      const estimate = maximum ? (maximum[key] - value) * (level+1-start) / (11-start) : value * growth;
+      const total = observed ? first.change[key] ?? 0 : +estimate.toFixed(key === 'skill' ? 2 : 0);
+      change[key] = +(total - (previous[key] ?? 0)).toFixed(2);
+      previous[key] = total;
+    }
+    steps.push({change, partial, detail:initial ? '기본 공격력만 반영' :
+      observed ? first.detail : '현재 옵션의 위상별 증가율 추정'});
+  }
+  return steps;
+}
+
 export function combine(list) {
   if(list.some(x=>!x)) return null;
   const change={};

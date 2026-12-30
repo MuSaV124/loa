@@ -1,4 +1,7 @@
-import {itemGrowth,gridAttack,avatarBonus,infusionScore,phaseProjection,optionChanges,combine} from './upgrade-growth.js';
+import {itemGrowth,gridAttack,avatarBonus,infusionScore,phaseSeries,optionChanges,combine} from './upgrade-growth.js';
+import { savedRoll } from './infusion-rolls.js';
+import { honingStep } from './slot-growth.js';
+export { honingStep };
 import { MATERIALS, INFUSION_SLOTS, WEAPON_SLOTS, gemPlan, gemName } from './part2-rules.js';
 
 export const thresholds = [0,1100,2200,4750,6100,7500,9600,12700,16100];
@@ -23,14 +26,27 @@ export function phaseCost(level, relic) {
   return injectionCost((1-(1-p)**cap)/p, relic);
 }
 
-// KR 2026-12, T4. Each row describes one documented strategy, not a guaranteed price.
-const honing = {
-  'weapon18':[127,92455.05,4924.0465,402.7384,374.9339],
-  'armor19':[43,153682.17,22175.4159,683.6924,0],
-  'armor20':[53,83142.11,11592.8655,374.4466,446.102],
-  'armor21':[55,256955.96,35310.3211,1156.2574,0]
-};
+export function priceKeys(row) {
+  if (row.stages) return row.stages.flatMap(priceKeys);
+  return [...(row.needs ?? []), ...(row.boosted?.needs ?? [])].map(([key]) => key);
+}
+
+export function pricedStep(row, prices) {
+  const gold = recipeCost(row,prices);
+  const boosted = row.boosted;
+  if (boosted && boosted.needs.every(([k]) => prices[k] > 0)) {
+    const alternative = recipeCost(boosted,prices);
+    if (alternative !== null && alternative < gold) return {...row,...boosted,gold:alternative};
+  }
+  return {...row,gold};
+}
+
 export function cost(candidate, prices) {
+  if (!candidate.stages) return pricedStep(candidate,prices).gold;
+  const costs = candidate.stages.map(s => pricedStep(s,prices).gold);
+  return costs.every(Number.isFinite) ? costs.reduce((a,b) => a+b,0) : null;
+}
+function recipeCost(candidate, prices) {
   const {gold,needs=[],saleKey} = candidate;
   if(saleKey && candidate.sale==null && !(Number.isFinite(prices[saleKey])&&prices[saleKey]>=0)) return null;
   const sale=candidate.sale??(saleKey?Math.floor(prices[saleKey]*95/100):0);
@@ -91,9 +107,10 @@ export const project=(base,changes)=>projection(base,changes,false);
 export const compareGrowth=(base,changes)=>projection(base,changes,true);
 export function evaluate(base,candidate,prices) {
   const calc = candidate.change && compareGrowth(base,[candidate.change]);
-  const gold = cost(candidate,prices);
+  const priced = pricedStep(candidate,prices);
+  const {gold} = priced;
   const efficiency = calc?.percent>0 && gold!==null && gold>=0 ? gold/calc.percent : null;
-  return {...candidate,...calc, gold, efficiency};
+  return {...priced,...calc, efficiency};
 }
 
 const clean = text=>String(text??'').replace(/<[^>]*>/g,'').replaceAll(',','');
@@ -147,6 +164,18 @@ function damageEstimate(name, text) {
   }
   return NaN;
 }
+function equippedSkill(items, gear) {
+  const counts = {};
+  let skill = 0;
+  for (const x of items) {
+    const i = counts[x.type] ?? 0;
+    counts[x.type] = i+1;
+    const roll = x.phase === 11 ? savedRoll(x,gear.filter(e=>e.Type===x.type)[i]) : null;
+    skill += roll?.skill ?? infusionScore([x]);
+  }
+  return +skill.toFixed(2);
+}
+
 export function baseline(data) {
   const gear = data.equipment??[], m=data.part2;
   const text = gear.filter(x=>x.Type!=='보주').map(parts).join('\n');
@@ -171,7 +200,7 @@ export function baseline(data) {
     critical:sum(polish,/(?:극대화|가호)\s*\+(\d+)/g),mastery:sum(polish,/(?:숙련도|성흔)\s*\+(\d+)/g),
     fixed:orb.fixed+sum(text,/기본 공격력\s*\+(\d+)(?![\d.%])/g), bonus:bonus+1, chaos:core.chaos,
     amp:sum(text,/공격 증폭력\s*\+(\d+)/g), stats,
-    skill:infusionScore(m.gear)
+    skill:equippedSkill(m.gear,gear)
   };
 }
 
@@ -197,14 +226,27 @@ const slotCosts=[
   [300,1_000_000],[360,2_000_000],[450,5_000_000]
 ];
 
-export function honingStep(type, tier, level) {
-  const weapon=WEAPON_SLOTS.includes(type);
-  const preset=tier===4 && honing[(weapon?'weapon':'armor')+level];
-  if(!preset || (weapon && type!=='완갑')) return null;
-  const [amp,gold,stones,fusion,extra]=preset;
-  const needs=[[MATERIALS[weapon?0:1],stones],[MATERIALS[2],fusion]];
-  if(extra) needs.push([MATERIALS[weapon?3:4],extra]);
-  return {gold,needs,change:{amp},note:'장인의 기운 0% · 보조 재료 '+(extra?'사용':'미사용')+' · 표본 추정'};
+// 현재 장착 상태부터 부위별로 선행 단계를 빠짐없이 구성한다.
+export function growthSteps(row) {
+  if (!row?.change) return [];
+  if (row.kind === '마력 주입') {
+    if (!row.phases) return [row];
+    return row.phases.map(({change,partial}, i) => {
+      const level = row.from + i;
+      const recipe = phaseCost(level, row.relic);
+      return {...recipe, change, step:level+' → '+(level+1),
+        note:'마력 주입 평균 '+recipe.attempts.toFixed(1)+'회 · '+(partial?'일부 반영':'옵션 유지 추정')};
+    });
+  }
+  const steps = [];
+  if (row.kind === '재련') {
+    for (let level = row.from; level < 25; level++) {
+      const next = honingStep(row.name,row.tier,level);
+      if (!next) break;
+      steps.push({...next, step:level+' → '+(level+1)});
+    }
+  }
+  return steps;
 }
 
 export function bookStep(l) {
@@ -231,8 +273,9 @@ export function candidates(data) {
     const level=p??(x.grade==='고대' && x.itemLevel===1800 && itemGrowth(item,5)?0:null);
     if (INFUSION_SLOTS.includes(type)) {
       if (Number.isInteger(phase) && phase>=1 && phase<11) {
-        const {change,partial,detail}=phaseProjection(x,relic);
-        rows.push({kind:'마력 주입',name:label+' 위상',step:phase+' → '+(phase+1)+(partial?' · 일부 반영':detail?' · 표본 추정':''),...phaseCost(phase,relic),change,fields:['bonus','skill','main','fixed'],note:'현재 효과와 품질 유지 · 경험치 0 가정'+(detail?' · '+detail:'')});
+        const phases=phaseSeries(x,relic,savedRoll(x,item));
+        const {change=null,partial,detail}=phases[0]??{};
+        rows.push({kind:'마력 주입',from:phase,phases,relic,name:label+' 위상',step:phase+' → '+(phase+1)+(partial?' · 일부 반영':detail?' · 표본 추정':''),...phaseCost(phase,relic),change,fields:['bonus','skill','main','fixed'],note:'현재 효과와 품질 유지 · 경험치 0 가정'+(detail?' · '+detail:'')});
       }
     } else if (Number.isInteger(l) && l>=0 && l<25) {
       rows.push({kind:'재련',name:label,from:l,tier:x.enhanceTier,step:l+' → '+(l+1),fields:['amp'],

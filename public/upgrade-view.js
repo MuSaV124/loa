@@ -1,8 +1,10 @@
 import { powerGainText } from './view-helpers.js';
 import { engravingIcon } from './engraving-icons.js';
-import { baseline, candidates, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
+import { infusionSlots } from './infusion-rolls.js';
+import { MATERIALS } from './part2-rules.js';
+import { baseline, candidates, cost, groupedCandidates, evaluate, compareGrowth } from './upgrade.js';
 import { cachedPrice, marketPrice } from './market-price.js';
-import { pathPriceKeys, planUpgrades } from './upgrade-path.js';
+import { improvement, chanceText, attemptText, pathPriceKeys, planUpgrades } from './upgrade-path.js';
 
 const fmt = (n, d = 2) =>
   Number.isFinite(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: d }) : '—';
@@ -92,8 +94,8 @@ export function mountUpgrades(root, data) {
   let rows = modes.bundle,
     selected = selections.bundle;
   const prices = new Map(pathPriceKeys(pieces).map(key => [key, null]));
-  const nextGoal = (Math.floor(base.power / 500) + 1) * 500;
-  const goals = [0, 500, 1000, 1500, 2000].map(n => nextGoal + n);
+  const slots = infusionSlots(data);
+  for (const slot of slots) prices.set(MATERIALS[slot.relic?5:6],null);
   let goldOnly = false;
 
   const raids = [
@@ -102,14 +104,11 @@ export function mountUpgrades(root, data) {
     ['벨가르딘', 2000, 3400, 5700, 8800],
   ];
   const difficulties = ['노말', '하드', '마스터', '나이트메어'];
-  let target = NaN,
-    raid = '',
+  let raid = '',
     category = '';
   root.innerHTML = `
     <div class="upHeader">
       ${title}
-      <label class="upTarget">목표 전투력<input id="upTarget" data-key="target" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="직접 입력"></label>
-      <output id="upTargetStatus" for="upTarget" hidden></output>
       <div class="upSections" role="group" aria-label="스펙업 가이드 메뉴">
         <button type="button" aria-controls="upRecommendations" aria-pressed="true">추천 순위</button>
         <button type="button" aria-controls="upSettings" aria-pressed="false">목표별 순서</button>
@@ -129,7 +128,7 @@ export function mountUpgrades(root, data) {
     </div>
     <div id="upSettings" class="planBox" hidden>
       <div class="pathTools">
-        <div id="upGoals" role="group" aria-label="목표 전투력 선택">${goals.map(v=>`<button type="button" data-power="${v}" aria-pressed="false">${fmt(v)}</button>`).join('')}</div>
+        <label class="upTarget">목표 전투력<input id="upTarget" data-key="target" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="직접 입력"></label>
         <button type="button" id="upGoldOnly" aria-pressed="false">골드만 사용</button>
       </div>
       <details class="pathRaids"><summary>레이드 입장 목표</summary>
@@ -140,6 +139,11 @@ export function mountUpgrades(root, data) {
         <div><small id="upPathCount"></small><strong id="upPathCost"></strong></div>
       </div>
       <p id="upPathNote"></p>
+      <details id="upRolls" hidden>
+        <summary>마력 주입 · 옵션 개선 확률과 비용</summary>
+        <p>현재 위상에서 세 줄을 교체해 전투력이 오를 추정 확률입니다. 변성 없이 첫 상승까지 계산하며, 위상 상승 비용과 단순 합산하지 않습니다.</p>
+        <div id="upRollRows"></div>
+      </details>
       <ol id="upSteps" aria-label="추천 스펙업 순서"></ol>
     </div>
     <div id="upDock" hidden>
@@ -210,9 +214,28 @@ export function mountUpgrades(root, data) {
   }
   find('Back').onclick = () => restore('undo', 'redo');
   find('Forward').onclick = () => restore('redo', 'undo');
+  let currentRolls;
+  function drawOptions(units) {
+    const box = find('Rolls');
+    box.hidden = !goldOnly || !slots.length;
+    if (box.hidden) return;
+    currentRolls ??= slots.map(slot=>({slot,quote:improvement(base,slot)}));
+    const rows = currentRolls.map(({slot,quote})=>{
+      const gold = quote.reason ? null : cost(quote,units);
+      return {name:slot.name,quote,gold};
+    }).sort((a,b)=>(a.gold??Infinity)-(b.gold??Infinity));
+    find('RollRows').innerHTML = rows.map(({name,quote,gold})=>{
+      const info = quote.reason ? esc(quote.reason) :
+        chanceText(quote.probability)+' · 평균 '+attemptText(quote.attempts);
+      const value = quote.reason ? '—' : gold > 0 ? fmt(gold,0)+' G' : '시세 미확인';
+      return `<div><span>${esc(name)}<small>${info}</small></span>
+        <strong>${value}<small>${quote.reason?'':'성공 시 평균 +'+fmt(quote.gain)+'점'}</small></strong></div>`;
+    }).join('');
+  }
   function drawPath(units) {
+    drawOptions(units);
     const input = find('Target');
-    const goal = input.value === '' && !input.validity.badInput ? nextGoal : target;
+    const goal = input.valueAsNumber;
     const valid = Number.isFinite(goal) && goal > 0 && input.validity.valid;
     for (const button of find('Settings').querySelectorAll('[data-power]')) {
       const active = raid ? button.ariaLabel === raid : Number(button.dataset.power) === goal;
@@ -236,7 +259,7 @@ export function mountUpgrades(root, data) {
       gap.textContent = '거래소 시세 확인 중…';
       return;
     }
-    const plan = planUpgrades(base, pieces, data.equipment ?? [], units, goal, goldOnly);
+    const plan = planUpgrades(base, pieces, data.equipment ?? [], units, goal, goldOnly, slots);
     if (plan.unavailable) {
       gap.textContent = '보주 또는 전투력 기준값을 확인할 수 없습니다.';
       return;
@@ -247,10 +270,20 @@ export function mountUpgrades(root, data) {
     count.textContent = plan.steps.length + '단계 · ' + (reached ? '예상 비용' : '일부 비용');
     total.textContent = plan.steps.length ? fmt(plan.gold,0) + ' G' : '계산 불가';
     const notes = [];
-    if (!reached) notes.push(plan.steps.length ? '확인된 단계까지만 계산했습니다.' : '현재 조건에서 계산 가능한 단계가 없습니다.');
+    if (!reached && goldOnly && !plan.unknown && !plan.missing && plan.steps.length)
+      notes.push('재련 25강·보석 12레벨·위상 11단계까지 계산했습니다.');
+    else if (!reached) notes.push(plan.steps.length ? '확인된 단계까지만 계산했습니다.' : '현재 조건에서 계산 가능한 단계가 없습니다.');
     if (plan.missing) notes.push('시세가 없는 단계는 제외했습니다.');
     if (plan.unknown) notes.push('상승량이나 재료가 미확인인 항목은 제외했습니다.');
-    if (goldOnly) notes.push('거래소 시세 기준 · 재련, 보석, 위상 상승');
+    if (goldOnly) {
+      const counts = ['재련','보석','마력 주입','마력 주입 옵션'].map(kind=>{
+        const n = plan.steps.filter(s=>s.kind===kind).length;
+        return n ? categoryName(kind)+' '+n+'단계' : '';
+      }).filter(Boolean);
+      if (counts.length) notes.push(counts.join(' · '));
+      if (plan.steps.some(s=>s.kind==='마력 주입 옵션'))
+        notes.push('위상 상승 중 획득 확률을 뺀 추가 비용과 첫 성공 시 평균 효과를 반영했습니다. 실제 도달은 보장되지 않습니다.');
+    }
     else {
       if (plan.manuals) notes.push('비법서 ' + fmt(plan.manuals,0) + '개 · ' + fmt(plan.silver,0) + ' 실링 필요.');
       if (plan.steps.some(r=>['승급','연마','옵션 변환'].includes(r.kind))) notes.push('동일 장비와 조율석은 보유 가정입니다.');
@@ -266,7 +299,6 @@ export function mountUpgrades(root, data) {
     find('Filters').hidden = planning;
     if (planning) {
       find('Dock').hidden = true;
-      find('TargetStatus').hidden = true;
       drawPath(units);
       return;
     }
@@ -290,11 +322,6 @@ export function mountUpgrades(root, data) {
       ? `<span>선택 ${picks.length}개 · ${paid === null ? '비용 미확인' : fmt(paid, 0) + ' G'}</span>
          <strong>예상 전투력 ${expected} <b>${powerGainText(result, base.power)}</b></strong>`
       : '선택 0개';
-    const power = picks.length ? result?.after : base.power;
-    const status = find('TargetStatus');
-    status.hidden = !(target > 0) || !find('Settings').hidden;
-    status.textContent = status.hidden ? '' : !power ? '전투력 미확인' :
-      power >= target ? (picks.length ? '목표 달성 예상' : '목표 충족') : fmt(target - power) + '점 부족';
     const ranked = comparison
       .filter((r) => !category || category === r.kind)
       .sort(
@@ -335,19 +362,14 @@ export function mountUpgrades(root, data) {
     }).join('') || '<p class="hint">현재 추천 가능한 항목이 없습니다.</p>';
   }
   find('Target').oninput = () => {
-    target = find('Target').valueAsNumber;
     raid = '';
     draw();
   };
-  find('Target').onkeydown = e => {
-    if (e.key === 'Enter' && find('Target').validity.valid) sections[1].click();
-  };
-  find('Goals').onclick = find('Raids').onclick = (e) => {
+  find('Raids').onclick = (e) => {
     const button = e.target.closest('button[data-power]');
     if (!button) return;
     raid = button.ariaLabel || '';
-    target = Number(button.dataset.power);
-    find('Target').value = target;
+    find('Target').value = button.dataset.power;
     draw();
   };
   find('Mode').onchange = (e) => {
