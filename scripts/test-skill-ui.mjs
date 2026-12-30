@@ -711,6 +711,11 @@ async function verifyAnalytics() {
     assert.deepEqual(await views(),['/character/nodes','/build','/character/nodes'].map(path=>({path,route:path})));
     await page.goto(origin+pagePath({page:'simulator',name:'다른표본',scenario:'private'}));
     assert.deepEqual(await views(),[{path:'/simulator',route:'/simulator'}]);
+    const sent = await page.evaluate(() => {
+      const [,filter]=window.vaq.find(([type])=>type==='beforeSend');
+      return filter({type:'pageview',url:location.href+'#private'});
+    });
+    assert.deepEqual(sent,{type:'pageview',url:origin+'/simulator'});
   } finally { await page.close(); }
 }
 try {

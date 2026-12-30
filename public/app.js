@@ -8,7 +8,15 @@ import { VERSION, RULESET } from './part2-rules.js';
 
 // The SPA renders again on refresh and retry. Count only navigation, once.
 const analyticsEnabled = ['xxapick.app', 'www.xxapick.app'].includes(location.hostname);
-if (analyticsEnabled) inject({ mode: 'production', disableAutoTrack: true });
+if (analyticsEnabled) inject({
+  mode: 'production',
+  disableAutoTrack: true,
+  beforeSend(event) {
+    // The SDK may retain the original query and hash when the pathname is unchanged.
+    const url = new URL(event.url, location.origin);
+    return { ...event, url: url.origin + url.pathname };
+  },
+});
 let lastView;
 function recordView({ page, name, category }) {
   if (!analyticsEnabled) return;
