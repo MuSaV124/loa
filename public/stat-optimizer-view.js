@@ -373,7 +373,7 @@ function critPanel(model) {
   const line = (name,note,value) =>
     '<div class="critLine"><dt>'+esc(name)+(note?' <small>'+esc(note)+'</small>':'')+'</dt><dd>'+value+'</dd></div>';
   const individual = local.length ? '<div class="critLocal">스킬별 추가 효과 · 합산 제외<dl>'+
-    local.map(s=>line(s.name,'',s.forced?'확정 치명':fmt(s.crit)+'%')).join('')+'</dl></div>' : '';
+    local.map(s=>line(s.name,s.hitLabel,s.forced||s.equalSecondHit?'확정 치명':fmt(s.crit)+'%')).join('')+'</dl></div>' : '';
   const pending = model.dealer.conditionalCrit??[];
   const conditional = pending.length ? '<div class="critLocal">조건부 효과 · 순위 계산 제외<dl>'+
     pending.map(s=>line(s.name,s.condition,s.forced?'확정 치명':fmt(s.crit)+'%')).join('')+'</dl></div>' : '';

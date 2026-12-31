@@ -117,7 +117,7 @@ export function statScope(job,style,learned,identity,base,spec) {
     const draw=text('퍼펙트 릴리즈').match(/치명타 피해가 ([\d.]+)% 감소.*드로우 조작 스킬이 모든 치명타 발생 확률 1(?:\.0+)?%\s*당 적에게 주는 피해가 ([\d.]+)% 증가.*항상 치명타/);
     if(draw) {
       trait.damage=-Number(draw[1]);
-      scope=group('드로우 조작 스킬',{forced:true,perCrit:+draw[2]});
+      scope=group('드로우 조작 스킬',{control:'드로우',forced:true,perCrit:+draw[2]});
     }
   }
   if(job==='트레이서' && row==='퀘이사 프로토콜') {
@@ -269,6 +269,13 @@ const CONDITIONAL_CRIT = new Map([
   ['사격 공격의','사격 공격'],['스카우터의 공격은','본체 공격'],['마리린의 기본 공격','기본 공격']
 ]);
 
+// Control type is independent of skill family, cooldown and identity status.
+export function forcedControlEffect(scope,type,picks) {
+  if (!scope?.forced || !scope.control || scope.control!==type) return null;
+  if (picks.some(t=>/일반 조작으로 변경/.test(t.text))) return null;
+  return {forced:true,perCrit:scope.perCrit,memberOf:scope.name};
+}
+
 export function statTripodCrit(job,skill,name,text) {
   const key=job+'/'+skill+'/'+name;
   const partial=tripodCritCoversPartialHits(skill,name);
@@ -279,10 +286,16 @@ export function statTripodCrit(job,skill,name,text) {
     const max=text.match(/치명타 적중률이 스킬 지속시간에 따라 .*최대 ([\d.]+)%/);
     return max?{condition:'지속시간에 따라 최대',crit:+max[1]}:{};
   }
+  const conversion=forced && text.match(/모든 치명타 발생 확률 1(?:\.0+)?%\s*당 피해량이 ([\d.]+)% 증가/);
+  // Only the counter thrust deals damage. The defensive stance isn't a hit.
+  if (key==='창술사/절룡세/급소 강타' && conversion && text.startsWith('찌르는 공격이 항상 치명타'))
+    return {forced:true,perCrit:+conversion[1],hitLabel:'반격 찌르기'};
+  // The second hit has the same base damage as the first, not the same final share.
+  if (key==='창술사/철량추/지면 강타' && conversion && text.includes('내려찍는 공격은 올려차는 공격과 동일한 피해'))
+    return {equalSecondHit:true,perCrit:+conversion[1],hitLabel:'내려찍기만'};
   if (partial) return {condition:'일부 타격',crit,forced};
   if (forced && FORCED_CRIT.has(key)) {
-    const perCrit=text.match(/모든 치명타 발생 확률 1(?:\.0+)?% 당 피해량이 ([\d.]+)% 증가/);
-    return {forced:true,perCrit:Number(perCrit?.[1]??0),
+    return {forced:true,perCrit:Number(conversion?.[1]??0),
       damage:Number(text.match(/치명타 피해(?:가|량이) ([\d.]+)% 증가/)?.[1]??0)};
   }
   if (!crit) return {};

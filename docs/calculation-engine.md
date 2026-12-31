@@ -1,5 +1,11 @@
 # XXAPICK 계산 구조
 
+### 2026-12-31 주력기 딜 지분과 확정 치명 (ui46)
+
+- 기준 태그 `backup/pre-forced-crit-0ec308c`. [12월 23일 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)의 날카로운 화살 변경과 [12월 30일 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13645)를 대조했다. 이번 배포는 학습한 패시브와 선택한 트라이포드를 직접 입력에도 연결한다. API·캐시 형식과 기존 펫 계산은 유지한다.
+- `public/class-damage-rules.js`, `public/dealer-stats.js`에서 쿨타임과 별도로 스킬 조작 방식과 적용 타격을 판별한다. `public/core-optimizer.js`는 드로우 묶음과 소속 스킬의 지분 중복을 거부한다. 수동 지분은 기존대로 표본을 대체하며, 입력하지 않은 나머지는 일반 공격 모델로 계산한다. `public/stat-optimizer-view.js`의 공통 치적에는 확정 치명을 더하지 않는다.
+- [직업별 확인 결과와 검증 범위](forced-crit-2026-12-31.md)에 13개 스킬의 적용 조건을 기록했다. 공식 수치가 있는 효과와 지분·적중 조건에 따른 추정 결과를 구분한다.
+
 ### 2026-12-30 펫 효과 반영 및 교체 (ui45)
 
 - 기준 태그 `backup/pre-pet-effects-82ac252`. 운영 중인 ui44와 원격 main의 빌드를 대조했다. [공식 펫 가이드](https://lostark.game.onstove.com/GameGuide/Pages/펫)의 소환·활성 조건과 [12월 23일 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)의 펫 도감 기본 공격력 0.4/0.7/1%를 참조했다. 별도 핫픽스 적용이나 API·캐시 형식 변경은 없다.

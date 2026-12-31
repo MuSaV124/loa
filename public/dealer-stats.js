@@ -1,5 +1,5 @@
 import { statTimings } from './stat-cycles.js';
-import { statClassEffects, statScope, statTripodEffects, statTripodCrit, timedSkillCrit } from './class-damage-rules.js';
+import { forcedControlEffect, statClassEffects, statScope, statTripodEffects, statTripodCrit, timedSkillCrit } from './class-damage-rules.js';
 import { expectedCriticalDamage } from './damage-math.js';
 
 const clean = x=>String(x??'').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ').trim();
@@ -7,6 +7,12 @@ const read = (s,re)=>Number(clean(s).match(re)?.[1]??0);
 function passiveText(row) {
   try { return clean(JSON.parse(row.Tooltip).Element_002.value); }
   catch { return clean(row.Tooltip); }
+}
+
+function controlType(s) {
+  if (s.Type) return clean(s.Type);
+  try { return clean(JSON.parse(s.Tooltip).Element_001.value.name); }
+  catch { return ''; }
 }
 
 function skillDescription(tooltip) {
@@ -42,6 +48,7 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       if(self) buffs.push({...self,cd});
     }
     const skill={name:s.Name,crit:0,damage:0};
+    if (scope?.control) Object.assign(skill,forcedControlEffect(scope,controlType(s),picks));
     for(const {name,text} of picks) {
       const mark=text.match(/치명타 저항률이 ([\d.]+)\s*초\s*간 ([\d.]+)% 감소/);
       if (mark) {
@@ -58,10 +65,10 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
         if(effect.crit || effect.forced) conditionalCrit.push({name:s.Name,...effect});
         continue;
       }
-      if(effect.forced) {
-        skill.forced=true;
-        skill.perCrit=effect.perCrit;
-        skill.damage+=effect.damage;
+      if(effect.forced || effect.equalSecondHit) {
+        const {damage=0,...modifiers}=effect;
+        Object.assign(skill,modifiers);
+        skill.damage+=damage;
         continue;
       }
       skill.crit+=effect.crit||0;
@@ -70,8 +77,8 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       const paired=effect.crit && read(text,/치명타 (?:적중률|적중 확률|확률)이? [\d.]+%\s*(?:증가하고)?\s*,?\s*치명타 피해(?:량이|가) ([\d.]+)% 증가/);
       skill.damage+=paired||read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 피해(?:량이|가) ([\d.]+)% 증가/);
     }
-    if ((skill.crit || skill.damage || skill.forced) && Number(s.SkillType)!==101 && s.Name!==scope?.name) {
-      if (s.SkillType===102) skill.separate=true;
+    if ((skill.crit || skill.damage || skill.forced || skill.equalSecondHit) && Number(s.SkillType)!==101 && s.Name!==scope?.name) {
+      if (Number(s.SkillType)===102) skill.separate=true;
       skills.push(skill);
     }
   }
@@ -109,7 +116,8 @@ export function currentCritBreakdown({dealer:d,crit,values},stats=values) {
   add('스트림 오브 엣지','',d.stream);
   for (const buff of d.buffs) if(buff.kind==='selfCrit') add(buff.name,'자신에게 적용',buff.value);
   const total=rows.reduce((sum,row)=>sum+row.value,0);
-  const local=d.skills.filter(s=>s.forced || (Number.isFinite(s.crit)&&s.crit>0));
+  const local=d.skills.filter(s=>!s.control && (s.forced || s.equalSecondHit || (Number.isFinite(s.crit)&&s.crit>0)));
+  if(d.scope?.control && !local.some(s=>s.memberOf===d.scope.name)) local.push(d.scope);
   return {rows,local,rate:total};
 }
 
@@ -149,8 +157,13 @@ export function dealerCalculator(m,c) {
         const factor=1+Math.min(skill.cap??d.passive.cap??Infinity,perCrit*chance)/100;
         const critDamage=critical+(skill.damage||0)+chance*(skill.critDamageRate||0)+
           (skill.specDamage||0)*(m.values[1]?stats[1]/m.values[1]:1);
-        return factor*expectedCriticalDamage({critRate:chance,critDamage,forcedCrit:!!skill.forced,
-          critHitMultiplier:1+((d.passive.onCrit||0)+(skill.onCrit||0))/100}).multiplier;
+        const params={critRate:chance,critDamage,critHitMultiplier:1+((d.passive.onCrit||0)+(skill.onCrit||0))/100};
+        if (skill.equalSecondHit) {
+          const first=expectedCriticalDamage(params).multiplier;
+          const second=expectedCriticalDamage({...params,forcedCrit:true,critRateToDamage:perCrit}).multiplier;
+          return (first+second)/2;
+        }
+        return factor*expectedCriticalDamage({...params,forcedCrit:!!skill.forced}).multiplier;
       }
       const plain=at(0);
       return plain+(at(d.adrenaline)-plain)*c.uptime/100;

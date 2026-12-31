@@ -250,6 +250,39 @@ async function verifyPart2(width) {
     await page.locator('#share-rows select').first().selectOption({label:'성운멸쇄권'});
     await share.fill('35');
     await checkProjectedCrit(ranks,20);
+    const archer=structuredClone(dealer);
+    archer.profile.CharacterName='드로우표본';
+    archer.profile.CharacterClassName='트레이서';
+    archer.arkPassive.Title='셀레스티얼 보우';
+    archer.arkPassive.Styles=[{Name:'퍼펙트 릴리즈',IsLearned:true,
+      Tooltip:'치명타 피해가 60.0% 감소하지만, 드로우 조작 스킬이 모든 치명타 발생 확률 1.0%당 적에게 주는 피해가 0.7% 증가하고, 항상 치명타가 발생한다.'}];
+    archer.arkGrid={Slots:['질서의 해 코어 : 신궁','질서의 달 코어 : 헤비 보우스트링','질서의 별 코어 : 최후의 한 발'].map(Name=>({Name}))};
+    archer.skills=['궁니르','이그니션 드로우','스텔라 트레이스','트라이 벡터','블리츠 샷'].map((Name,i)=>({
+      Name,Level:10,SkillType:[102,1,0,0,0][i],Type:i===4?'일반':'드로우',Tripods:[]
+    }));
+    archer.part2.skills=archer.skills.slice(1).map(s=>({name:s.Name,api:20}));
+    await page.route('**/api/character?*',route=>route.fulfill({json:archer}),{times:1});
+    await page.goto(routingOrigin+pagePath({page:'nodes',name:'드로우표본'}));
+    await share.waitFor({timeout:5000});
+    assert.equal(await page.locator('#share-rows select').first().inputValue(),'궁니르');
+    const originalBow=await ranks.allTextContents();
+    await share.fill('60');
+    assert.match(await page.locator('#share-cycle').innerText(),/사용 빈도 고정/);
+    assert.notDeepEqual(await ranks.allTextContents(),originalBow);
+    await checkProjectedCrit(ranks,20);
+    await critHeader.click();
+    assert.equal(await crit.locator('.critLocal .critLine').filter({hasText:'확정 치명'}).count(),4);
+    assert.equal(await crit.locator('.critLocal .critLine').filter({hasText:'궁니르'}).locator('dd').innerText(),'확정 치명');
+    await page.locator('#share-add').click();
+    await page.locator('#share-rows select').nth(1).selectOption('드로우 조작 스킬');
+    await second.fill('15');
+    assert.match(await page.locator('#opt-results').innerText(),/묶음/);
+    await page.locator('#share-rows select').nth(1).selectOption('이그니션 드로우');
+    assert.equal(await ranks.count(),5);
+    assert.equal(await page.locator('#share-rest').innerText(),'기타 25%');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.locator('#share-reset').click();
+    assert.deepEqual(await ranks.allTextContents(),originalBow);
     await page.goto(routingOrigin);
     const homeOrder = await page.locator('#lostarkNoticeCardTop, #homeHeading, #searchForm, #homeRanking')
       .evaluateAll(nodes => nodes.map(node => node.id));

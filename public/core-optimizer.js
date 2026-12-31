@@ -101,6 +101,8 @@ export function coreRanking(model, code, manual=[]) {
       if (!active && !(custom && model.dealer.identityNames?.includes(name))) continue;
       i = skills.push({name:active?.name??name,separate:!active||active.type===102})-1;
     }
+    if(custom && skills[i].memberOf && names.includes(skills[i].memberOf))
+      return invalid('스킬 묶음과 해당 개별 스킬은 하나만 선택해 주세요.');
     if(custom && active?.category && skills.some(s=>s.category===active.category && names.includes(s.name) && s.name!==name))
       return invalid('스킬 묶음과 해당 개별 스킬은 하나만 선택해 주세요.');
     applyCategory(skills,i,active);

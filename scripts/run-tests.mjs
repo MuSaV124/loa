@@ -19,6 +19,7 @@ const SUITES = [
   'test-stat-optimizer.mjs',
   'test-stat-styles.mjs',
   'test-stat-crit-tripods.mjs',
+  'test-stat-forced-crit.mjs',
   'test-stat-cycles.mjs',
   'test-party-damage.mjs',
   'test-support-identity.mjs',
