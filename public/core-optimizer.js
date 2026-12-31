@@ -1,6 +1,7 @@
 import { coreIndex, observations } from './core-observations.js';
 import { rankStats } from './stat-optimizer.js';
 import { dealerCycles } from './dealer-cycles.js';
+import { selectedGrid } from './stat-grid.js';
 
 const key = text => String(text ?? '').replace(/\s+/g, '');
 const aliases = {
@@ -68,11 +69,14 @@ function applyCategory(skills,i,active) {
   if (!group || skills[i].category) return;
   const skill=skills[i];
   skills[i]={...skill,crit:(skill.crit||0)+(group.crit||0),damage:(skill.damage||0)+(group.damage||0),
-    perCrit:skill.perCrit??group.perCrit,cap:skill.cap??group.cap,specDamage:skill.specDamage??group.specDamage};
+    perCrit:skill.perCrit??group.perCrit,cap:skill.cap??group.cap,specDamage:skill.specDamage??group.specDamage,
+    onCrit:skill.onCrit??group.onCrit,critDamageRate:skill.critDamageRate??group.critDamageRate};
 }
 
 // Manual rows replace the whole preset. A blank editor restores it, not a zero.
 export function coreRanking(model, code, manual=[]) {
+  const grid=selectedGrid(model.dealer.grid,entry(model),code);
+  model={...model,dealer:{...model.dealer,grid}};
   const preset = entry(model) && observations.find(([style,id])=>style===model.style.trim() && id===code);
   const common = {role:'dealer',minimum:[0,0,0,0],step:[100,100,100,100]};
   const fallback = status => ({result:rankStats(model,common),status,applied:[]});
@@ -103,9 +107,10 @@ export function coreRanking(model, code, manual=[]) {
     }
     if(custom && skills[i].memberOf && names.includes(skills[i].memberOf))
       return invalid('스킬 묶음과 해당 개별 스킬은 하나만 선택해 주세요.');
-    if(custom && active?.category && skills.some(s=>s.category===active.category && names.includes(s.name) && s.name!==name))
+    const tag=active??model.dealer.tags?.get(name);
+    if(custom && tag?.category && skills.some(s=>s.category===tag.category && names.includes(s.name) && s.name!==name))
       return invalid('스킬 묶음과 해당 개별 스킬은 하나만 선택해 주세요.');
-    applyCategory(skills,i,active);
+    applyCategory(skills,i,tag);
     if(rule?.target===name) skills[i]={...skills[i],separate:true};
     if(custom && rule?.category && rule.category.test(active?.category) && names.includes(rule.target) && name!==rule.target)
       return invalid('스킬 묶음과 해당 개별 스킬은 하나만 선택해 주세요.');

@@ -96,12 +96,18 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='워로드' && row==='고독한 기사') {
     setCrit('정교함');
     const lance=text('건랜스 수련').match(/확률 1(?:\.0+)?%\s*당 랜스 스킬의 피해량이 ([\d.]+)% 증가.*최대 ([\d.]+)%/);
-    if(lance) scope=group('랜스 스킬',{perCrit:+lance[1],cap:+lance[2]});
+    if(lance) {
+      scope=group('랜스 스킬',{perCrit:+lance[1],cap:+lance[2]});
+      const bonus=read('선봉장의 함성',/^진격 태세 중 랜스 스킬의 치명타 피해량이 ([\d.]+)% 증가/);
+      if(bonus) other.push(group('진격 태세 중 랜스 스킬',{perCrit:scope.perCrit,cap:scope.cap,damage:bonus}));
+    }
   }
   if(job==='워로드' && row==='전투 태세') scope=group('방어 태세 중 일반 스킬',{crit:read('전술 훈련',/방어 태세 중에는 ([\d.]+)% 증가/)});
   if(job==='디스트로이어' && row==='분노의 망치') {
     const core=(n,key)=>read(n,new RegExp('코어 당 치명타 '+key+' ([\\d.]+)% 증가'));
     scope=group('해방 스킬 · 코어 3개',{crit:3*core('날카로운 해머','적중률이'),damage:3*core('분노의 망치','피해가')});
+    const mode=text('중력 변환').match(/중력 해방 모드일 때.*모든 치명타 발생 확률 1(?:\.0+)?% 당 피해량이 ([\d.]+)% 증가.*최대 ([\d.]+)%/);
+    if(mode) other.push(group('중력 해방 중 공격',{perCrit:+mode[1],cap:+mode[2]}));
   }
   if(job==='기상술사' && row==='질풍노도') {
     trait.asToDamage=read('기민함',/기본 공격 속도 증가량 %의 ([\d.]+)%/);
@@ -139,7 +145,7 @@ export function statScope(job,style,learned,identity,base,spec) {
   if(job==='서머너') {
     trait.speed=read('고대의 바람',/^이동 속도가 ([\d.]+)% 증가/);
     const rate=read('고대의 힘',/일반 및 고대의 정령 스킬의 치명타 적중률이 ([\d.]+)% 증가/);
-    if(rate) scope=group('일반·고대의 정령 스킬',{crit:rate});
+    if(rate) scope=group('일반·고대의 정령 스킬',{crit:rate,category:'[일반 스킬]'});
   }
   if(job==='디스트로이어' && row==='중력 수련') scope=separate('중력 가중 기본 공격·볼텍스 그래비티',{
     crit:read('중력 수련',/치명타 적중률이 ([\d.]+)% 증가/)+read('영역 강화',/중력 해방 모드에서 치명타 적중률이 ([\d.]+)% 증가/)});
@@ -203,6 +209,7 @@ export function statScope(job,style,learned,identity,base,spec) {
     category:'[충격 스킬]',
     crit:read('날카로운 타격',/충격 스킬의 치명타 적중률이 ([\d.]+)% 증가/)}));
   if(job==='호크아이' && row==='죽음의 습격') other.push(group('활 스킬 · 쐐기 화살',{
+    category:'[활 스킬]',
     onCrit:read('쐐기 화살',/치명타로 적중 시 주는 피해량이 ([\d.]+)% 증가/)}));
   if(job==='소서리스' && row==='환류') trait.cooldown=read('환류',/재사용 대기시간이 ([\d.]+)% 감소/);
   if(job==='버서커' && row==='광전사의 비기') scope=separate('블러디 러쉬');
@@ -234,6 +241,19 @@ export function statScope(job,style,learned,identity,base,spec) {
   };
   for(const skill of [scope,...other]) if(skill && categories[skill.name]) skill.category=categories[skill.name];
   return {trait,scope,other};
+}
+
+// Some API rows represent an entire identity. A core that names one attack
+// must be selectable separately without applying it to the family.
+export function statCoreTargets(style,scope,grid) {
+  const targets=grid.flatMap(g=>g.effects.map(e=>e.target));
+  const child=(name,extra={})=>[{name,memberOf:scope?.name,separate:true,...extra}];
+  if(style==='무상신공' && targets.includes('무상신권')) return child('무상신권');
+  if(style==='중력 수련' && targets.includes('볼텍스 그라비티'))
+    return child('볼텍스 그래비티',{crit:scope?.crit});
+  if(style==='광기' && targets.includes('다크 러쉬'))
+    return child('다크 러쉬',{crit:scope?.crit,damage:scope?.damage,speed:scope?.speed});
+  return [];
 }
 
 // Part 2 armory. These longer descriptions refer to the entire skill. Keep
@@ -334,7 +354,21 @@ export function timedSkillCrit(job,skill,description,picks) {
   if (duration>0 && value>0) return {name:skill,kind:'selfCrit',duration,value};
 }
 
+// Additional full-attack descriptions in the Part 2 armory sample.
+const localDamage=new Set([
+  '할퀴기/돌진','빙글빙글 꽝/혼연일체','여우 불꽃/환수 변환','슈웅 곰/환수 변환',
+  '바위 곰/대지의 분노','격호각/호왕아','몰아치기/우레','묵법 : 두루미나래/치명적인 일격'
+]);
+export function statTripodDamage(skill,name,text) {
+  if(!localDamage.has(skill+'/'+name)) return 0;
+  return Number(text.match(/치명타 피해(?:량이|가|는) ([\d.]+)% 증가/)?.[1]??0);
+}
+
 export function statTripodEffects(job,skill,text) {
+  if(job==='도화가' && ['묵법 : 해우물','묵법 : 해그리기'].includes(skill)) {
+    const self=text.match(/^스킬 시전 시 자신의 치명타 피해량이 ([\d.]+)\s*초간 ([\d.]+)% 증가/);
+    if(self) return {buff:{name:skill,kind:'artistDamage',duration:+self[1],value:+self[2]}};
+  }
   if (job!=='아르카나') return {};
   if (skill==='리턴') {
     const bonus=text.match(/적중 시 ([\d.]+)\s*초\s*간 적에게 주는 치명타 피해가 ([\d.]+)% 증가/);

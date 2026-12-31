@@ -17,6 +17,7 @@ const SUITES = [
   'test-infusion.mjs',
   'test-polish.mjs',
   'test-stat-optimizer.mjs',
+  'test-stat-damage-groups.mjs',
   'test-stat-styles.mjs',
   'test-stat-crit-tripods.mjs',
   'test-stat-forced-crit.mjs',

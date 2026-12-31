@@ -18,6 +18,40 @@ export function multiplyPercentSources(sources = []) {
   return sources.reduce((product, source) => product * percentFactor(source?.value ?? source), 1);
 }
 
+// Lv.70 Part 2 armory, 2026-12-31. A two-decimal truncated tooltip at
+// stat S constrains a linear coefficient to [value/S, (value+.01)/S).
+// These are the tightest lower / upper observations, not official constants.
+const level70Rates={
+  damage:(30.78/1075+(47.95+0.01)/1675)/2,
+  allyBuff:(11.90/475+(6.98+0.01)/279)/2
+};
+export function proficiencyRates(level,stat,damage,allyBuff) {
+  if(Number(level)!==70 || !(stat>0)) return null;
+  const matches=(value,rate)=>Number.isFinite(value) && Math.floor(stat*rate*100)===Math.round(value*100);
+  return matches(damage,level70Rates.damage) && matches(allyBuff,level70Rates.allyBuff)
+    ? {...level70Rates} : null;
+}
+
+// Percent units (35 = 35%). Crit damage is additive inside the critical
+// hit. Crit-only multipliers never affect misses. Rate conversion is a
+// separate damage factor, including on attacks with a forced critical hit.
+export function statAttackDamage({chance,critical,skill={},passive={},specRatio=1,
+  grid={},weakness=0,amplification=0}) {
+  const rate=Math.max(0,chance+(skill.crit||0)+(grid.crit||0));
+  const critDamage=critical+(skill.damage||0)+(grid.damage||0)+rate*(skill.critDamageRate||0)
+    +(skill.specDamage||0)*specRatio;
+  const critHitMultiplier=multiplyPercentSources([passive.onCrit,skill.onCrit,...(grid.onCrit??[]),weakness]);
+  const params={critRate:rate,critDamage,critHitMultiplier};
+  const conversion=Math.min(skill.cap??passive.cap??Infinity,(skill.perCrit??passive.perCrit??0)*rate);
+  const hit=expectedCriticalDamage({...params,forcedCrit:!!skill.forced}).multiplier;
+  const base=percentFactor(amplification);
+  if(skill.equalSecondHit) {
+    const second=expectedCriticalDamage({...params,forcedCrit:true}).multiplier;
+    return base*(hit+second*percentFactor(conversion))/2;
+  }
+  return base*hit*percentFactor(conversion);
+}
+
 // A tier adds the critical increment only. One attack can trigger on-crit effects at most once.
 export function expectedCriticalDamage({
   critRate, critDamage = BASE_CRIT_DAMAGE, critHitMultiplier = 1,

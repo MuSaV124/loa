@@ -4,6 +4,7 @@ import { dealerProfile, dealerSettings, dealerCalculator } from './dealer-stats.
 const supportStyles = new Set(['절실한 구원','만개','축복의 오라','해방자','빛의 수호자']);
 import { identityRule,identityPlan } from './support-identity.js';
 import { proficiency } from './part2-rules.js';
+import { proficiencyRates } from './damage-math.js';
 
 import { STAT_NAMES, petProfile, petSettings, petDelta } from './pet-effects.js';
 export { STAT_NAMES };
@@ -36,6 +37,10 @@ export function optimizerProfile(data) {
   const effects = i => percentages(find(STAT_NAMES[i])).map(x => !delta[i] ? x :
     {...x, value:original[i] ? x.value*values[i]/original[i] : NaN});
   const spec = effects(1).filter(x=>/증가/.test(x.text));
+  const profLines=percentages(find('기량'));
+  const profRates=proficiencyRates(profile.CharacterLevel,original[3],
+    profLines.find(x=>/적에게 주는 피해가/.test(x.text))?.value,
+    profLines.find(x=>/아군 공격력 강화 효과가/.test(x.text))?.value);
   const crit = effects(0).find(x=>/치명타\s*적중률/.test(x.text))?.value;
   const cdr = effects(2).find(x=>/재사용 대기시간.*감소/.test(x.text))?.value;
   const move = effects(2).find(x=>/이동\s*속도.*증가/.test(x.text))?.value;
@@ -50,7 +55,7 @@ export function optimizerProfile(data) {
   if (Object.hasOwn(locked,style)) {
     for (let i=damage.length-1;i>=0;i--) if(locked[style].test(damage[i].text)) damage.splice(i,1);
   }
-  return {dealer,party:partyProfile(data,job),job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage};
+  return {dealer,party:partyProfile(data,job),job,style,role,identity,points,values,spec,crit,cdr,buff,gauge,damage,profRates};
 }
 
 export function* allocations(minimum = [0,0,0,0]) {
@@ -103,7 +108,8 @@ export function rankStats(model, config) {
     return fail('기민함에 필요한 신속의 공격·이동 속도 툴팁이 없습니다.');
   const effects=dealer?dealerCalculator(model,config):null;
   if (dealer && !effects) return fail('버프 설정을 확인하세요. 스킬별 비중과 기타 쿨감 무관 비중의 합계는 100% 이하여야 합니다.');
-  const base = proficiency(values[3]);
+  const proficiencyDamage=stat=>model.profRates ? stat*model.profRates.damage : proficiency(stat).damage;
+  const base = proficiencyDamage(values[3]);
   const party=dealer?null:partyCalculator(model,config,plan,rates);
   if (!dealer&&!party) return fail('공격력과 버프 수치, 스킬 시간을 확인하세요. 아덴 지속·주기는 모두 0 또는 지속 ≤ 주기로 입력하세요.');
   const timing=timingCalculator(model,dealer?null:config.party??model.party);
@@ -116,11 +122,10 @@ export function rankStats(model, config) {
     if (reduction>=100) continue;
     const {normal:frequency,special,byName}=timing?.ratios(reduction)??{normal:(100-cdr)/(100-reduction),special:1};
     const specFactor = effect => effect && stats[1]!==values[1] ? (100+effect.value*stats[1]/values[1])/(100+effect.value) : 1;
-    const prof = proficiency(stats[3]);
     let score,parts,projection;
     if (dealer) {
       const applied=effects.evaluate(stats,reduction,frequency,special,byName);
-      const hit = applied.hit*(100+prof.damage)/(100+base.damage);
+      const hit = applied.hit*(100+proficiencyDamage(stats[3]))/(100+base);
       const skill = fixedSpec || handgunSpec ? 1 : 1+(specFactor(selected)-1)*weight/100;
       const cycle = applied.cycle;
       parts = [hit,skill,cycle,applied.captain];

@@ -97,8 +97,9 @@ export function partyCalculator(model,config,plan,rates) {
   const ratio=(p.base/p.d1+p.base/p.d2+p.base/p.d3)/3;
   const attacks=p.skills.slice(0,2);
   const duration=attacks[0].time+attacks[1].time;
+  const allyBuff=stat=>model.profRates ? stat*model.profRates.allyBuff : proficiency(stat).allyBuff;
   const power=(stats,mix)=>[
-    ratio*attacks.reduce((sum,s)=>sum+s.time*s.power*(1+(p.atk+s.gem+proficiency(stats[3]).allyBuff)/100),0)/duration,
+    ratio*attacks.reduce((sum,s)=>sum+s.time*s.power*(1+(p.atk+s.gem+allyBuff(stats[3]))/100),0)/duration,
     (model.identity.unit?mix.base:p.identityBase)*(plan.projection.powerAt(stats[1])+mix.bonus)*(1+p.damage/100),
     p.brandBase*(1+p.brand/100)
   ];

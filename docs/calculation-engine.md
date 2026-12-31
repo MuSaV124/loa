@@ -1,5 +1,11 @@
 # XXAPICK 계산 구조
 
+### 2026-12-31 특성별 피해 배율과 적용 범위 (ui47)
+
+- 기준 태그 `backup/pre-stat-damage-08826ce`. [12월 23일 2부](https://lostark.game.onstove.com/News/Notice/Views/13623), [24일 임시 점검](https://lostark.game.onstove.com/News/Notice/Views/13631), [25일](https://lostark.game.onstove.com/News/Notice/Views/13634), [26일 임시](https://lostark.game.onstove.com/News/Notice/Views/13636)·[긴급 점검](https://lostark.game.onstove.com/News/Notice/Views/13639), [알려진 이슈](https://lostark.game.onstove.com/News/Notice/Views/13643), [30일 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13645)를 대조했다. 24일 코어 인챈트 등은 습득 툴팁을 사용한다.
+- `public/damage-math.js`, `dealer-stats.js`, `class-damage-rules.js`, `stat-grid.js`, `core-optimizer.js`에서 치명·적중·피해 환산과 스킬별 지분을 분리했다. `stat-optimizer.js`와 `party-damage.js`는 70레벨 본인 툴팁과 일치할 때만 기량 추정 계수를 적용한다. `stat-optimizer-view.js`는 추천을 추정으로 표시한다. 서버 API와 캐시 데이터 형식은 유지한다.
+- [직업별 대조표와 계산 가정](stat-damage-2026-12-31.md)에 62직각의 표본 범위와 실전 미확인 항목을 구분했다. `npm test` 42/42, 빌드, `npm run test:ui`와 저장 응답을 사용한 브라우저 대조를 통과했다.
+
 ### 2026-12-31 주력기 딜 지분과 확정 치명 (ui46)
 
 - 기준 태그 `backup/pre-forced-crit-0ec308c`. [12월 23일 공식 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13623)의 날카로운 화살 변경과 [12월 30일 업데이트](https://lostark.game.onstove.com/News/Notice/Views/13645)를 대조했다. 이번 배포는 학습한 패시브와 선택한 트라이포드를 직접 입력에도 연결한다. API·캐시 형식과 기존 펫 계산은 유지한다.

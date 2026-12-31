@@ -425,7 +425,7 @@ function mountDealer(root, model, data, icons) {
       input.placeholder=preset?fmt(preset.value):'입력';
     }
     cycle.title=result.projection?.current.note||dealerCycles[model.style]?.limit||'';
-    out.innerHTML=result.rows.length?'<h3>추천 TOP 5 <small>'+esc(note)+' · 특화 고정</small></h3>'+
+    out.innerHTML=result.rows.length?'<h3>추천 TOP 5 <small>'+esc(note)+' · 특화 고정 · 추정</small></h3>'+
       rankingTable(result,icons,model):'<p class="shareError" role="alert">'+esc(result.reason)+'</p>';
   }
   function renderRows() {

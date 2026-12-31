@@ -1,6 +1,7 @@
 import { statTimings } from './stat-cycles.js';
-import { forcedControlEffect, statClassEffects, statScope, statTripodEffects, statTripodCrit, timedSkillCrit } from './class-damage-rules.js';
-import { expectedCriticalDamage } from './damage-math.js';
+import { forcedControlEffect, statClassEffects, statScope, statTripodEffects, statTripodCrit, statTripodDamage, timedSkillCrit, statCoreTargets } from './class-damage-rules.js';
+import { statAttackDamage } from './damage-math.js';
+import { statGrid, gridModifiers } from './stat-grid.js';
 
 const clean = x=>String(x??'').replace(/<[^>]*>|&nbsp;/g,' ').replace(/\s+/g,' ').trim();
 const read = (s,re)=>Number(clean(s).match(re)?.[1]??0);
@@ -34,7 +35,12 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   const adrenaline=book('아드레날린',/치명타 적중률이 (?:추가로 )?([\d.]+)%/);
   const keen=book('예리한 둔기',/치명타 피해(?:량이|가) ([\d.]+)%/);
   const captain=book('돌격대장',/이동\s*속도 증가량의 ([\d.]+)%/);
+  const precision=book('정밀 단도',/치명타 적중률이 ([\d.]+)% 증가/);
+  const penalty=book('정밀 단도',/치명타 피해(?:량이|가) ([\d.]+)% 감소/);
+  const grid=statGrid(data.arkGrid?.Slots);
+  const tags=new Map();
   const skills=scope?[scope,...other]:other;
+  skills.push(...statCoreTargets(data.arkPassive.Title,scope,grid));
   const timing=statTimings(data,learned,passive.cooldown);
   const buffs=[];
   const marks=[];
@@ -43,12 +49,21 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
   for(const s of data.skills??[]) {
     const picks=(s.Tripods??[]).filter(t=>t.IsSelected).map(t=>({name:t.Name,text:clean(t.Tooltip)}));
     const cd=timing.rows.find(x=>x.name===s.Name)?.seconds;
+    const converted=picks.map(t=>t.text.match(/^(일반|홀딩|차지|드로우) 조작으로 변경/)?.[1]).filter(Boolean);
+    const control=converted.length>1?'':converted[0]||controlType(s);
+    let category='';
+    try {category=clean(JSON.parse(s.Tooltip).Element_001.value.level);} catch { /* no tag */ }
+    tags.set(s.Name,{control,category});
+    if(Number(s.SkillType)===100 && grid.some(g=>g.effects.some(e=>e.target===s.Name))) {
+      skills.push({name:s.Name,fixedCycle:true});
+      continue;
+    }
     if(cd>0 && ['청룡진','용맹의 포효','번개의 속삭임','슈르디','천상의 연주'].includes(s.Name)) {
       const self=timedSkillCrit(job,s.Name,skillDescription(s.Tooltip),picks);
       if(self) buffs.push({...self,cd});
     }
     const skill={name:s.Name,crit:0,damage:0};
-    if (scope?.control) Object.assign(skill,forcedControlEffect(scope,controlType(s),picks));
+    if (scope?.control) Object.assign(skill,forcedControlEffect(scope,control,picks));
     for(const {name,text} of picks) {
       const mark=text.match(/치명타 저항률이 ([\d.]+)\s*초\s*간 ([\d.]+)% 감소/);
       if (mark) {
@@ -56,6 +71,10 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
         marks.push(effect);
         if (cd>0) buffs.push({...effect,cd});
       }
+      const weakness=name==='약점 공략' && text.match(/공격에 적중된 적은 ([\d.]+)\s*초 동안 자신 및 파티원의 치명타 공격에 받는 피해가 ([\d.]+)% 증가/);
+      const amp=name==='피해 증폭' && text.match(/공격 적중 시 대상이 자신 및 파티원에게 받는 피해가 ([\d.]+)\s*초\s*간 ([\d.]+)% 증가/);
+      const debuff=weakness||amp;
+      if(debuff && cd>0) buffs.push({name:s.Name,kind:weakness?'weakness':'amplification',cd,duration:+debuff[1],value:+debuff[2]});
       const specific=statTripodEffects(job,s.Name,text);
       if (specific.buff && cd>0) buffs.push({...specific.buff,cd});
       if (specific.stream) stream=specific.stream;
@@ -75,14 +94,14 @@ export function dealerProfile(data,move,attackSpeed,spec=[]) {
       // A paired local bonus can share the final verb. Do not pick up
       // a later on-hit buff such as Return's timed critical damage.
       const paired=effect.crit && read(text,/치명타 (?:적중률|적중 확률|확률)이? [\d.]+%\s*(?:증가하고)?\s*,?\s*치명타 피해(?:량이|가) ([\d.]+)% 증가/);
-      skill.damage+=paired||read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 피해(?:량이|가) ([\d.]+)% 증가/);
+      skill.damage+=paired||statTripodDamage(s.Name,name,text)||read(text,/(?:^|변경되며, |변경되고, |증가하고, )치명타 피해(?:량이|가) ([\d.]+)% 증가/);
     }
     if ((skill.crit || skill.damage || skill.forced || skill.equalSecondHit) && Number(s.SkillType)!==101 && s.Name!==scope?.name) {
       if (Number(s.SkillType)===102) skill.separate=true;
       skills.push(skill);
     }
   }
-  return {adrenaline,keen,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing,identity,conditionalCrit,
+  return {adrenaline,keen,precision,penalty,grid,tags,captain,move,attackSpeed,passive,skills,buffs,marks,stream,scope,timing,identity,conditionalCrit,
     identityNames:identitySkills.map(s=>s.Name)};
 }
 
@@ -107,6 +126,8 @@ export function currentCritBreakdown({dealer:d,crit,values},stats=values) {
     add('기민함','이동 속도 환산',move*d.passive.msToCrit/100);
   }
   add('아드레날린','',d.adrenaline);
+  add('정밀 단도','각인',d.precision);
+  for(const core of d.grid??[]) add(core.name,'아크 그리드',gridModifiers([core]).crit);
   const marks=d.marks.filter(m=>m.duration>0 && Number.isFinite(m.value) && m.value>0);
   if (marks.length) {
     const best=Math.max(...marks.map(m=>m.value));
@@ -123,7 +144,7 @@ export function currentCritBreakdown({dealer:d,crit,values},stats=values) {
 
 export function dealerSettings(m) {
   const d=m.dealer;
-  return {effect:-1,share:0,extra:d.passive.crit,critical:200+d.keen+d.passive.damage,rotation:100,fixed:0,
+  return {effect:-1,share:0,extra:d.passive.crit+(d.precision||0),critical:200+d.keen+d.passive.damage-(d.penalty||0),rotation:100,fixed:0,
     uptime:100,moveExtra:d.passive.speed,moveCap:40,stream:0,
     shares:d.skills.map(()=>0),buffRates:d.buffs.map(()=>100)};
 }
@@ -137,41 +158,37 @@ export function dealerCalculator(m,c) {
   const share=c.shares.reduce((a,b)=>a+b,0);
   if (share+c.fixed>100+1e-8) return null;
   const rate=m.crit/m.values[0], speed=(d.move??0)/m.values[2];
+  const commonGrid=gridModifiers(d.grid);
+  const skillGrid=d.skills.map(skill=>gridModifiers(d.grid,skill,d.tags));
   function value(stats,reduction) {
     // Repeated applications of one critical resistance debuff do not stack.
     let synergy=0, bonus=0, selfCrit=0;
+    let weakness=0,amplification=0,artist=0;
     d.buffs.forEach((b,i)=>{
       const coverage=Math.min(1,b.duration/(b.cd*(1-reduction/100)))*c.buffRates[i]/100;
       if(b.kind==='crit') synergy=Math.max(synergy,b.value*coverage);
       else if(b.kind==='selfCrit') selfCrit+=b.value*coverage;
+      else if(b.kind==='weakness') weakness=Math.max(weakness,b.value*coverage);
+      else if(b.kind==='amplification') amplification=Math.max(amplification,b.value*coverage);
+      else if(b.kind==='artistDamage') artist=Math.max(artist,b.value*coverage);
       else bonus+=b.value*coverage;
     });
+    bonus+=artist;
     const movement=Math.min(c.moveCap,c.moveExtra+speed*stats[2]);
     const attack=(d.attackSpeed??0)*stats[2]/m.values[2];
     const crit=rate*stats[0]+c.extra+synergy+selfCrit+c.stream+speed*stats[2]*(d.passive.msToCrit||0)/100;
     const critical=c.critical+bonus+attack*(d.passive.asToDamage||0)/100;
-    const hit=(skill={})=>{
-      function at(add) {
-        const chance=crit+add+(skill.crit||0);
-        const perCrit=skill.perCrit??d.passive.perCrit??0;
-        const factor=1+Math.min(skill.cap??d.passive.cap??Infinity,perCrit*chance)/100;
-        const critDamage=critical+(skill.damage||0)+chance*(skill.critDamageRate||0)+
-          (skill.specDamage||0)*(m.values[1]?stats[1]/m.values[1]:1);
-        const params={critRate:chance,critDamage,critHitMultiplier:1+((d.passive.onCrit||0)+(skill.onCrit||0))/100};
-        if (skill.equalSecondHit) {
-          const first=expectedCriticalDamage(params).multiplier;
-          const second=expectedCriticalDamage({...params,forcedCrit:true,critRateToDamage:perCrit}).multiplier;
-          return (first+second)/2;
-        }
-        return factor*expectedCriticalDamage({...params,forcedCrit:!!skill.forced}).multiplier;
-      }
+    const hit=(skill,grid=commonGrid)=>{
+      const at=add=>statAttackDamage({chance:crit+add,critical,skill,passive:d.passive,grid,weakness,amplification,
+        specRatio:m.values[1]?stats[1]/m.values[1]:1});
       const plain=at(0);
+      if(!d.adrenaline || !c.uptime) return plain;
       return plain+(at(d.adrenaline)-plain)*c.uptime/100;
     };
     const captain=1+d.captain*movement/10000;
-    return {base:hit(),skills:d.skills.map(s=>hit(s)*(s.speed?
+    return {base:hit(),skills:d.skills.map((s,i)=>hit(s,skillGrid[i])*(s.speed?
         (1+d.captain*Math.min(c.moveCap,movement+s.speed)/10000)/captain:1)),captain,
-      crit:crit+d.adrenaline*c.uptime/100,critical,movement,synergy,bonus};
+      crit:crit+commonGrid.crit+d.adrenaline*c.uptime/100,critical:critical+commonGrid.damage,movement,synergy,bonus,weakness,amplification};
   }
   const current=value(m.values,m.cdr);
   return {current, evaluate(stats,reduction,frequency,special=1,byName) {
